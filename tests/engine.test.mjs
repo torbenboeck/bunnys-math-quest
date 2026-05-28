@@ -1,0 +1,174 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { extractEngine, bfsPath, replay, strandedOps } from './helpers.mjs';
+
+const E = extractEngine();
+const {
+  INLINE_DICTS, solveLevel, genLevel, genFromDSeed, difficultyParams,
+  CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams,
+  genDailyLevel, isLevelUnlocked
+} = E;
+
+/* ---------------- dictionaries ---------------- */
+test('dictionaries — no Numbers section / numbers key remains', () => {
+  for (const loc of Object.keys(INLINE_DICTS))
+    assert.equal(INLINE_DICTS[loc].numbers, undefined, `${loc} should have no numbers key`);
+  for (const f of ['dict-da-dk.md','dict-en-us.md','dict-de-de.md'])
+    assert.ok(!/##\s*Numbers/.test(fs.readFileSync('../'+f,'utf8')), `${f} should have no Numbers section`);
+});
+
+test('dictionary sync — .md files match INLINE_DICTS (meta + ui)', () => {
+  const files={'da-DK':'dict-da-dk.md','en-US':'dict-en-us.md','de-DE':'dict-de-de.md'};
+  const parse=txt=>{const ui={};let meta={},sec='';for(const line of txt.split(/\r?\n/)){if(line.startsWith('## ')){sec=line.slice(3).trim();continue;}const m=line.match(/^\|\s*(.+?)\s*\|\s*(.+?)\s*\|$/);if(!m)continue;const k=m[1].trim(),v=m[2].trim();if(k==='key'||k.startsWith('---'))continue;if(sec==='Meta')meta[k]=v;else if(sec==='UI Strings')ui[k]=v;}return{meta,ui};};
+  for (const loc of Object.keys(files)){
+    const md=parse(fs.readFileSync('../'+files[loc],'utf8')), d=INLINE_DICTS[loc];
+    assert.equal(md.meta.nativeName, d.nativeName, loc+' nativeName');
+    for (const k of Object.keys(d.ui)) assert.equal(md.ui[k], d.ui[k], `${loc} ui ${k}`);
+  }
+});
+
+test('UI key parity across locales', () => {
+  const keys = JSON.stringify(Object.keys(INLINE_DICTS['da-DK'].ui).sort());
+  for (const loc of ['en-US','de-DE'])
+    assert.equal(JSON.stringify(Object.keys(INLINE_DICTS[loc].ui).sort()), keys, loc);
+});
+
+test('UI keys — required new keys present in all locales', () => {
+  const need=['ui.modeCampaign','ui.modeEndless','ui.modeDaily','ui.modeContinue','ui.namePrompt','ui.changeName','ui.easy','ui.medium','ui.hard','ui.streak','ui.wellDone','ui.menu'];
+  for (const loc of Object.keys(INLINE_DICTS))
+    for (const k of need) assert.ok(INLINE_DICTS[loc].ui[k], `${loc} missing ${k}`);
+});
+
+/* ---------------- solver ---------------- */
+test('solveLevel — simple solvable level', () => {
+  const L={gridSize:3,startValue:2,target:5,maxMoves:5,layout:[['S','+3','G'],['.','.','.'],['.','.','.']]};
+  const r=solveLevel(L,{stopFirst:true});
+  assert.ok(r.solvable); assert.equal(r.minMoves,2);
+});
+test('solveLevel — unsolvable target', () => {
+  const L={gridSize:3,startValue:2,target:99,maxMoves:6,layout:[['S','+3','G'],['.','.','.'],['.','.','.']]};
+  assert.equal(solveLevel(L,{stopFirst:true}).solvable, false);
+});
+test('solveLevel — division blocks non-divisible (÷3 on 8 is impassable)', () => {
+  const ok={gridSize:3,startValue:8,target:4,maxMoves:4,layout:[['S','/2','G'],['#','#','#'],['#','#','#']]};
+  assert.ok(solveLevel(ok,{stopFirst:true}).solvable, '8/2=4 should pass');
+  const bad={gridSize:3,startValue:8,target:4,maxMoves:4,layout:[['S','/3','G'],['#','#','#'],['#','#','#']]};
+  assert.equal(solveLevel(bad,{stopFirst:true}).solvable, false);
+});
+test('solveLevel — operator is one-shot', () => {
+  const L={gridSize:3,startValue:1,target:11,maxMoves:8,layout:[['S','+5','G'],['#','#','#'],['#','#','#']]};
+  assert.equal(solveLevel(L,{stopFirst:true}).solvable, false);
+  const L2={gridSize:3,startValue:1,target:6,maxMoves:8,layout:[['S','+5','G'],['#','#','#'],['#','#','#']]};
+  assert.ok(solveLevel(L2,{stopFirst:true}).solvable);
+});
+test('solveLevel — counts multiple distinct solution paths', () => {
+  // 2 -> 6 either via *3 (down route) or +4 (right route): two distinct winning operator-sets
+  const L={gridSize:3,startValue:2,target:6,maxMoves:6,layout:[
+    ['S','+4','.'],
+    ['*3','.','.'],
+    ['.','.','G']]};
+  const r=solveLevel(L,{});
+  assert.ok(r.solvable);
+  assert.ok(r.solutionCount>=2, `expected >=2 distinct solutions, got ${r.solutionCount}`);
+  const r1=solveLevel(L,{stopFirst:true});
+  assert.equal(r1.solutionCount,1, 'stopFirst returns after first');
+  const re=solveLevel(L,{enough:1});
+  assert.equal(re.solutionCount,1, 'enough:1 stops at one');
+});
+
+/* ---------------- campaign generator ---------------- */
+test('campaign — 100 levels solvable, winnable, no stranded ops, valid ranges', () => {
+  assert.equal(CAMPAIGN_LEN, 100);
+  for (let n=1; n<=CAMPAIGN_LEN; n++){
+    const L=genCampaignLevel(n, 12345);
+    assert.ok(L.gridSize>=4 && L.gridSize<=12, `n${n} grid ${L.gridSize}`);
+    assert.ok(L.target>=2 && L.target<=100, `n${n} target ${L.target}`);
+    assert.ok(solveLevel(L,{stopFirst:true}).solvable, `n${n} solvable`);
+    assert.equal(strandedOps(L), 0, `n${n} stranded`);
+    const path=bfsPath(L); assert.ok(path, `n${n} path`);
+    assert.equal(replay(L,path).status, 'won', `n${n} replay won`);
+  }
+});
+test('campaign — deterministic per (n, salt); re-rolls with new salt', () => {
+  assert.equal(JSON.stringify(genCampaignLevel(7,99)), JSON.stringify(genCampaignLevel(7,99)));
+  assert.notEqual(JSON.stringify(genCampaignLevel(7,99)), JSON.stringify(genCampaignLevel(7,1000)));
+});
+test('campaign — multi-path bands have >=2 solutions (gentle start single-path)', () => {
+  let fails=0, checked=0;
+  for (let n=1; n<=CAMPAIGN_LEN; n++){
+    if((campaignParams(n).minSolutionPaths||1) < 2) continue;
+    checked++;
+    const r=solveLevel(genCampaignLevel(n, 12345), {});
+    if(r.solutionCount<2) fails++;
+  }
+  assert.ok(checked>=8, `expected several multi-path campaign levels, got ${checked}`);
+  assert.equal(fails, 0, `${fails} multi-path campaign levels had <2 solutions`);
+});
+
+/* ---------------- endless generator ---------------- */
+test('endless — easy/medium/hard solvable, no stranded, grid sizes', () => {
+  const grids={easy:4,medium:5,hard:6};
+  for (const diff of ['easy','medium','hard']){
+    for (let i=0;i<20;i++){
+      const L=genEndlessLevel(diff,(Math.random()*4294967296)>>>0);
+      assert.equal(L.gridSize, grids[diff], `${diff} grid`);
+      assert.ok(solveLevel(L,{stopFirst:true}).solvable, `${diff} solvable`);
+      assert.equal(strandedOps(L),0,`${diff} stranded`);
+      assert.equal(replay(L,bfsPath(L)).status,'won',`${diff} won`);
+    }
+  }
+});
+test('endless hard — 50 levels each have >=3 solution paths', () => {
+  for (let i=0;i<50;i++){
+    const L=genEndlessLevel('hard',(Math.random()*4294967296)>>>0);
+    assert.ok(solveLevel(L,{}).solutionCount>=3, `hard #${i} solutions`);
+  }
+});
+test('endless medium — 30 levels each have >=2 solution paths', () => {
+  for (let i=0;i<30;i++){
+    const L=genEndlessLevel('medium',(Math.random()*4294967296)>>>0);
+    assert.ok(solveLevel(L,{}).solutionCount>=2, `medium #${i} solutions`);
+  }
+});
+
+/* ---------------- daily ---------------- */
+test('daily — deterministic per date, solvable, winnable', () => {
+  const L1=genDailyLevel('2026-05-28'), L2=genDailyLevel('2026-05-28');
+  assert.equal(JSON.stringify(L1), JSON.stringify(L2));
+  assert.notEqual(JSON.stringify(L1), JSON.stringify(genDailyLevel('2026-05-29')));
+  assert.ok(solveLevel(L1,{stopFirst:true}).solvable);
+  assert.equal(replay(L1,bfsPath(L1)).status,'won');
+});
+
+/* ---------------- locked progression ---------------- */
+test('isLevelUnlocked — combinations', () => {
+  assert.equal(isLevelUnlocked(1, {completedLevels:[]}), true);
+  assert.equal(isLevelUnlocked(1, {}), true);
+  assert.equal(isLevelUnlocked(2, {completedLevels:[]}), false);
+  assert.equal(isLevelUnlocked(2, {completedLevels:[1]}), true);
+  assert.equal(isLevelUnlocked(3, {completedLevels:[1]}), false);
+  assert.equal(isLevelUnlocked(3, {completedLevels:[1,2]}), true);
+  assert.equal(isLevelUnlocked(5, {completedLevels:[1,2,3,4]}), true);
+  assert.equal(isLevelUnlocked(5, {completedLevels:[1,2,3]}), false);
+});
+
+/* ---------------- difficulty curve + determinism + perf ---------------- */
+test('difficultyParams — gentle start & widening palette', () => {
+  const p1=difficultyParams(1);
+  assert.equal(p1.grid,4); assert.equal(p1.nOps,1); assert.deepEqual(p1.palette,['+']); assert.equal(p1.nDecoys,0);
+  assert.deepEqual(difficultyParams(3).palette,['+','*']);
+  assert.deepEqual(difficultyParams(6).palette,['+','-','*']);
+  assert.deepEqual(difficultyParams(10).palette,['+','-','*','/']);
+  assert.equal(difficultyParams(36).grid,12);
+});
+test('generator — deterministic per difficulty (genLevel)', () => {
+  for (const d of [1,7,20,36,55])
+    assert.equal(JSON.stringify(genLevel(d)), JSON.stringify(genLevel(d)), `d${d}`);
+});
+test('generation time bounded', () => {
+  let worst=0;
+  for (let n=1; n<=CAMPAIGN_LEN; n++){ const t=Date.now(); genCampaignLevel(n, 7); worst=Math.max(worst,Date.now()-t); }
+  for (let i=0;i<30;i++){ const t=Date.now(); genEndlessLevel('hard',(Math.random()*4294967296)>>>0); worst=Math.max(worst,Date.now()-t); }
+  assert.ok(worst<900, `worst gen ${worst}ms`);
+});

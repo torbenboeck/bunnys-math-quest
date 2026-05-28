@@ -1,0 +1,46 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors / IDEs
+.vs/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Claude state — transient
+.claude/state/runs/
+.claude/state/cache/
+.claude/state/init-stage/
+.claude/state/init-answers.json
+
+# Logs
+*.log
+logs/
+
+# Coverage / test output
+coverage/
+.coverage
+htmlcov/
+*.lcov
+
+# Node (tests/ + build pipeline)
+node_modules/
+tests/node_modules/
+tests/.playwright-cache/
+tests/test-results/
+tests/playwright-report/
+
+# Build cache (if obfuscation pipeline emits any)
+.build-cache/
+src/.build-cache/

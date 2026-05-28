@@ -1,0 +1,16 @@
+{
+  "name": "cipher-quest",
+  "version": "2.0.0",
+  "description": "Cipher Quest — a calm grid-number puzzle. Single self-contained HTML file, built + obfuscated for static hosting.",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "cd tests && node --test",
+    "test:e2e": "cd tests && node e2e-play.mjs && node e2e-mobile.mjs && node e2e-features.mjs && node e2e-serve.mjs",
+    "prebuild": "npm test"
+  },
+  "devDependencies": {
+    "javascript-obfuscator": "^4.1.1",
+    "terser": "^5.31.0"
+  }
+}

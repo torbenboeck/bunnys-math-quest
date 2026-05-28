@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Bash(rm -rf /*)",
+      "Bash(rm -rf ~*)",
+      "Bash(rm -rf .git*)",
+      "Bash(rm -rf .claude*)",
+      "Bash(rm -rf src*)",
+      "Bash(rm -rf src/*)",
+      "Bash(rm -rf tests*)",
+      "Bash(rm -rf docs*)",
+      "Bash(rm * i-a-number.html*)",
+      "Bash(rm * index.html*)",
+      "Bash(rm * src/index.src.html*)",
+      "Bash(del * i-a-number.html*)",
+      "Bash(del * index.html*)",
+      "Bash(* > i-a-number.html)",
+      "Bash(* > index.html)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push *--force*)",
+      "Bash(git reset --hard origin/main)",
+      "Bash(git reset --hard origin/develop)",
+      "Bash(git branch -D main*)",
+      "Bash(pwsh *Remove-Item*-Recurse*-Force*.git*)",
+      "Bash(pwsh *Remove-Item*-Recurse*-Force*.claude*)",
+      "Bash(pwsh *Remove-Item*-Recurse*-Force*src*)",
+      "Bash(powershell *Remove-Item*-Recurse*-Force*.git*)",
+      "Bash(powershell *Remove-Item*-Recurse*-Force*.claude*)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(git reset --hard *)",
+      "Bash(git rebase *)",
+      "Bash(rm -rf *)",
+      "Bash(rm *dict-*.md*)",
+      "Bash(del *dict-*.md*)",
+      "Bash(npm uninstall *)",
+      "Bash(pwsh *Remove-Item*-Recurse*)",
+      "Bash(powershell *Remove-Item*-Recurse*)"
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "i-a-number-tests",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tests for I-A-Number: dependency-free unit tests (node:test) + real-browser e2e (playwright-core driving system Chrome).",
+  "scripts": {
+    "test": "node --test",
+    "e2e": "node e2e-play.mjs",
+    "e2e:mobile": "node e2e-mobile.mjs",
+    "all": "node --test && node e2e-play.mjs && node e2e-mobile.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.60.0"
+  }
+}

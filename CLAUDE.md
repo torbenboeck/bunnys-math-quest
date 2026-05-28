@@ -1,0 +1,112 @@
+# Cipher Quest — Working Context
+
+Grid-puzzle game. The player **is** a number, reshaped by operator cells on the way to a
+target shown on a checkered finish-flag cell. The avatar is a pixel-art **bunny** carrying a
+flag with her current value. Brand: **Cipher Quest** (the repo folder stays `i-a-number`).
+
+Vanilla JS, no framework, no runtime dependencies. Source is one readable HTML file; the
+deploy artifact is a single built + obfuscated HTML file. Works by double-click (`file://`)
+**and** served from a static host (Netlify / GitHub Pages / Cloudflare Pages).
+
+## Files
+
+| File | Role |
+|---|---|
+| `src/index.src.html` | **The readable source** — inline CSS + JS + dicts. Edit this, never `index.html`. |
+| `index.html` | **Built, obfuscated deploy artifact.** Committed. Produced by `npm run build`. Do not hand-edit. |
+| `build.mjs` | Build: minify CSS, terser + javascript-obfuscator the JS, emit `index.html`. |
+| `package.json` | Root deps (terser, javascript-obfuscator) + scripts (build / test / test:e2e). |
+| `dict-da-dk.md` | Source of truth: Danish dictionary (Meta + UI strings). |
+| `dict-en-us.md` | Source of truth: English dictionary. |
+| `dict-de-de.md` | Source of truth: German dictionary. |
+| `tests/` | Node unit tests (`engine.test.mjs`) + Playwright e2e (`e2e-play`, `e2e-mobile`, `e2e-features`, `e2e-serve`). |
+| `.nojekyll`, `netlify.toml` | Static-host config. |
+| `verification.md` | Acceptance criteria, table schema. Must end with `DONE` when complete. |
+| `tasks.md` | Work queue with idempotency rule (T-1xx band for iteration 2). |
+| `scripts/ralph.{sh,ps1}`, `loop.sh` | Ralph loop drivers. |
+| `docs/ralph-loop.md` | Ralph mechanics. **Read before running the loop.** |
+| `docs/architecture/decision-log.md` | ADR log. Append per real decision. |
+
+## Build pipeline — the core workflow
+
+1. **Edit `src/index.src.html` only.** It is the single source of truth.
+2. Run `npm run build` → produces the obfuscated `index.html`. (`prebuild` runs `npm test` first.)
+3. Commit both `src/index.src.html` and the rebuilt `index.html`.
+
+The engine (solver + generators) lives between anchor comments in `src/index.src.html`:
+
+```html
+// @@ENGINE_START@@
+...engine code (solveLevel, generateCore, genCampaignLevel, genEndlessLevel, …)...
+// @@ENGINE_END@@
+```
+
+When modifying the engine, replace the region between the anchors (idempotent / re-runnable).
+Unit tests extract the engine from this region; **e2e tests drive the built `index.html`, so
+rebuild before running e2e.**
+
+### Obfuscation + test exposure
+
+`build.mjs` runs terser then javascript-obfuscator (stringArray base64, hexadecimal identifiers,
+`selfDefending`, `disableConsoleOutput`, `renameGlobals`). The test/e2e API
+(`getLevel`, `loadLevelRef`, `gameState`, `progress`, `isLevelUnlocked`, `cqTest`, …) is assigned
+to `window.*` at the end of the source and kept stable across obfuscation via `reservedNames`
+in `build.mjs`. If an e2e test can't find a function, expose it on `window` in the source and add
+its name to `RESERVED` — do not rewrite the test to work around missing exposure.
+
+## Modes
+
+- **Campaign (Rejsen)** — 100 procedural, rising-difficulty levels, deterministic per a campaign
+  *salt*. Locked progression: only level 1 is unlocked; completing N unlocks N+1. Restart
+  re-locks all but level 1 and re-rolls fresh levels (new salt). Picker shows lock / unlocked /
+  done / current states.
+- **Endless (Tilfælde)** — Let / Mellem / Svær. A **fresh** procedural level every start
+  (replaying the same difficulty twice gives a different board).
+- **Daily (Dagens)** — one level seeded by the UTC date; ✓ + streak when solved.
+- **Continue (Fortsæt)** — visible only when `cipher-quest-last` exists.
+
+## Dict sync — mandatory
+
+`INLINE_DICTS` in `src/index.src.html` and the three `.md` files must stay identical (Meta + UI
+strings; **there is no Numbers section** — the target is shown as digits on the goal cell, not as a
+word). When touching dictionaries: update the `.md` (source of truth) **and** `INLINE_DICTS`, keep
+the UI key set identical across all three locales, then run the dict-sync unit test.
+
+## localStorage
+
+Keys: `cipher-quest-name`, `cipher-quest-lang`, `cipher-quest-progress`, `cipher-quest-last`,
+`cipher-quest-daily`. `migrateLocalStorage()` copies legacy `i-a-number-*` keys on first load if the
+new keys are absent, then deletes the old ones (idempotent).
+
+## Running tests
+
+```bash
+npm run build                  # rebuild index.html (runs unit tests via prebuild)
+cd tests && node --test        # unit (engine, dict sync, generators, solver, isLevelUnlocked)
+node e2e-play.mjs              # campaign 1–36 + 50 endless in real Chrome
+node e2e-mobile.mjs           # phone viewports + touch
+node e2e-features.mjs         # name gate, menu, locked campaign, bunny flag/facing, goal flag, migration
+node e2e-serve.mjs            # static-host (http://) smoke test, no external requests
+```
+
+All must pass before declaring done.
+
+## Notes
+
+- e2e file paths are hardcoded to this repo location — update them if the repo moves.
+- Engine invariants: every operator reachable (no stranded ops), all levels solvable within
+  `maxMoves`, targets ∈ [2,100], gentle start (level 1 = 4×4, one `+`), deterministic generation
+  (no wall-clock). Endless/daily/campaign use `minSolutionPaths` to guarantee multiple routes where
+  it's cheap (small boards).
+
+## Done signal
+
+`verification.md`'s **last non-empty line** must be exactly `DONE` — no punctuation, no whitespace.
+`scripts/ralph.{sh,ps1}` reads this to exit the loop. Stale `DONE` mid-file is ignored.
+
+## Harness / safety
+
+Ralph runs `claude --dangerously-skip-permissions`, so `.claude/settings.json` deny/ask rules are
+documentation, not enforcement during the loop — the real net is the user's global
+`~/.claude/hooks/`. State lives in files (`tasks.md` + `verification.md`), not context. Don't do
+destructive things (`rm -rf src/`, force-push, delete `.git`) even though rules won't block them.
