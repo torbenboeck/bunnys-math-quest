@@ -26,7 +26,7 @@ deploy artifact is a single built + obfuscated HTML file. Works by double-click 
 | `dict-de-de.md` | Source of truth: German dictionary. |
 | `tests/` | Node unit tests (`engine.test.mjs`) + Playwright e2e (`e2e-play`, `e2e-mobile`, `e2e-features`, `e2e-serve`). |
 | `.nojekyll`, `netlify.toml` | Static-host config. |
-| `assets/` | Static assets shipped with each deploy (e.g. `bunny-spritesheet.png`, 1536×1024, 10 frames). |
+| `assets/` | Static assets shipped with each deploy (e.g. `bunny-spritesheet.png`, 1536×1024, 7 frames). |
 | `scripts/bump-version.mjs` | Patch-bump `package.json` version. |
 | `scripts/deploy.mjs` | Copy build + assets into `deploy/<version>/`; point `deploy/latest/` at it. |
 | `deploy/<version>/` | Per-version deploy artifacts (committed history of each shipped step). |
@@ -119,7 +119,7 @@ All must pass before declaring done.
 
 ## Notes
 
-- e2e file paths are hardcoded to this repo location — update them if the repo moves.
+- e2e file paths are derived from `import.meta.url` in `tests/helpers.mjs` (`REPO`/`BUILT_PATH`/`URL`), so they run from any checkout — no hardcoded paths to update when the repo moves.
 - Engine invariants: every operator reachable (no stranded ops), all levels solvable within
   `maxMoves`, targets ∈ [2,100], gentle start (level 1 = 4×4, one `+`), deterministic generation
   (no wall-clock). Endless/daily/campaign use `minSolutionPaths` to guarantee multiple routes where

@@ -140,7 +140,7 @@ _Iteration 3.2 closed and shipped as 3.2.0._
 | # | Finding | Status |
 |---|---------|--------|
 | A1 | Bunny head clipping from cover-fit; switched to contain-fit + tighter crop | OK |
-| A2 | Out-of-moves overlay now has retry primary + menu secondary | OK |
+| A2 | Out-of-moves overlay (retry primary + menu secondary) AND win overlay (NÆSTE primary + menu secondary) | OK |
 
 ### Codex review findings
 
@@ -158,9 +158,13 @@ _Iteration 3.2 closed and shipped as 3.2.0._
 A1 — `drawSprite()` now uses contain-fit (`Math.min`) with the `SPRITE_CROP` constant
 (`sy=0.30, sh=0.42, sx=0.08, sw=0.84`); `cqTest.bunnyHeightRatio()` returns `dh/bufH`.
 e2e-mobile.mjs asserts ratio ≥ 0.6 (measured 1.00) across frames on 320×568 — ears never
-clipped. A2 — the lose overlay shows `PRØV IGEN` (`.btn-primary`, solid #e8b04a) + `MENU`
-(`.btn-secondary`, outline), ≥44×44 touch targets, stacked < 360px; retry re-loads the level
-(moves=0, value=startValue) without a menu round-trip; e2e-features groups [17]/[18] cover it.
+clipped. A2 — both overlays use the same primary/secondary button pattern: the lose overlay shows
+`PRØV IGEN` (`.btn-primary`, solid #e8b04a) + `MENU` (`.btn-secondary`, outline), and the win
+overlay shows `NÆSTE` (`.btn-primary`) + `MENU` (`.btn-secondary`) — MENU becomes primary when
+it is the only action (campaign complete / daily). Buttons are ≥44×44, stacked < 360px; retry
+re-loads the level (moves=0, value=startValue) and NÆSTE advances, both without a menu
+round-trip; the dead `overlayMenuLink` was removed. e2e-features groups [17]/[18] cover the
+lose overlay; e2e-play covers the win CTA (NÆSTE advances, MENU → menu).
 R1 — `tests/helpers.mjs` derives paths from `import.meta.url`; e2e-features/e2e-play import the
 shared `URL`. R7 — all four e2e launches dropped `channel:'chrome'` to use the chromium CI
 installs. R2 — `branch.master.*` unset, `branch.main` tracks `origin/main` (git config only).

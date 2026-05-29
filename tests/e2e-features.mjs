@@ -434,7 +434,7 @@ function bfsPath(L){
       // offsetWidth/Height are layout sizes, unaffected by the overlay's scale() transition,
       // so the >=44px touch-target check can't flake on a mid-transition measurement.
       retryW:retry.offsetWidth, retryH:retry.offsetHeight, menuW:menu.offsetWidth, menuH:menu.offsetHeight,
-      linkHidden:getComputedStyle(document.getElementById('overlayMenuLink')).display==='none'
+      nextHidden:document.getElementById('overlayNextBtn').hidden
     };
   });
   ok(lost.status==='lost' && lost.lose, 'exhausting moves triggers the lose (out-of-moves) overlay');
@@ -444,7 +444,7 @@ function bfsPath(L){
   ok(lost.retryBg==='rgb(232, 176, 74)', 'retry has solid gold background #e8b04a (visually dominant)');
   ok(lost.menuBg==='rgba(0, 0, 0, 0)', 'menu is transparent/outline (visually recessive)');
   ok(lost.retryW>=44 && lost.retryH>=44 && lost.menuW>=44 && lost.menuH>=44, `both buttons are >=44px touch targets (${lost.retryW.toFixed(0)}x${lost.retryH.toFixed(0)}, ${lost.menuW.toFixed(0)}x${lost.menuH.toFixed(0)})`);
-  ok(lost.linkHidden, 'bare menu link hidden in favour of the two buttons');
+  ok(lost.nextHidden, 'NÆSTE (next-level) button is hidden in the lose overlay');
   // retry resets the current level cleanly, staying in the game (no menu round-trip)
   const afterRetry = await p.evaluate(()=>{
     document.getElementById('overlayRetryBtn').click();

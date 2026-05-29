@@ -190,17 +190,15 @@
   #overlayBrand{ font-size:12px; letter-spacing:2px; font-weight:800; color:var(--muted); text-transform:none; }
   #overlayText{ font-size:clamp(20px,5vw,26px); font-weight:700; letter-spacing:1px; }
   #overlayHint{ font-size:13px; color:var(--muted); letter-spacing:1px; }
-  #overlayMenuLink{ margin-top:2px; }
   #overlay.win #overlayPanel{ color:#8fe0a4; border:2px solid #5a8a5a; cursor:pointer; pointer-events:auto; }
   #overlay.win #overlayPanel:hover{ transform:scale(1.02); box-shadow:0 0 26px rgba(120,210,140,.45); }
   #overlay.win #overlayPanel:focus-visible{ box-shadow:0 0 0 3px rgba(143,224,164,.6); }
   #overlay.win #overlayPanel:active{ transform:scale(.99); }
   #overlay.lose #overlayPanel{ color:#e88a82; border:2px solid #a0463e; pointer-events:auto; }
   #overlay.lose #overlayBrand, #overlay.lose #overlayHint{ display:none; }
-  /* out-of-moves action buttons (A2): retry primary (gold) + menu secondary (outline) */
+  /* overlay action buttons (A2): primary (gold) + secondary (outline), shown on win + lose */
   .overlay-actions{ display:none; gap:12px; margin-top:12px; }
-  #overlay.lose .overlay-actions{ display:flex; }
-  #overlay.lose #overlayMenuLink{ display:none; }   /* the two buttons replace the bare link */
+  #overlay.win .overlay-actions, #overlay.lose .overlay-actions{ display:flex; }
   .btn{
     min-width:44px; min-height:44px; padding:11px 20px; border-radius:10px;
     font:inherit; font-weight:800; letter-spacing:1px; cursor:pointer; border:none;
@@ -395,9 +393,9 @@
           <div id="overlayBrand">Bunny's Math Quest</div>
           <div id="overlayText"></div>
           <div id="overlayHint"></div>
-          <button id="overlayMenuLink" class="linkBtn"></button>
-          <!-- out-of-moves actions: retry (primary) + menu (secondary); shown only in .lose (A2) -->
+          <!-- overlay CTAs (A2): win → NÆSTE primary + MENU secondary; lose → PRØV IGEN primary + MENU secondary. -->
           <div id="overlayActions" class="overlay-actions">
+            <button id="overlayNextBtn" class="btn btn-primary"></button>
             <button id="overlayRetryBtn" class="btn btn-primary"></button>
             <button id="overlayMenuBtn" class="btn btn-secondary"></button>
           </div>
@@ -756,7 +754,7 @@ const elOverlay = document.getElementById("overlay");
 const elOverlayPanel = document.getElementById("overlayPanel");
 const elOverlayText = document.getElementById("overlayText");
 const elOverlayHint = document.getElementById("overlayHint");
-const elOverlayMenuLink = document.getElementById("overlayMenuLink");
+const elOverlayNextBtn = document.getElementById("overlayNextBtn");
 const elOverlayRetryBtn = document.getElementById("overlayRetryBtn");
 const elOverlayMenuBtn = document.getElementById("overlayMenuBtn");
 const elHudTop = document.getElementById("hudTop");
@@ -1112,21 +1110,36 @@ function hasNextLevel(){
     !(gameState.ref.mode === "campaign" && gameState.ref.n >= CAMPAIGN_LEN);
 }
 function renderOverlay(){
-  elOverlayMenuLink.textContent = t("ui.menu");
+  elOverlayNextBtn.textContent = t("ui.nextLevel");   // win primary CTA (A2)
   elOverlayRetryBtn.textContent = t("ui.tryAgain");   // out-of-moves primary CTA (A2)
-  elOverlayMenuBtn.textContent = t("ui.menu");        // out-of-moves secondary (A2)
+  elOverlayMenuBtn.textContent = t("ui.menu");        // secondary on both (A2)
   if(gameState.status === "won"){
     let msg;
     if(gameState.ref.mode === "campaign" && gameState.ref.n >= CAMPAIGN_LEN) msg = t("ui.campaignDone");
     else msg = t("ui.wellDone") + (playerName ? ", " + playerName : "") + "!";
     elOverlayText.textContent = msg;
-    elOverlayHint.textContent = hasNextLevel() ? t("ui.nextLevel") : "";
+    elOverlayHint.textContent = "";                   // CTA is now a button, not a hint
+    const showNext = hasNextLevel();
+    elOverlayNextBtn.hidden = !showNext;              // NÆSTE only when there is a next level
+    elOverlayRetryBtn.hidden = true;
+    elOverlayMenuBtn.hidden = false;
+    // when NÆSTE is absent (campaign done / daily), MENU becomes the sole primary CTA
+    setMenuBtnPrimary(!showNext);
     elOverlay.className = "win show";
   } else if(gameState.status === "lost"){
     elOverlayText.textContent = t("ui.outOfMoves");
     elOverlayHint.textContent = "";
+    elOverlayNextBtn.hidden = true;
+    elOverlayRetryBtn.hidden = false;                 // PRØV IGEN primary
+    elOverlayMenuBtn.hidden = false;
+    setMenuBtnPrimary(false);                         // MENU stays secondary next to retry
     elOverlay.className = "lose show";
   } else elOverlay.className = "";
+}
+// MENU is secondary when it sits next to a primary (NÆSTE / PRØV IGEN), primary when it's alone.
+function setMenuBtnPrimary(primary){
+  elOverlayMenuBtn.classList.toggle("btn-primary", primary);
+  elOverlayMenuBtn.classList.toggle("btn-secondary", !primary);
 }
 function advanceFromWin(){
   if(gameState.status !== "won") return;
@@ -1372,9 +1385,10 @@ elOverlayPanel.addEventListener("click", advanceFromWin);
 elOverlayPanel.addEventListener("keydown", (e) => {
   if(e.key === "Enter" || e.key === " "){ e.preventDefault(); advanceFromWin(); }
 });
-elOverlayMenuLink.addEventListener("click", (e) => { e.stopPropagation(); showMenu(); });
-// out-of-moves overlay (A2): retry re-loads the current level (moves=0, value=startValue,
-// same as the corner restart icon); menu returns to the start menu.
+// overlay CTAs (A2). stopPropagation so they don't also trigger the panel's click-anywhere
+// advance. NÆSTE → next level; PRØV IGEN → re-load current level (moves=0, value=startValue,
+// same as the corner restart icon); MENU → start menu.
+elOverlayNextBtn.addEventListener("click", (e) => { e.stopPropagation(); advanceFromWin(); });
 elOverlayRetryBtn.addEventListener("click", (e) => { e.stopPropagation(); loadLevelRef(gameState.ref); });
 elOverlayMenuBtn.addEventListener("click", (e) => { e.stopPropagation(); showMenu(); });
 

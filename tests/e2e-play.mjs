@@ -64,24 +64,33 @@ for(let i=0;i<50;i++){
 console.log(`endless 50: ${rpass} passed, ${rfail} failed`);
 if(fails.length) console.log('FAILURES:\n'+fails.slice(0,10).join('\n'));
 
-// win-overlay doubles as the next-level CTA (click anywhere advances)
+// win overlay CTA pattern (A2): NÆSTE primary + MENU secondary; NÆSTE advances, MENU goes to menu
 {
   const r0 = await play({ mode:'campaign', n:3 });
   if(!r0.ok) { fail++; fails.push('win-overlay setup: level 3 did not win: '+JSON.stringify(r0)); }
   const before = await p.evaluate(()=>gameState.ref.n);
-  await p.click('#overlayPanel');
+  const cta = await p.evaluate(()=>({
+    nextHidden: document.getElementById('overlayNextBtn').hidden,
+    nextPrimary: document.getElementById('overlayNextBtn').classList.contains('btn-primary'),
+    menuHidden: document.getElementById('overlayMenuBtn').hidden,
+    menuSecondary: document.getElementById('overlayMenuBtn').classList.contains('btn-secondary')
+  }));
+  if(!cta.nextHidden && cta.nextPrimary && !cta.menuHidden && cta.menuSecondary)
+    console.log('win-overlay CTA: ✅ NÆSTE primary + MENU secondary');
+  else { fail++; fails.push('win-overlay CTA pattern wrong: '+JSON.stringify(cta)); }
+  await p.click('#overlayNextBtn');
   await p.waitForTimeout(60);
   const after = await p.evaluate(()=>({ n:gameState.ref.n, status:gameState.status }));
-  if(after.n===before+1) console.log(`win-overlay-as-next: ✅ advanced ${before}→${after.n}`);
-  else { fail++; fails.push('win-overlay did not advance: '+JSON.stringify({before, after})); }
-  // secondary menu link must NOT trigger next-level (stopPropagation) — it goes to the menu
+  if(after.n===before+1) console.log(`win-overlay NÆSTE advances: ✅ ${before}→${after.n}`);
+  else { fail++; fails.push('win-overlay NÆSTE did not advance: '+JSON.stringify({before, after})); }
+  // MENU must NOT advance (stopPropagation) — it goes to the menu
   const r1 = await play({ mode:'campaign', n:6 });
   if(r1.ok){
-    await p.click('#overlayMenuLink');
+    await p.click('#overlayMenuBtn');
     await p.waitForTimeout(60);
     const sc = await p.evaluate(()=>cqTest.screen());
-    if(sc==='menu') console.log('win-overlay menu link (stopPropagation): ✅');
-    else { fail++; fails.push('overlay menu link did not open menu: '+sc); }
+    if(sc==='menu') console.log('win-overlay MENU button → menu: ✅');
+    else { fail++; fails.push('overlay MENU button did not open menu: '+sc); }
   } else { fail++; fails.push('win-overlay menu setup: level 6 did not win'); }
 }
 
