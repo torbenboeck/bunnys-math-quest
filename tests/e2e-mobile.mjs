@@ -4,7 +4,7 @@
 import { chromium } from 'playwright-core';
 import { URL, bfsPath } from './helpers.mjs';
 
-const b = await chromium.launch({ channel:'chrome', headless:true });
+const b = await chromium.launch({ headless:true });   // use the chromium CI installs (R7), not system Chrome
 const phones = [
   { name:'iPhone 14 (390x844)', viewport:{width:390,height:844} },
   { name:'iPhone SE safe-area (320x568)', viewport:{width:320,height:568} },
@@ -88,6 +88,20 @@ for(const ph of phones){
   }
   const r2 = await p.evaluate(()=>({cls:document.getElementById('overlay').className, fig:+document.getElementById('figureNum').textContent}));
   note(r2.cls.includes('win') && r2.fig===L2.target, `swipe playthrough won (fig ${r2.fig}/${L2.target})`);
+
+  // 6) A1: bunny is bottom-anchored, fills >=60% of cell height, and is NOT clipped.
+  //    Contain-fit guarantees the full crop fits, so the ears are never cut off; the tall
+  //    crop in a square cell makes height the limiting axis (ratio ~1.0). Geometry is the
+  //    same across frames, but we sample a few facing states to mirror the acceptance check.
+  await p.evaluate(()=>loadLevelRef({mode:'campaign', n:1}));
+  await p.waitForFunction(()=>window.cqTest && cqTest.spriteLoaded()===true, { timeout:3000 }).catch(()=>{});
+  const h = await p.evaluate(()=>{
+    const ratios=[];
+    for(const f of ['R','L','D']){ gameState.facing=f; ratios.push(cqTest.bunnyHeightRatio()); }
+    return { loaded:cqTest.spriteLoaded(), ratios };
+  });
+  note(h.loaded, 'sprite sheet loaded for the height-ratio check (A1)');
+  note(h.ratios.every(r=>r>=0.6), `bunny fills >=60% of cell height across frames — no head clip (A1) [${h.ratios.map(r=>r.toFixed(2)).join(', ')}]`);
 
   note(errs.length===0, `page errors: ${errs.join('; ')}`);
   await ctx.close();

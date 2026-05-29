@@ -1,9 +1,13 @@
 import fs from 'node:fs';
-const REPO = '~/source/repos/torbenboeck/bunnys-math-quest';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+// Paths are derived from this file's location so tests run from ANY checkout (R1) —
+// no hardcoded Windows path, so GitHub Actions (Ubuntu) resolves index.html correctly.
+export const REPO = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 // Unit tests read the readable source; e2e drives the built/obfuscated artifact.
-export const SRC_PATH = REPO + '/src/index.src.html';
-export const BUILT_PATH = REPO + '/index.html';
-export const URL = 'file:///' + BUILT_PATH;
+export const SRC_PATH = path.join(REPO, 'src', 'index.src.html');
+export const BUILT_PATH = path.join(REPO, 'index.html');
+export const URL = pathToFileURL(BUILT_PATH).href;
 
 // Extract the engine + dicts from the readable source (node-side, for unit tests).
 export function extractEngine(){

@@ -1,9 +1,9 @@
 {
-  "name": "i-a-number-tests",
+  "name": "bunnys-math-quest-tests",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Tests for I-A-Number: dependency-free unit tests (node:test) + real-browser e2e (playwright-core driving system Chrome).",
+  "description": "Tests for Bunny's Math Quest: dependency-free unit tests (node:test) + real-browser e2e (playwright-core driving headless Chromium).",
   "scripts": {
     "test": "node --test",
     "e2e": "node e2e-play.mjs",

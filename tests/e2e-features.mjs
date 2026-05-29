@@ -4,12 +4,12 @@
    menu/house button, RESULTAT row layout, TRÆK progressive states, device detection,
    version footer. Drives the built/obfuscated index.html. */
 import { chromium } from 'playwright-core';
-const URL = 'file:///~/source/repos/bunnys-math-quest/index.html';
+import { URL } from './helpers.mjs';
 const KEY = { U:'ArrowUp', D:'ArrowDown', L:'ArrowLeft', R:'ArrowRight' };
 
 let problems=0; const ok=(c,m)=>{ if(c) console.log('  ✓ '+m); else { problems++; console.log('  ✗ FAIL: '+m); } };
 
-const b = await chromium.launch({ channel:'chrome', headless:true });
+const b = await chromium.launch({ headless:true });   // use the chromium CI installs (R7), not system Chrome
 
 async function fresh(initScript){
   const ctx = await b.newContext();
@@ -405,6 +405,82 @@ function bfsPath(L){
   ok(states.s2==='warning', 'moves counter warning when < 3 moves left');
   ok(states.s3==='danger', 'moves counter danger when ≤ 1 move left');
   ok(states.valueSpan, 'moves count wrapped in a .moves-value span');
+  await ctx.close();
+}
+
+/* ---------- 17. out-of-moves overlay: retry primary + menu secondary (A2) ---------- */
+{
+  console.log('\n[17] out-of-moves overlay (PRØV IGEN primary + MENU secondary)');
+  const { ctx, p, errs } = await fresh(named);
+  await p.waitForTimeout(80);
+  // a level that cannot be won in its move budget → exhausting moves triggers the lose overlay
+  const lvl = { gridSize:5, startValue:7, target:99, maxMoves:2, layout:[
+    ['S','.','.','.','.'],
+    ['.','.','.','.','.'],
+    ['.','.','.','.','.'],
+    ['.','.','.','.','.'],
+    ['.','.','.','.','G']] };
+  await p.evaluate((L)=>{ cqTest.loadLevel(L); cqTest.move('R'); cqTest.move('R'); }, lvl);  // 2 moves, never reaches goal → lost
+  await p.waitForTimeout(420);   // let the overlay scale(.7)→1 transition settle before measuring sizes
+  const lost = await p.evaluate(()=>{
+    const retry=document.getElementById('overlayRetryBtn'), menu=document.getElementById('overlayMenuBtn');
+    const rb=retry.getBoundingClientRect(), mb=menu.getBoundingClientRect();
+    return {
+      status:gameState.status, lose:document.getElementById('overlay').className.includes('lose'),
+      retryText:retry.textContent, menuText:menu.textContent,
+      retryPrimary:retry.classList.contains('btn-primary'), menuSecondary:menu.classList.contains('btn-secondary'),
+      retryBg:getComputedStyle(retry).backgroundColor, menuBg:getComputedStyle(menu).backgroundColor,
+      retryVisible:rb.width>0&&rb.height>0, menuVisible:mb.width>0&&mb.height>0,
+      // offsetWidth/Height are layout sizes, unaffected by the overlay's scale() transition,
+      // so the >=44px touch-target check can't flake on a mid-transition measurement.
+      retryW:retry.offsetWidth, retryH:retry.offsetHeight, menuW:menu.offsetWidth, menuH:menu.offsetHeight,
+      nextHidden:document.getElementById('overlayNextBtn').hidden
+    };
+  });
+  ok(lost.status==='lost' && lost.lose, 'exhausting moves triggers the lose (out-of-moves) overlay');
+  ok(lost.retryVisible && lost.menuVisible, 'both retry + menu buttons are visible');
+  ok(lost.retryText.length>0 && lost.menuText.length>0, `both buttons have labels (retry="${lost.retryText}", menu="${lost.menuText}")`);
+  ok(lost.retryPrimary && lost.menuSecondary, 'retry is .btn-primary, menu is .btn-secondary');
+  ok(lost.retryBg==='rgb(232, 176, 74)', 'retry has solid gold background #e8b04a (visually dominant)');
+  ok(lost.menuBg==='rgba(0, 0, 0, 0)', 'menu is transparent/outline (visually recessive)');
+  ok(lost.retryW>=44 && lost.retryH>=44 && lost.menuW>=44 && lost.menuH>=44, `both buttons are >=44px touch targets (${lost.retryW.toFixed(0)}x${lost.retryH.toFixed(0)}, ${lost.menuW.toFixed(0)}x${lost.menuH.toFixed(0)})`);
+  ok(lost.nextHidden, 'NÆSTE (next-level) button is hidden in the lose overlay');
+  // retry resets the current level cleanly, staying in the game (no menu round-trip)
+  const afterRetry = await p.evaluate(()=>{
+    document.getElementById('overlayRetryBtn').click();
+    return { screen:cqTest.screen(), moves:gameState.moves, value:gameState.value, start:gameState.level.startValue, status:gameState.status };
+  });
+  ok(afterRetry.screen==='game', 'retry stays in the game (does not route through the menu)');
+  ok(afterRetry.moves===0 && afterRetry.value===afterRetry.start && afterRetry.status==='playing', 'retry resets moves=0, value=startValue, status=playing');
+  // menu button returns to the start menu
+  const afterMenu = await p.evaluate((L)=>{
+    cqTest.loadLevel(L); cqTest.move('R'); cqTest.move('R');
+    document.getElementById('overlayMenuBtn').click();
+    return cqTest.screen();
+  }, lvl);
+  ok(afterMenu==='menu', 'menu button returns to the start menu');
+  ok(errs.length===0, 'no page errors');
+  await ctx.close();
+}
+
+/* ---------- 18. out-of-moves buttons stack vertically on a 320px viewport (A2) ---------- */
+{
+  console.log('\n[18] out-of-moves buttons stack on 320×568');
+  const ctx = await b.newContext({ viewport:{width:320,height:568}, isMobile:true, hasTouch:true });
+  const p = await ctx.newPage();
+  await p.addInitScript(named);
+  await p.goto(URL);
+  await p.waitForTimeout(80);
+  const lvl = { gridSize:5, startValue:7, target:99, maxMoves:2, layout:[
+    ['S','.','.','.','.'],['.','.','.','.','.'],['.','.','.','.','.'],['.','.','.','.','.'],['.','.','.','.','G']] };
+  const geo = await p.evaluate((L)=>{
+    cqTest.loadLevel(L); cqTest.move('R'); cqTest.move('R');
+    const rb=document.getElementById('overlayRetryBtn').getBoundingClientRect();
+    const mb=document.getElementById('overlayMenuBtn').getBoundingClientRect();
+    return { rTop:rb.top, mTop:mb.top, rLeft:rb.left, mLeft:mb.left, rBottom:rb.bottom };
+  }, lvl);
+  ok(geo.mTop >= geo.rBottom - 1, 'menu button sits below retry (stacked, not side-by-side) at 320px');
+  ok(Math.abs(geo.rLeft - geo.mLeft) < 2, 'both buttons share the same left edge when stacked');
   await ctx.close();
 }
 
