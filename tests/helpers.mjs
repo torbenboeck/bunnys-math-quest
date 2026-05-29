@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-const REPO = '~/source/repos/torbenboeck/i-a-number';
+const REPO = '~/source/repos/torbenboeck/bunnys-math-quest';
 // Unit tests read the readable source; e2e drives the built/obfuscated artifact.
 export const SRC_PATH = REPO + '/src/index.src.html';
 export const BUILT_PATH = REPO + '/index.html';
@@ -28,7 +28,9 @@ export function bfsPath(L){
     for(const[mc,dx,dy]of dirs){const nx=s.x+dx,ny=s.y+dy;if(nx<0||ny<0||nx>=N||ny>=N||lay[ny][nx]==='#')continue;
       const ck=nx+','+ny;const b=bit[ck];let nv=s.v,nm=s.m;
       if(b!==undefined&&(s.m&(1<<b))===0){const o=inf[ck].o,n=inf[ck].n;if(o==='/'&&s.v%n!==0)continue;nv=o==='+'?s.v+n:o==='-'?s.v-n:o==='*'?s.v*n:s.v/n;nm=s.m|(1<<b);}
-      if(nv>110||nv<-5)continue;const key=nx+','+ny+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
+      if(nv>110||nv<-5)continue;
+      if(nx===gl.x&&ny===gl.y&&nv!==target)continue;  // goal-lock: goal impassable unless value matches
+      const key=nx+','+ny+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
       const nd={x:nx,y:ny,v:nv,m:nm,mv:s.mv+1,par:s,mc};
       if(nx===gl.x&&ny===gl.y&&nv===target){const seq=[];let p=nd;while(p.mc){seq.push(p.mc);p=p.par;}return seq.reverse();}
       q.push(nd);}}
@@ -38,7 +40,7 @@ export function bfsPath(L){
 export function replay(L,seq){
   const N=L.gridSize;let st,gl;for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(L.layout[y][x]==='S')st={x,y};if(L.layout[y][x]==='G')gl={x,y};}
   const Dm={R:[1,0],L:[-1,0],U:[0,-1],D:[0,1]};let px=st.x,py=st.y,v=L.startValue,mv=0;const sp=new Set();let status='playing';
-  for(const ch of seq){if(status!=='playing')break;const[dx,dy]=Dm[ch];const nx=px+dx,ny=py+dy;if(nx<0||ny<0||nx>=N||ny>=N)continue;const tok=L.layout[ny][nx];if(tok==='#')continue;
+  for(const ch of seq){if(status!=='playing')break;const[dx,dy]=Dm[ch];const nx=px+dx,ny=py+dy;if(nx<0||ny<0||nx>=N||ny>=N)continue;const tok=L.layout[ny][nx];if(tok==='#')continue;if(tok==='G'&&v!==L.target)continue;
     const ck=nx+','+ny;const act=isOp(tok)&&!sp.has(ck);if(act){const o=tok[0],n=+tok.slice(1);if(o==='/'&&v%n!==0)continue;}
     px=nx;py=ny;mv++;if(act){const o=tok[0],n=+tok.slice(1);v=o==='+'?v+n:o==='-'?v-n:o==='*'?v*n:v/n;sp.add(ck);}
     if(nx===gl.x&&ny===gl.y&&v===L.target){status='won';break;}else if(mv>=L.maxMoves){status='lost';break;}}

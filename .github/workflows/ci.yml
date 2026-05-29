@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    name: Build, unit tests, e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install root deps
+        run: npm ci || npm install
+
+      - name: Install test deps
+        working-directory: tests
+        run: npm ci || npm install
+
+      - name: Install Playwright browsers
+        working-directory: tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Build (includes unit tests via prebuild)
+        run: npm run build
+
+      - name: Verify index.html exists
+        run: |
+          test -f index.html && echo "index.html present" || (echo "Missing index.html" && exit 1)
+
+      - name: E2E — features
+        working-directory: tests
+        run: node e2e-features.mjs
+
+      - name: E2E — play
+        working-directory: tests
+        run: node e2e-play.mjs
+
+      - name: E2E — mobile
+        working-directory: tests
+        run: node e2e-mobile.mjs
+
+      - name: E2E — serve
+        working-directory: tests
+        run: node e2e-serve.mjs
+
+      - name: Verification DONE check
+        run: |
+          last_line=$(awk 'NF{line=$0} END{print line}' verification.md)
+          if [ "$last_line" != "DONE" ]; then
+            echo "::error::verification.md does not end with DONE. Last line: '$last_line'"
+            exit 1
+          fi
+          echo "verification.md ends with DONE — OK"

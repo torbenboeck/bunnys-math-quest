@@ -1,12 +1,15 @@
-# Cipher Quest — Working Context
+# Bunny's Math Quest — Working Context
 
 Grid-puzzle game. The player **is** a number, reshaped by operator cells on the way to a
-target shown on a checkered finish-flag cell. The avatar is a pixel-art **bunny** carrying a
-flag with her current value. Brand: **Cipher Quest** (the repo folder stays `i-a-number`).
+target shown on a checkered finish-flag cell. The avatar is a pixel-art **bunny** (10-frame
+sprite strip, SVG fallback) carrying a flag with her current value. Brand: **Bunny's Math
+Quest** (rebranded from "Cipher Quest" in iteration 3; the repo folder is `bunnys-math-quest`).
+Mobile-first: tap an adjacent cell to move (arrows / WASD on desktop), no on-screen d-pad.
 
 Vanilla JS, no framework, no runtime dependencies. Source is one readable HTML file; the
 deploy artifact is a single built + obfuscated HTML file. Works by double-click (`file://`)
-**and** served from a static host (Netlify / GitHub Pages / Cloudflare Pages).
+**and** served from a static host (Netlify / GitHub Pages / Cloudflare Pages). Versioned via
+`package.json` → injected as `window.BMQ_VERSION`; each step deploys to `deploy/<version>/`.
 
 ## Files
 
@@ -21,8 +24,13 @@ deploy artifact is a single built + obfuscated HTML file. Works by double-click 
 | `dict-de-de.md` | Source of truth: German dictionary. |
 | `tests/` | Node unit tests (`engine.test.mjs`) + Playwright e2e (`e2e-play`, `e2e-mobile`, `e2e-features`, `e2e-serve`). |
 | `.nojekyll`, `netlify.toml` | Static-host config. |
+| `assets/` | Static assets shipped with each deploy (e.g. `bunny-spritesheet.png`, 1536×1024, 10 frames). |
+| `scripts/bump-version.mjs` | Patch-bump `package.json` version. |
+| `scripts/deploy.mjs` | Copy build + assets into `deploy/<version>/`; point `deploy/latest/` at it. |
+| `deploy/<version>/` | Per-version deploy artifacts (committed history of each shipped step). |
+| `docs/future-features.md` | Backlog of documented-but-unimplemented features (e.g. Ekspert-mode). |
 | `verification.md` | Acceptance criteria, table schema. Must end with `DONE` when complete. |
-| `tasks.md` | Work queue with idempotency rule (T-1xx band for iteration 2). |
+| `tasks.md` | Work queue with idempotency rule (T-1xx = iteration 2, T-2xx = iteration 3). |
 | `scripts/ralph.{sh,ps1}`, `loop.sh` | Ralph loop drivers. |
 | `docs/ralph-loop.md` | Ralph mechanics. **Read before running the loop.** |
 | `docs/architecture/decision-log.md` | ADR log. Append per real decision. |
@@ -31,7 +39,22 @@ deploy artifact is a single built + obfuscated HTML file. Works by double-click 
 
 1. **Edit `src/index.src.html` only.** It is the single source of truth.
 2. Run `npm run build` → produces the obfuscated `index.html`. (`prebuild` runs `npm test` first.)
+   `build.mjs` reads the version from `package.json` and injects `window.BMQ_VERSION`.
 3. Commit both `src/index.src.html` and the rebuilt `index.html`.
+
+### Per-task deploy
+
+After each task that changes runtime code or assets, once tests pass:
+
+```bash
+npm run build                  # prebuild runs the unit suite; aborts on failure
+node scripts/bump-version.mjs  # patch-bump package.json (3.0.x)
+node scripts/deploy.mjs        # copy build + assets to deploy/<new-version>/, update deploy/latest/
+```
+
+If `npm run build` fails, do **not** bump or deploy — fix or revert first. `deploy.mjs` is
+idempotent (re-running for the same version overwrites cleanly) and copies `index.html`,
+the dict `.md` files, `netlify.toml`, `.nojekyll`, the whole `assets/` dir, and a `version.txt`.
 
 The engine (solver + generators) lives between anchor comments in `src/index.src.html`:
 
@@ -63,7 +86,7 @@ its name to `RESERVED` — do not rewrite the test to work around missing exposu
 - **Endless (Tilfælde)** — Let / Mellem / Svær. A **fresh** procedural level every start
   (replaying the same difficulty twice gives a different board).
 - **Daily (Dagens)** — one level seeded by the UTC date; ✓ + streak when solved.
-- **Continue (Fortsæt)** — visible only when `cipher-quest-last` exists.
+- **Continue (Fortsæt)** — visible only when `bunnys-math-quest-last` exists.
 
 ## Dict sync — mandatory
 
@@ -74,9 +97,10 @@ the UI key set identical across all three locales, then run the dict-sync unit t
 
 ## localStorage
 
-Keys: `cipher-quest-name`, `cipher-quest-lang`, `cipher-quest-progress`, `cipher-quest-last`,
-`cipher-quest-daily`. `migrateLocalStorage()` copies legacy `i-a-number-*` keys on first load if the
-new keys are absent, then deletes the old ones (idempotent).
+Keys: `bunnys-math-quest-{name,lang,progress,last,daily,tutorial-seen,highscore,version}`.
+`migrateLocalStorage()` runs a two-hop chain on first load, each hop copying old→new only when
+the new key is absent and then deleting the old key (both idempotent):
+`i-a-number-*` → `cipher-quest-*` → `bunnys-math-quest-*`.
 
 ## Running tests
 

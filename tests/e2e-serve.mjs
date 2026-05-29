@@ -8,7 +8,7 @@ import { chromium } from 'playwright-core';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const KEY = { U:'ArrowUp', D:'ArrowDown', L:'ArrowLeft', R:'ArrowRight' };
-const TYPES = { '.html':'text/html; charset=utf-8', '.nojekyll':'text/plain' };
+const TYPES = { '.html':'text/html; charset=utf-8', '.nojekyll':'text/plain', '.png':'image/png', '.md':'text/markdown; charset=utf-8' };
 
 function bfsPath(L){
   const N=L.gridSize, lay=L.layout, target=L.target, maxMoves=L.maxMoves;
@@ -21,7 +21,7 @@ function bfsPath(L){
     for(const[mc,dx,dy]of dirs){const nx=s.x+dx,ny=s.y+dy;if(nx<0||ny<0||nx>=N||ny>=N||lay[ny][nx]==='#')continue;
       const ck=nx+','+ny;const b=bit[ck];let nv=s.v,nm=s.m;
       if(b!==undefined&&(s.m&(1<<b))===0){const o=inf[ck].o,n=inf[ck].n;if(o==='/'&&s.v%n!==0)continue;nv=o==='+'?s.v+n:o==='-'?s.v-n:o==='*'?s.v*n:s.v/n;nm=s.m|(1<<b);}
-      if(nv>110||nv<-5)continue;const key=nx+','+ny+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
+      if(nv>110||nv<-5)continue;if(nx===gl.x&&ny===gl.y&&nv!==target)continue;const key=nx+','+ny+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
       const nd={x:nx,y:ny,v:nv,m:nm,mv:s.mv+1,par:s,mc};
       if(nx===gl.x&&ny===gl.y&&nv===target){const seq=[];let p=nd;while(p.mc){seq.push(p.mc);p=p.par;}return seq.reverse();}
       q.push(nd);}}
@@ -49,14 +49,14 @@ p.on('pageerror', e=>errs.push(String(e)));
 p.on('console', m=>{ if(m.type()==='error') errs.push(m.text()); });
 p.on('request', r=>{ if(!r.url().startsWith(base) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) external.push(r.url()); });
 
-await p.addInitScript(()=>{ try{ localStorage.setItem('cipher-quest-name','Served'); }catch(e){} });
+await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-name','Served'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
 let problems=0; const ok=(c,m)=>{ if(c) console.log('  ✓ '+m); else { problems++; console.log('  ✗ FAIL: '+m); } };
 
 await p.goto(base + '/index.html');
 await p.waitForTimeout(150);
 
 const title = await p.title();
-ok(/Cipher Quest/i.test(title), `served title is "${title}"`);
+ok(/Bunny's Math Quest/i.test(title), `served title is "${title}"`);
 ok(external.length===0, 'no external network requests' + (external.length?': '+external.join(', '):''));
 
 const menuOk = await p.evaluate(()=> typeof cqTest === 'object' && cqTest.screen()==='menu');

@@ -12,6 +12,7 @@
 | key | value |
 |-----|-------|
 | ui.iAm | I AM |
+| ui.result | RESULT |
 | ui.moves | MOVES |
 | ui.of | OF |
 | ui.level | LEVEL |
@@ -24,14 +25,14 @@
 | ui.language | LANGUAGE |
 | ui.play | PLAY |
 | ui.restart | RESTART |
-| ui.modeCampaign | The Journey |
-| ui.modeEndless | Drift |
+| ui.modeCampaign | Campaign |
+| ui.modeEndless | Random |
 | ui.modeDaily | Today's |
 | ui.modeContinue | Continue |
-| ui.descCampaign | Journey through 100 levels |
+| ui.descCampaign | Go on a math adventure |
 | ui.descEndless | Random levels |
 | ui.descDaily | Today's challenge |
-| ui.descContinue | Back to your last level |
+| ui.descContinue | Continue where you left off |
 | ui.easy | EASY |
 | ui.medium | MEDIUM |
 | ui.hard | HARD |
@@ -42,3 +43,13 @@
 | ui.dailySolved | ✓ Solved |
 | ui.campaignDone | Journey complete! |
 | ui.locked | Locked |
+| tutorial.title | How to play |
+| tutorial.move.touch | Tap a cell next to me to move |
+| tutorial.move.pointer | Click a cell next to me — or use the arrow keys |
+| tutorial.flag | My flag shows your number. Step on yellow cells to change it. |
+| tutorial.goal | Reach the goal with the right number on my flag! |
+| tutorial.next | Next |
+| tutorial.skip | Skip |
+| tutorial.done | Done |
+| tutorial.replay | Show intro again |
+| tutorial.replayConfirm | Intro will show next time you start the Campaign |

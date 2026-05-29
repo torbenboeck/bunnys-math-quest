@@ -153,6 +153,32 @@ test('isLevelUnlocked — combinations', () => {
   assert.equal(isLevelUnlocked(5, {completedLevels:[1,2,3]}), false);
 });
 
+/* ---------------- goal-lock rule (iteration 3) ---------------- */
+test('engine — goal-lock: goal impassable unless value matches target', () => {
+  // wins when the bunny reaches the goal with the matching value
+  const okL={gridSize:3,startValue:2,target:5,maxMoves:6,layout:[['S','+3','G'],['.','.','.'],['.','.','.']]};
+  assert.ok(solveLevel(okL,{stopFirst:true}).solvable, 'reaches goal with matching value');
+  // cannot pass THROUGH the goal at a wrong value to reach an operator beyond it
+  const blocked={gridSize:3,startValue:2,target:9,maxMoves:8,layout:[['S','G','+7'],['#','#','#'],['#','#','#']]};
+  assert.equal(solveLevel(blocked,{stopFirst:true}).solvable, false, 'goal blocks pass-through at wrong value');
+});
+
+/* ---------------- intro levels + operator variety (iteration 3) ---------------- */
+test('campaign — level 1 gentle single-path (<=3 moves), level 2 multi-path', () => {
+  const l1=genCampaignLevel(1, 12345);
+  assert.equal(l1.gridSize, 4, 'level 1 is 4x4');
+  assert.equal(solveLevel(l1,{}).solutionCount, 1, 'level 1 single path');
+  assert.ok(solveLevel(l1,{stopFirst:true}).minMoves<=3, 'level 1 solvable in <=3 moves');
+  const l2=genCampaignLevel(2, 12345);
+  assert.ok(solveLevel(l2,{}).solutionCount>=2, 'level 2 has >=2 solution paths');
+});
+test('campaign — operator variety from level 3; division from level 5+', () => {
+  for(const n of [3,4]) assert.deepEqual(campaignParams(n).palette, ['+','-','*'], `n${n} palette is + - *`);
+  for(const n of [5,8,15]) assert.ok(campaignParams(n).palette.includes('/'), `n${n} palette includes division`);
+  for(const n of [3,4,5]) assert.ok(campaignParams(n).nOps>=3, `n${n} has >=3 operators`);
+  assert.ok(!campaignParams(4).palette.includes('/'), 'no division before level 5');
+});
+
 /* ---------------- difficulty curve + determinism + perf ---------------- */
 test('difficultyParams — gentle start & widening palette', () => {
   const p1=difficultyParams(1);

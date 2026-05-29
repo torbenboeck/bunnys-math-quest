@@ -1,16 +1,45 @@
-# Cipher Quest — Tasks
+# Bunny's Math Quest — Tasks
 
 Idempotency rule: each `T-NNN` appears exactly once across `## Tasks` + `## Done`
 combined. Before marking done, search both sections; if it already exists in
-`## Done`, dedupe instead of re-moving. Iteration 2 uses the `T-1xx` band.
+`## Done`, dedupe instead of re-moving. Iteration 2 used the `T-1xx` band.
+**Iteration 3 uses the `T-2xx` band.**
 
-History (pre-iteration-2): v1 (8 hand levels), v2 (campaign + endless), v3
-(fully procedural, 3 modes), v3.1–v3.3 (board coverage, perf, idempotent
-injection, test suite) — all complete. See git / decision-log for detail.
+History: v1 (8 hand levels), v2 (campaign + endless), v3 (fully procedural,
+3 modes, name gate, locked campaign, pixel-art bunny, multi-path generator,
+obfuscated static build, branded "Cipher Quest"). Iteration 3 rebrands to
+**Bunny's Math Quest**, adds mobile-first UI, first-play tutorial,
+goal-lock engine rule, semantic versioning (`window.BMQ_VERSION`), and
+per-task deploys to `deploy/<version>/`. See `iteration-3-prompt.md` for
+the full spec, and `docs/bunny-reference.md` for the bunny aesthetic.
 
 ## Tasks
 
+_All iteration 3 (T-2xx) tasks complete — see ## Done. Iteration 3 acceptance: 31/31 (v3.0.1)._
+
 ## Done
+
+- [x] T-200 Read iteration-3-prompt.md fully; verify tasks T-201..T-220 present (no dupes); create docs/iteration-3-context.md with start date, git SHA, one-line summary
+- [x] T-201 Add VERSION pipeline: package.json 3.0.0; build.mjs injects window.BMQ_VERSION from package.json; subtle footer display in start-menu; BMQ_VERSION added to RESERVED in build.mjs
+- [x] T-202 Create scripts/bump-version.mjs (patch bump) and scripts/deploy.mjs (copy build artifacts to deploy/<version>/; update deploy/latest/; include assets/ if present; idempotent)
+- [x] T-203 Rebrand user-facing strings: <title>, SEO meta in build.mjs, og:title, og:description, top-bar, win-screen → "Bunny's Math Quest"; removed user-facing "Cipher Quest"
+- [x] T-204 Update CLAUDE.md brand line and intro to "Bunny's Math Quest" while preserving architecture sections
+- [x] T-205 Extend migrateLocalStorage(): chain cipher-quest-* → bunnys-math-quest-* (after existing i-a-number-* → cipher-quest-*); both hops idempotent; unit + e2e two-hop chain test
+- [x] T-206 Sprite-strip bunny: load assets/bunny-spritesheet.png, slice 10 equal-width frames (canvas drawImage), map to state machine per docs/bunny-reference.md; score overlay over flag area; SVG bunny preserved as fallback when asset missing
+- [x] T-207 Device detection: set gameState.device from matchMedia('(pointer:coarse)') at load; exposed on window for tests
+- [x] T-208 Tap/click-to-move on adjacent cell (Manhattan distance 1 from bunny); ignore non-adjacent taps; preserved arrow + WASD keyboard input on desktop
+- [x] T-209 Strip in-level chrome: removed arrow/control buttons; render only gameboard + corner back-to-menu + corner restart SVG icons (≥44×44 touch targets); fits iPhone SE (320×568 safe-area)
+- [x] T-210 First-play tutorial: 3-panel popup on first level-1 entry; localized tutorial.* strings in all three dicts + INLINE_DICTS; localStorage key bunnys-math-quest-tutorial-seen; Skip + Næste buttons; "Vis introduktion igen" link in menu footer clears the key
+- [x] T-211 Win overlay as Next button: full overlay container handles click + Enter/Space → advance to next unlocked level; secondary "Menu" link uses stopPropagation; hover affordance
+- [x] T-212 Engine goal-lock rule: goal cell impassable when currentValue !== target; passable + wins when equal; isMoveBlocked + solveLevel BFS updated; unit test covers both states
+- [x] T-213 Generator: campaign level 1 gentle (4×4, one + operator, ≤3 moves to solve); tutorial-friendly crafted intro level
+- [x] T-214 Generator: level 2 multi-path (+1/+2 vs +3 to reach 4); level 3+ mixed operators (+,-,×); ÷ from level 5+; campaign levels 3-30 minSolutionPaths=2
+- [x] T-215 Unit tests: goal-lock both states, level-1 single-path + ≤3 moves, level-2 multi-path, operator variety + division gate; two-hop migration covered by e2e
+- [x] T-216 e2e tests: tap-to-move on adjacent cell in e2e-mobile.mjs (incl. 320×568), tutorial flow in e2e-features.mjs, win-overlay-as-next in e2e-play.mjs, brand strings in e2e-features.mjs, goal-lock blocks early goal-step
+- [x] T-217 Update verification.md: rows 20-31 marked OK; rows 1-19 preserved
+- [x] T-218 Create docs/future-features.md with first entry: Ekspert-mode (multiple-choice difficulty) + implementation hooks
+- [x] T-219 Wire per-task deploy protocol and document "Per-task deploy" section in CLAUDE.md
+- [x] T-220 Final pass: npm run build && node scripts/deploy.mjs; all 31 verification rows OK; deploy/3.0.1/index.html exists; DONE written as last non-empty line of verification.md
 
 - [x] T-101 Migrate `verification.md` to the `| # | Criterion | Check | Status | Last output |` schema; remove stale DONE
 - [x] T-102 Write this `tasks.md` with the T-1xx band (idempotency rule)
@@ -41,3 +70,15 @@ injection, test suite) — all complete. See git / decision-log for detail.
 - [x] T-127 Tune obfuscation (stringArray base64, hex ids, selfDefending, disableConsoleOutput) preserving window exposures; e2e green on built file
 - [x] T-128 Update CLAUDE.md file table + workflow (edit src, never index.html; `npm run build` before commit); update memory
 - [x] T-129 Final `/verify` pass — all 19 criteria green; write `DONE` as the last non-empty line of `verification.md`
+
+## Iteration 3.1 — playtest fixes (deployed 3.1.0)
+
+- [x] F1 Menu copy: Kampagne / Tilfældig / Fortsæt + Kampagne captions across all 3 locales (+ INLINE_DICTS)
+- [x] F2 Replace "JEG ER: X" HUD row with prominent `RESULTAT: X` display; `ui.result` key added; `ui.iAm` retained but unrendered
+- [x] F3 Remove the WASD/arrow control-hint footer (DOM + CSS + JS)
+- [x] F4 Speech-bubble tutorial emanating from the bunny (replaces modal); first-person dict phrasings; Næste/Færdig/Spring over
+- [x] F5 Replay link clears tutorial-seen + shows confirmation; one-time auto-reset on the 3.1.0 bump via last-tutorial-version
+- [x] F6 Back-to-menu + restart icons anchored to gameboard corners (inside boardWrap, circular, ≥44px touch target)
+- [x] F7 Sprite render fix: 7-frame sheet, canvas buffer = display×DPR, vertical crop, aspect-preserving bottom-anchor, CSS-mirror R-facing, no drop-shadow; flag decorative (score removed)
+- [x] F8 Polished RESULTAT row: gold number (clamp 28–48px), off-white label, pulse on change, 360px flex-column fallback
+- [x] Deploy 3.1.0 → deploy/3.1.0/; tests green (unit 23/23 + all e2e 0 problems); DONE written to verification.md

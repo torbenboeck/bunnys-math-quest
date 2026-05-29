@@ -1,7 +1,10 @@
-/* Feature e2e for Cipher Quest iteration 2: name gate, start menu, locked campaign,
-   win-unlocks-next, pixel-art bunny flag + facing, checkered goal flag, localStorage migration. */
+/* Feature e2e for Bunny's Math Quest: name gate, start menu, locked campaign,
+   win-unlocks-next, pixel-art bunny flag + facing, green goal cell + unlocked-pulse,
+   two-hop localStorage migration, brand strings, mobile-first chrome, first-play tutorial,
+   menu/house button, RESULTAT row layout, TRÆK progressive states, device detection,
+   version footer. Drives the built/obfuscated index.html. */
 import { chromium } from 'playwright-core';
-const URL = 'file:///~/source/repos/i-a-number/index.html';
+const URL = 'file:///~/source/repos/bunnys-math-quest/index.html';
 const KEY = { U:'ArrowUp', D:'ArrowDown', L:'ArrowLeft', R:'ArrowRight' };
 
 let problems=0; const ok=(c,m)=>{ if(c) console.log('  ✓ '+m); else { problems++; console.log('  ✗ FAIL: '+m); } };
@@ -16,8 +19,11 @@ async function fresh(initScript){
   await p.goto(URL);
   return { ctx, p, errs };
 }
+// name + tutorial-seen so non-tutorial tests aren't interrupted by the first-play overlay.
+// last-tutorial-version pinned to 3.1.0 so the one-time auto-reset doesn't clear tutorial-seen.
+function named(){ localStorage.setItem('bunnys-math-quest-name','Bo'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }
 
-// solver for crafted/random levels
+// solver for crafted/random levels (mirrors engine incl. goal-lock)
 function bfsPath(L){
   const N=L.gridSize, lay=L.layout, target=L.target, maxMoves=L.maxMoves;
   const opRe=/^[+\-*/]\d+$/; let st,gl,nb=0; const bit={},inf={};
@@ -29,7 +35,7 @@ function bfsPath(L){
     for(const[mc,dx,dy]of dirs){const nx=s.x+dx,ny=s.y+dy;if(nx<0||ny<0||nx>=N||ny>=N||lay[ny][nx]==='#')continue;
       const ck=nx+','+ny;const bb=bit[ck];let nv=s.v,nm=s.m;
       if(bb!==undefined&&(s.m&(1<<bb))===0){const o=inf[ck].o,n=inf[ck].n;if(o==='/'&&s.v%n!==0)continue;nv=o==='+'?s.v+n:o==='-'?s.v-n:o==='*'?s.v*n:s.v/n;nm=s.m|(1<<bb);}
-      if(nv>110||nv<-5)continue;const key=nx+','+ny+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
+      if(nv>110||nv<-5)continue;if(nx===gl.x&&ny===gl.y&&nv!==target)continue;const key=nx+','+ny+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
       const nd={x:nx,y:ny,v:nv,m:nm,mv:s.mv+1,par:s,mc};
       if(nx===gl.x&&ny===gl.y&&nv===target){const seq=[];let p=nd;while(p.mc){seq.push(p.mc);p=p.par;}return seq.reverse();}
       q.push(nd);}}
@@ -43,16 +49,15 @@ function bfsPath(L){
   await p.waitForTimeout(150);
   const st = await p.evaluate(()=>({ nameOpen:cqTest.nameOpen(), nameVisible:document.getElementById('nameBack').classList.contains('show') }));
   ok(st.nameOpen && st.nameVisible, 'name modal shown when no name in storage');
-  // OK disabled while empty, enabled after typing
   const emptyDisabled = await p.evaluate(()=>{ const i=document.getElementById('nameInput'); i.value=''; i.dispatchEvent(new Event('input')); return document.getElementById('nameOk').disabled; });
   ok(emptyDisabled, 'OK disabled when name empty');
   await p.fill('#nameInput', 'Astrid');
   const enabled = await p.evaluate(()=> !document.getElementById('nameOk').disabled);
   ok(enabled, 'OK enabled after typing');
   await p.click('#nameOk');
-  const after = await p.evaluate(()=>({ nameOpen:cqTest.nameOpen(), name:localStorage.getItem('cipher-quest-name'), pn:document.getElementById('playerName').textContent }));
+  const after = await p.evaluate(()=>({ nameOpen:cqTest.nameOpen(), name:localStorage.getItem('bunnys-math-quest-name'), pn:document.getElementById('playerName').textContent }));
   ok(!after.nameOpen, 'name modal closed after OK');
-  ok(after.name==='Astrid', 'cipher-quest-name saved');
+  ok(after.name==='Astrid', 'bunnys-math-quest-name saved');
   ok(after.pn==='ASTRID', 'top-bar shows name uppercase');
   ok(errs.length===0, 'no page errors');
   await ctx.close();
@@ -61,7 +66,7 @@ function bfsPath(L){
 /* ---------- 2. start menu with mode cards (name present) ---------- */
 {
   console.log('\n[2] start menu');
-  const { ctx, p, errs } = await fresh(()=>{ localStorage.setItem('cipher-quest-name','Bo'); });
+  const { ctx, p, errs } = await fresh(named);
   await p.waitForTimeout(120);
   const st = await p.evaluate(()=>({
     screen:cqTest.screen(),
@@ -82,7 +87,7 @@ function bfsPath(L){
 /* ---------- 3. continue card appears after playing ---------- */
 {
   console.log('\n[3] continue card');
-  const { ctx, p } = await fresh(()=>{ localStorage.setItem('cipher-quest-name','Bo'); });
+  const { ctx, p } = await fresh(named);
   await p.waitForTimeout(80);
   await p.evaluate(()=>cqTest.startEndless('easy'));
   await p.evaluate(()=>cqTest.showMenu());
@@ -94,14 +99,13 @@ function bfsPath(L){
 /* ---------- 4. locked campaign + win unlocks next ---------- */
 {
   console.log('\n[4] locked campaign + picker + win-unlocks-next');
-  const { ctx, p, errs } = await fresh(()=>{ localStorage.setItem('cipher-quest-name','Bo'); });
+  const { ctx, p, errs } = await fresh(named);
   await p.waitForTimeout(80);
   const init = await p.evaluate(()=>{ cqTest.resetCampaign(); cqTest.openPicker(); return {
     l1:cqTest.pickerCellLocked(1), l2:cqTest.pickerCellLocked(2), l3:cqTest.pickerCellLocked(3),
     u1:isLevelUnlocked(1,progress), u2:isLevelUnlocked(2,progress) }; });
   ok(init.l1===false, 'level 1 unlocked initially (not locked)');
   ok(init.l2===true && init.l3===true, 'levels 2 and 3 locked initially');
-  // play & win level 1
   const L = await p.evaluate(()=>{ const lv=getLevel({mode:'campaign',n:1}); loadLevelRef({mode:'campaign',n:1}); return lv; });
   for(const mc of bfsPath(L)) await p.keyboard.press(KEY[mc]);
   const won = await p.evaluate(()=>gameState.status);
@@ -119,7 +123,7 @@ function bfsPath(L){
 /* ---------- 5. restart re-locks ---------- */
 {
   console.log('\n[5] restart campaign re-locks');
-  const { ctx, p } = await fresh(()=>{ localStorage.setItem('cipher-quest-name','Bo'); localStorage.setItem('cipher-quest-progress', JSON.stringify({campaignSalt:5, completedLevels:[1,2,3], campaignReached:4, campaignCurrent:3, endlessDiff:'easy'})); });
+  const { ctx, p } = await fresh(()=>{ localStorage.setItem('bunnys-math-quest-name','Bo'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); localStorage.setItem('bunnys-math-quest-progress', JSON.stringify({campaignSalt:5, completedLevels:[1,2,3], campaignReached:4, campaignCurrent:3, endlessDiff:'easy'})); });
   await p.waitForTimeout(80);
   const before = await p.evaluate(()=>isLevelUnlocked(3, progress));
   ok(before===true, 'level 3 unlocked before restart (3 completed)');
@@ -131,9 +135,8 @@ function bfsPath(L){
 /* ---------- 6. bunny: flag value + facing rotation only on direction change ---------- */
 {
   console.log('\n[6] bunny flag value + facing');
-  const { ctx, p, errs } = await fresh(()=>{ localStorage.setItem('cipher-quest-name','Bo'); });
+  const { ctx, p, errs } = await fresh(named);
   await p.waitForTimeout(80);
-  // open board with a crafted level: S at (0,0), +5 to the right, then path to G; lots of room to move
   const lvl = { gridSize:5, startValue:3, target:8, maxMoves:20, layout:[
     ['S','+5','.','.','.'],
     ['.','.','.','.','.'],
@@ -143,16 +146,14 @@ function bfsPath(L){
   const bunnyOk = await p.evaluate((L)=>{ cqTest.loadLevel(L); return { rects:cqTest.bunnyRectCount(), flag:cqTest.flagText() }; }, lvl);
   ok(bunnyOk.rects>40, 'bunny pixel-art has many static rects ('+bunnyOk.rects+')');
   ok(bunnyOk.flag==='3', 'flag shows start value 3');
-  // move right onto +5 -> value 8, flag updates
   await p.keyboard.press('ArrowRight');
-  const afterOp = await p.evaluate(()=>({ flag:cqTest.flagText(), val:gameState.value, facing:gameState.facing, rot:gameState.rotations }));
-  ok(afterOp.val===8 && afterOp.flag==='8', 'flag updates to 8 after stepping on +5');
+  const afterOp = await p.evaluate(()=>({ flag:cqTest.flagText(), result:cqTest.resultText(), val:gameState.value, facing:gameState.facing, rot:gameState.rotations }));
+  ok(afterOp.val===8 && afterOp.flag==='8', 'value updates to 8 after stepping on +5 (SVG fallback flag synced)');
+  ok(afterOp.result==='8', 'RESULTAT display shows 8');
   ok(afterOp.facing==='R' && afterOp.rot===0, 'moving right (default facing) did not rotate');
-  // move right again (same dir) -> no new rotation
   await p.keyboard.press('ArrowRight');
   const sameDir = await p.evaluate(()=>cqTest.state().rotations);
   ok(sameDir===0, 'second right move adds no rotation');
-  // move down (new dir) -> rotation increments + transform set
   await p.keyboard.press('ArrowDown');
   const turn = await p.evaluate(()=>({ rot:cqTest.state().rotations, facing:cqTest.state().facing, tf:cqTest.bunnyTransform() }));
   ok(turn.rot===1 && turn.facing==='D', 'moving down changes facing + adds one rotation');
@@ -161,43 +162,249 @@ function bfsPath(L){
   await ctx.close();
 }
 
-/* ---------- 7. goal cell renders digits on checkered flag ---------- */
+/* ---------- 7. green goal cell + unlocked-class toggle + goal-lock (P3) ---------- */
 {
-  console.log('\n[7] checkered goal flag with digits');
-  const { ctx, p } = await fresh(()=>{ localStorage.setItem('cipher-quest-name','Bo'); });
+  console.log('\n[7] green goal cell + unlocked toggle + goal-lock');
+  const { ctx, p } = await fresh(named);
   await p.waitForTimeout(80);
   const g = await p.evaluate(()=>{
     const L={gridSize:3,startValue:2,target:5,maxMoves:6,layout:[['S','+3','G'],['.','.','.'],['.','.','.']]};
     cqTest.loadLevel(L);
     const goal=document.querySelector('.cell.goal');
     const num=goal.querySelector('.goalNum');
-    const bg=getComputedStyle(goal).backgroundImage;
-    return { txt:num?num.textContent:null, checker:/svg/.test(bg) };
+    const cs=getComputedStyle(goal);
+    return { txt:num?num.textContent:null, checker:/svg/.test(cs.backgroundImage), bg:cs.backgroundColor, lockedAtStart:cqTest.goalUnlocked() };
   });
   ok(g.txt==='5', 'goal cell shows target digits (5)');
-  ok(g.checker, 'goal cell has checkered-flag (svg) background');
+  ok(!g.checker, 'goal cell no longer uses a checkered (svg) background');
+  ok(g.bg==='rgb(58, 90, 58)', 'goal cell is muted green when locked (#3a5a3a)');
+  ok(g.lockedAtStart===false, 'goal not unlocked at start (value 2 ≠ target 5)');
+  // step onto +3 -> value becomes 5 === target -> goal cell gains the .unlocked class
+  const unlocked = await p.evaluate(()=>{ cqTest.move('R'); return { val:gameState.value, unlocked:cqTest.goalUnlocked() }; });
+  ok(unlocked.val===5 && unlocked.unlocked===true, 'goal cell gains .unlocked class when value === target');
+  await p.waitForTimeout(260);   // let the 200ms background transition settle before reading the color
+  const ubg = await p.evaluate(()=>getComputedStyle(document.querySelector('.cell.goal')).backgroundColor);
+  ok(ubg==='rgb(92, 184, 92)', 'unlocked goal cell turns vibrant green (#5cb85c)');
+  // goal-lock: try to step onto the goal (to the right of S) before reaching target — blocked
+  const lock = await p.evaluate(()=>{
+    // S at (0,0), G at (2,0) with +3 between. Walk right onto +3 (value 2->5), then onto G wins.
+    // First craft a level where goal is directly adjacent with wrong value:
+    const L={gridSize:3,startValue:2,target:9,maxMoves:8,layout:[['S','G','+7'],['.','.','.'],['.','.','.']]};
+    cqTest.loadLevel(L);
+    cqTest.move('R');                  // attempt to step onto goal with value 2 (target 9) -> blocked
+    return { x:gameState.px, y:gameState.py, status:gameState.status, blocked:cqTest.isMoveBlocked('G') };
+  });
+  ok(lock.x===0 && lock.y===0 && lock.status==='playing', 'goal impassable while value≠target (bunny did not move)');
+  ok(lock.blocked===true, 'isMoveBlocked reports goal locked at wrong value');
   await ctx.close();
 }
 
-/* ---------- 8. localStorage migration i-a-number-* -> cipher-quest-* ---------- */
+/* ---------- 8. two-hop localStorage migration (i-a-number-* -> cipher-quest-* -> bunnys-math-quest-*) ---------- */
 {
-  console.log('\n[8] localStorage migration + idempotency');
-  const { ctx, p } = await fresh(()=>{ localStorage.setItem('i-a-number-lang','de-DE'); localStorage.setItem('i-a-number-progress','{"mode":"campaign"}'); localStorage.setItem('cipher-quest-name','Bo'); });
+  console.log('\n[8] two-hop localStorage migration + idempotency');
+  const { ctx, p } = await fresh(()=>{ localStorage.setItem('i-a-number-lang','de-DE'); localStorage.setItem('i-a-number-progress','{"campaignSalt":7}'); localStorage.setItem('cipher-quest-name','Bo'); });
   await p.waitForTimeout(120);
   const m = await p.evaluate(()=>({
-    lang:localStorage.getItem('cipher-quest-lang'),
-    prog:localStorage.getItem('cipher-quest-progress'),
-    oldLang:localStorage.getItem('i-a-number-lang'),
-    oldProg:localStorage.getItem('i-a-number-progress')
+    lang:localStorage.getItem('bunnys-math-quest-lang'),
+    prog:localStorage.getItem('bunnys-math-quest-progress'),
+    name:localStorage.getItem('bunnys-math-quest-name'),
+    iaLang:localStorage.getItem('i-a-number-lang'), iaProg:localStorage.getItem('i-a-number-progress'),
+    cqName:localStorage.getItem('cipher-quest-name'), cqLang:localStorage.getItem('cipher-quest-lang')
   }));
-  ok(m.lang==='de-DE', 'lang migrated to cipher-quest-lang');
-  ok(m.prog!==null, 'progress migrated to cipher-quest-progress');
-  ok(m.oldLang===null && m.oldProg===null, 'old i-a-number-* keys removed (idempotent)');
-  // reload: migration must not clobber existing cipher-quest data
+  ok(m.lang==='de-DE', 'lang migrated through both hops to bunnys-math-quest-lang');
+  ok(m.prog!==null, 'progress migrated through both hops to bunnys-math-quest-progress');
+  ok(m.name==='Bo', 'cipher-quest-name migrated to bunnys-math-quest-name');
+  ok(m.iaLang===null && m.iaProg===null, 'legacy i-a-number-* keys removed');
+  ok(m.cqName===null && m.cqLang===null, 'cipher-quest-* keys removed after hop 2');
   await p.reload();
   await p.waitForTimeout(100);
-  const m2 = await p.evaluate(()=>localStorage.getItem('cipher-quest-name'));
-  ok(m2==='Bo', 'second load keeps cipher-quest data (idempotent, no crash)');
+  const m2 = await p.evaluate(()=>localStorage.getItem('bunnys-math-quest-name'));
+  ok(m2==='Bo', 'second load keeps bunnys-math-quest data (idempotent, no crash)');
+  await ctx.close();
+}
+
+/* ---------- 9. brand strings (no user-facing "Cipher Quest") ---------- */
+{
+  console.log('\n[9] brand strings');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  const brand = await p.evaluate(()=>({ title:document.title, topbar:document.getElementById('brand').textContent }));
+  ok(/Bunny's Math Quest/.test(brand.title), 'document title is Bunny\'s Math Quest');
+  ok(/Bunny's Math Quest/.test(brand.topbar) || /BMQ/.test(brand.topbar), 'top-bar shows brand (full or compact)');
+  await ctx.close();
+}
+
+/* ---------- 10. version footer (window.BMQ_VERSION) ---------- */
+{
+  console.log('\n[10] version pipeline');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  const v = await p.evaluate(()=>({ ver:window.BMQ_VERSION, tag:document.getElementById('versionTag').textContent }));
+  ok(typeof v.ver==='string' && /^\d+\.\d+\.\d+$/.test(v.ver), 'window.BMQ_VERSION is a semver string ('+v.ver+')');
+  ok(v.tag==='v'+v.ver, 'menu footer shows v'+v.ver);
+  await ctx.close();
+}
+
+/* ---------- 11. mobile-first chrome: no directional buttons, only corner icons ---------- */
+{
+  console.log('\n[11] in-level chrome (no d-pad)');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  const chrome = await p.evaluate(()=>{
+    cqTest.startCampaign(2);
+    const wrap = document.getElementById('boardWrap');
+    return {
+      dpad:document.querySelectorAll('.dbtn').length,
+      dpadEl:!!document.getElementById('dpad'),
+      hint:!!document.getElementById('dpadHint'),
+      controls:!!document.getElementById('controls'),
+      back:!!document.getElementById('backIcon'),
+      restart:!!document.getElementById('restartIcon'),
+      backInBoard: wrap.contains(document.getElementById('backIcon')),
+      restartInBoard: wrap.contains(document.getElementById('restartIcon')),
+      spriteLoaded:cqTest.spriteLoaded(),
+      frames:cqTest.spriteFrames()
+    };
+  });
+  ok(chrome.dpad===0 && !chrome.dpadEl, 'no directional control buttons in the in-level view');
+  ok(!chrome.controls, 'old controls row removed');
+  ok(!chrome.hint, 'WASD/arrow hint footer removed (F3)');
+  ok(chrome.back && chrome.restart, 'corner back + restart icons present');
+  ok(chrome.backInBoard && chrome.restartInBoard, 'corner icons anchored inside the gameboard container (F6)');
+  ok(chrome.spriteLoaded===true, 'sprite sheet loaded (F7)');
+  ok(chrome.frames===7, 'frame count is 7 (current ChatGPT sheet)');
+  await ctx.close();
+}
+
+/* ---------- 12. first-play tutorial (campaign level 1, no tutorial-seen) ---------- */
+{
+  console.log('\n[12] first-play tutorial');
+  const { ctx, p, errs } = await fresh(()=>{ localStorage.setItem('bunnys-math-quest-name','Bo'); });
+  await p.waitForTimeout(80);
+  const t0 = await p.evaluate(()=>{ cqTest.resetCampaign(); cqTest.startCampaign(1); return {
+    open:cqTest.tutorialOpen(), step:cqTest.tutorialStep(), body:cqTest.tutorialBody(),
+    bubbleVisible: !document.getElementById('tutorBubble').classList.contains('hidden'),
+    skipVisible: !document.getElementById('tutorBubbleSkip').classList.contains('hidden') }; });
+  ok(t0.open===true && t0.step===0, 'bubble tutorial opens on first campaign level 1 entry');
+  ok(t0.bubbleVisible, 'speech bubble is visible on the board');
+  ok(t0.body.length>0, 'first bubble shows localized move instruction');
+  ok(t0.skipVisible, 'Spring over link visible on the first bubble');
+  const t1 = await p.evaluate(()=>{ cqTest.tutorialAdvance(); return { step:cqTest.tutorialStep(), skipVisible:!document.getElementById('tutorBubbleSkip').classList.contains('hidden') }; });
+  ok(t1.step===1, 'Næste advances to bubble 2');
+  ok(!t1.skipVisible, 'skip link only on the first bubble');
+  const t2 = await p.evaluate(()=>{ cqTest.tutorialAdvance(); return cqTest.tutorialStep(); });
+  ok(t2===2, 'Næste advances to bubble 3');
+  const done = await p.evaluate(()=>{ cqTest.tutorialAdvance(); return { open:cqTest.tutorialOpen(), seen:localStorage.getItem('bunnys-math-quest-tutorial-seen') }; });
+  ok(done.open===false && done.seen==='1', 'Færdig sets tutorial-seen and closes the bubble');
+  // does not re-open on a second level-1 entry
+  const again = await p.evaluate(()=>{ cqTest.startCampaign(1); return cqTest.tutorialOpen(); });
+  ok(again===false, 'tutorial does not re-open once seen (idempotent)');
+  // F5: replay link clears the key + shows confirmation, does NOT immediately reopen
+  const replay = await p.evaluate(()=>{ document.getElementById('replayTutorialLink').click(); return {
+    open:cqTest.tutorialOpen(), seen:localStorage.getItem('bunnys-math-quest-tutorial-seen'),
+    confirm:document.getElementById('replayConfirm').textContent,
+    confirmHidden:document.getElementById('replayConfirm').classList.contains('hidden') }; });
+  ok(replay.seen===null, 'replay link clears tutorial-seen (removeItem)');
+  ok(replay.confirm.length>0 && !replay.confirmHidden, 'replay shows a confirmation message');
+  ok(replay.open===false, 'replay does not reopen immediately (shows next Kampagne start)');
+  const reShow = await p.evaluate(()=>{ cqTest.startCampaign(1); return cqTest.tutorialOpen(); });
+  ok(reShow===true, 'tutorial shows again on next Kampagne level 1 after replay');
+  ok(errs.length===0, 'no page errors');
+  await ctx.close();
+}
+
+/* ---------- 14. menu copy + RESULTAT row (F1/F2) ---------- */
+{
+  console.log('\n[14] menu copy + RESULTAT');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  const copy = await p.evaluate(()=>{
+    setLanguage('da-DK');
+    return {
+      campaign:document.querySelector('#cardCampaign .cardTitle').textContent,
+      campaignDesc:document.querySelector('#cardCampaign .cardDesc').textContent,
+      endless:document.querySelector('#cardEndless .cardTitle').textContent,
+      continueDesc:(()=>{ cqTest.startEndless('easy'); cqTest.showMenu(); return document.querySelector('#cardContinue .cardDesc').textContent; })()
+    };
+  });
+  ok(copy.campaign==='Kampagne', 'campaign card titled "Kampagne"');
+  ok(copy.campaignDesc==='Tag på et matematisk eventyr', 'campaign caption updated');
+  ok(copy.endless==='Tilfældig', 'endless card titled "Tilfældig"');
+  ok(copy.continueDesc==='Fortsæt hvor du slap', 'continue caption updated');
+  // RESULTAT row replaces JEG ER, and there is no hudIam element
+  const hud = await p.evaluate(()=>{
+    cqTest.startCampaign(2);
+    return { hasIam:!!document.getElementById('hudIam'), label:document.getElementById('resultLabel').textContent, val:document.getElementById('resultVal').textContent };
+  });
+  ok(!hud.hasIam, 'no JEG ER (#hudIam) element in the play view');
+  ok(/RESULTAT/.test(hud.label), 'RESULTAT label shown above the board');
+  ok(hud.val.length>0, 'RESULTAT value rendered');
+  await ctx.close();
+}
+
+/* ---------- 13. device detection (desktop = pointer) ---------- */
+{
+  console.log('\n[13] device detection');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  const dev = await p.evaluate(()=>({ gs:gameState.device, win:cqTest.device() }));
+  ok(dev.gs==='pointer' && dev.win==='pointer', 'device is pointer on desktop context');
+  await ctx.close();
+}
+
+/* ---------- 15. menu (house) button + RESULTAT row layout (P4/P1) ---------- */
+{
+  console.log('\n[15] menu button + RESULTAT row layout');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  const btn = await p.evaluate(()=>{
+    cqTest.startCampaign(2);
+    const b=document.getElementById('backIcon');
+    return { aria:b.getAttribute('aria-label'), title:b.getAttribute('title'), hasPath:!!b.querySelector('svg path') };
+  });
+  ok(btn.aria==='Menu', 'back icon has aria-label "Menu"');
+  ok(!!btn.title, 'back icon has a title tooltip');
+  ok(btn.hasPath, 'back icon renders an svg path (house)');
+  const nav = await p.evaluate(()=>{ document.getElementById('backIcon').click(); return cqTest.screen(); });
+  ok(nav==='menu', 'clicking the menu button returns to the start menu');
+  const layout = await p.evaluate(()=>{
+    cqTest.startCampaign(2);
+    const l=getComputedStyle(document.getElementById('resultLabel'));
+    const v=getComputedStyle(document.getElementById('resultVal'));
+    return { lf:l.fontSize, vf:v.fontSize, lw:l.fontWeight, vw:v.fontWeight, lc:l.color, vc:v.color };
+  });
+  ok(layout.lf===layout.vf, 'RESULTAT label and value share font-size ('+layout.lf+')');
+  ok(layout.lw===layout.vw, 'RESULTAT label and value share font-weight ('+layout.lw+')');
+  ok(layout.lc!==layout.vc, 'RESULTAT label and value differ only by color');
+  await ctx.close();
+}
+
+/* ---------- 16. TRÆK counter progressive color states (P5) ---------- */
+{
+  console.log('\n[16] TRÆK progressive states');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  const states = await p.evaluate(()=>{
+    const L={gridSize:5,startValue:1,target:99,maxMoves:4,layout:[
+      ['S','.','.','.','.'],
+      ['.','.','.','.','.'],
+      ['.','.','.','.','.'],
+      ['.','.','.','.','.'],
+      ['.','.','.','.','G']]};
+    cqTest.loadLevel(L);
+    const s0=cqTest.movesState();   // remaining 4
+    cqTest.move('R');               // remaining 3
+    const s1=cqTest.movesState();
+    cqTest.move('R');               // remaining 2
+    const s2=cqTest.movesState();
+    cqTest.move('R');               // remaining 1
+    const s3=cqTest.movesState();
+    return { s0, s1, s2, s3, valueSpan:!!document.querySelector('#hudMoves .moves-value') };
+  });
+  ok(states.s0==='normal' && states.s1==='normal', 'moves counter normal with ≥3 moves left');
+  ok(states.s2==='warning', 'moves counter warning when < 3 moves left');
+  ok(states.s3==='danger', 'moves counter danger when ≤ 1 move left');
+  ok(states.valueSpan, 'moves count wrapped in a .moves-value span');
   await ctx.close();
 }
 

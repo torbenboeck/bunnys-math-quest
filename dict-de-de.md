@@ -12,6 +12,7 @@
 | key | value |
 |-----|-------|
 | ui.iAm | ICH BIN |
+| ui.result | ERGEBNIS |
 | ui.moves | ZÜGE |
 | ui.of | VON |
 | ui.level | STUFE |
@@ -24,14 +25,14 @@
 | ui.language | SPRACHE |
 | ui.play | SPIELEN |
 | ui.restart | NEU |
-| ui.modeCampaign | Die Reise |
-| ui.modeEndless | Zufall |
+| ui.modeCampaign | Kampagne |
+| ui.modeEndless | Zufällig |
 | ui.modeDaily | Heutiges |
 | ui.modeContinue | Fortsetzen |
-| ui.descCampaign | Reise durch 100 Stufen |
+| ui.descCampaign | Auf ein Mathe-Abenteuer gehen |
 | ui.descEndless | Zufällige Stufen |
 | ui.descDaily | Heutige Herausforderung |
-| ui.descContinue | Zurück zur letzten Stufe |
+| ui.descContinue | Weiter wo du aufgehört hast |
 | ui.easy | LEICHT |
 | ui.medium | MITTEL |
 | ui.hard | SCHWER |
@@ -42,3 +43,13 @@
 | ui.dailySolved | ✓ Gelöst |
 | ui.campaignDone | Reise beendet! |
 | ui.locked | Gesperrt |
+| tutorial.title | So spielst du |
+| tutorial.move.touch | Tippe auf eine Zelle neben mir um zu ziehen |
+| tutorial.move.pointer | Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten |
+| tutorial.flag | Meine Flagge zeigt deine Zahl. Tritt auf gelbe Felder um sie zu ändern. |
+| tutorial.goal | Erreiche das Ziel mit der richtigen Zahl auf meiner Flagge! |
+| tutorial.next | Weiter |
+| tutorial.skip | Überspringen |
+| tutorial.done | Fertig |
+| tutorial.replay | Anleitung neu zeigen |
+| tutorial.replayConfirm | Anleitung wird beim nächsten Start der Kampagne gezeigt |

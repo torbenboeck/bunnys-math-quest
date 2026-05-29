@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core';
-const URL = 'file:///~/source/repos/i-a-number/index.html';
+const URL = 'file:///~/source/repos/bunnys-math-quest/index.html';
 const KEY = { U:'ArrowUp', D:'ArrowDown', L:'ArrowLeft', R:'ArrowRight' };
 
 // path-returning BFS mirroring the shipped move() rules (bitmask + value band)
@@ -14,7 +14,7 @@ function bfsPath(L){
     for(const[mc,dx,dy]of dirs){const nx=s.x+dx,ny=s.y+dy;if(nx<0||ny<0||nx>=N||ny>=N||lay[ny][nx]==='#')continue;
       const ck=nx+','+ny;const b=bit[ck];let nv=s.v,nm=s.m;
       if(b!==undefined&&(s.m&(1<<b))===0){const o=inf[ck].o,n=inf[ck].n;if(o==='/'&&s.v%n!==0)continue;nv=o==='+'?s.v+n:o==='-'?s.v-n:o==='*'?s.v*n:s.v/n;nm=s.m|(1<<b);}
-      if(nv>110||nv<-5)continue;const key=nx+','+ny+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
+      if(nv>110||nv<-5)continue;if(nx===gl.x&&ny===gl.y&&nv!==target)continue;const key=nx+','+ny+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
       const nd={x:nx,y:ny,v:nv,m:nm,mv:s.mv+1,par:s,mc};
       if(nx===gl.x&&ny===gl.y&&nv===target){const seq=[];let p=nd;while(p.mc){seq.push(p.mc);p=p.par;}return seq.reverse();}
       q.push(nd);}}
@@ -26,7 +26,7 @@ const p = await b.newPage();
 const pageErrors=[];
 p.on('pageerror', e=>pageErrors.push(String(e)));
 p.on('console', m=>{ if(m.type()==='error') pageErrors.push('console.error: '+m.text()); });
-await p.addInitScript(()=>{ try{ localStorage.setItem('cipher-quest-name','Tester'); localStorage.setItem('cipher-quest-lang','en-US'); }catch(e){} });
+await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-name','Tester'); localStorage.setItem('bunnys-math-quest-lang','en-US'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
 await p.goto(URL);
 
 async function play(ref){
@@ -63,6 +63,34 @@ for(let i=0;i<50;i++){
 }
 console.log(`endless 50: ${rpass} passed, ${rfail} failed`);
 if(fails.length) console.log('FAILURES:\n'+fails.slice(0,10).join('\n'));
+
+// win-overlay doubles as the next-level CTA (click anywhere advances)
+{
+  const r0 = await play({ mode:'campaign', n:3 });
+  if(!r0.ok) { fail++; fails.push('win-overlay setup: level 3 did not win: '+JSON.stringify(r0)); }
+  const before = await p.evaluate(()=>gameState.ref.n);
+  await p.click('#overlayPanel');
+  await p.waitForTimeout(60);
+  const after = await p.evaluate(()=>({ n:gameState.ref.n, status:gameState.status }));
+  if(after.n===before+1) console.log(`win-overlay-as-next: ✅ advanced ${before}→${after.n}`);
+  else { fail++; fails.push('win-overlay did not advance: '+JSON.stringify({before, after})); }
+  // secondary menu link must NOT trigger next-level (stopPropagation) — it goes to the menu
+  const r1 = await play({ mode:'campaign', n:6 });
+  if(r1.ok){
+    await p.click('#overlayMenuLink');
+    await p.waitForTimeout(60);
+    const sc = await p.evaluate(()=>cqTest.screen());
+    if(sc==='menu') console.log('win-overlay menu link (stopPropagation): ✅');
+    else { fail++; fails.push('overlay menu link did not open menu: '+sc); }
+  } else { fail++; fails.push('win-overlay menu setup: level 6 did not win'); }
+}
+
+// device detection on a desktop (pointer) context
+{
+  const dev = await p.evaluate(()=>gameState.device);
+  if(dev==='pointer') console.log('device detection (desktop): ✅ pointer');
+  else { fail++; fails.push('expected device=pointer on desktop, got '+dev); }
+}
 
 // Language toggle: verify all three locales render without error
 await p.evaluate(() => setLanguage('en-US'));

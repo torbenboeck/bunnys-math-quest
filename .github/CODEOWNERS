@@ -1,0 +1,17 @@
+# Codeowners for Bunny's Math Quest
+# Lines later in the file take precedence over earlier ones.
+
+# Default — Torben owns everything
+*                                   @torbenboeck
+
+# Engine + tests — extra-careful zone (anchor comments matter; dict-sync invariants)
+/src/index.src.html                 @torbenboeck
+/tests/                             @torbenboeck
+/build.mjs                          @torbenboeck
+
+# Dict source-of-truth — keep in lockstep with INLINE_DICTS
+/dict-*.md                          @torbenboeck
+
+# CI / repo plumbing
+/.github/                           @torbenboeck
+/scripts/                           @torbenboeck

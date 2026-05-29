@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Cipher Quest</title>
+<title>Bunny's Math Quest</title>
 <style>
   :root{
     --bg:#0f0f1a; --board:#15151f;
@@ -13,7 +13,7 @@
     --cell:80px; --gap:6px;
   }
   *{ box-sizing:border-box; }
-  html,body{ margin:0; padding:0; }
+  html,body{ margin:0; padding:0; overflow-x:hidden; }   /* clip the decorative corner-icon overhang on very narrow viewports */
   body{
     background-color:#0f0f1a;
     color:var(--text);
@@ -34,7 +34,8 @@
     gap:10px; flex-wrap:wrap; margin-bottom:14px;
   }
   #playerName{ font-size:12px; letter-spacing:2px; color:var(--accent); font-weight:700; min-width:60px; }
-  #brand{ font-size:13px; letter-spacing:3px; color:var(--muted); font-weight:800; user-select:none; }
+  #brand{ font-size:14px; letter-spacing:1px; color:var(--muted); font-weight:800; user-select:none; }
+  #brand .brandShort{ display:none; }
   #langToggle{ display:flex; gap:6px; }
   .lang{
     background:#1c1c2a; color:var(--muted); border:1px solid #2e2e44;
@@ -73,17 +74,29 @@
   }
   .diffBtn:hover{ background:#32324a; }
   .diffBtn.active{ background:#3f6f4a; border-color:#56935f; color:#eafff0; }
-  #menuFooter{ text-align:center; margin-top:4px; }
+  #menuFooter{ text-align:center; margin-top:4px; display:flex; flex-direction:column; gap:8px; align-items:center; }
   .linkBtn{ background:none; border:none; color:var(--muted); font-size:13px; cursor:pointer; font-family:inherit;
     text-decoration:underline; letter-spacing:.5px; }
   .linkBtn:hover{ color:var(--text); }
+  #versionTag{ font-size:11px; color:#4a4a5e; letter-spacing:1px; user-select:none; margin-top:2px; }
+  #replayConfirm{ font-size:12px; color:#8fe0a4; max-width:300px; }
 
   /* ---------- HUD ---------- */
   #hud{ width:100%; max-width:620px; text-align:center; margin-bottom:12px; }
   #hudTop{ font-size:12px; letter-spacing:2px; color:var(--muted); margin-bottom:8px; }
-  #hudIam{ font-size:clamp(24px,7vw,34px); font-weight:800; margin-bottom:6px; }
-  #hudIam .val{ color:var(--op); }
-  #hudMoves{ font-size:14px; color:var(--muted); letter-spacing:1px; transition:color .1s; }
+  /* RESULTAT display — label and value share font-size/weight; only color distinguishes (P1) */
+  #hudResult{ display:flex; align-items:baseline; justify-content:center; gap:0.4em; margin-bottom:8px;
+    font-size:clamp(22px,5.5vmin,36px); font-weight:700; letter-spacing:0.02em; }
+  #resultLabel{ color:#e0e0e8; }
+  #resultVal{ color:#e8b04a; line-height:1; display:inline-block; }
+  #resultVal.pulse{ animation:resultPulse .2s cubic-bezier(0.34,1.56,0.64,1); }
+  @keyframes resultPulse{ 0%{transform:scale(1);} 50%{transform:scale(1.15);} 100%{transform:scale(1);} }
+  @media (max-width:360px){ #hudResult{ flex-direction:column; gap:2px; } }
+  /* TRÆK counter — lighter base, progressive warning/danger color on the value (P5) */
+  #hudMoves{ font-size:clamp(14px,3.2vmin,18px); font-weight:600; color:#b8b8c4; letter-spacing:0.04em; transition:color .1s; }
+  #hudMoves .moves-value{ color:#e0e0e8; }
+  #hudMoves.warning .moves-value{ color:#e8b04a; }   /* < 3 moves left */
+  #hudMoves.danger .moves-value{ color:#d44a4a; }    /* <= 1 move left */
   #hudMoves.flash{ color:#e0584a; }
 
   /* ---------- board ---------- */
@@ -104,16 +117,28 @@
   .cell.wall{ background:var(--wall); }
   .cell.start{ background:var(--start); }
   .cell.start .lbl{ font-size:calc(var(--cell) * .15); letter-spacing:1px; color:rgba(255,255,255,.85); font-weight:700; }
-  /* goal cell = checkered finish flag with the target number on top */
+  /* goal cell = flat green with a prominent target number (P3) — replaces the checkered flag.
+     Muted green when locked (value != target); vibrant green + pulse when unlocked (value === target). */
   .cell.goal{
-    background-color:#f4f4f4;
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='4' height='4' fill='%23f4f4f4'/%3E%3Crect width='1' height='1' fill='%23141414'/%3E%3Crect x='2' width='1' height='1' fill='%23141414'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23141414'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%23141414'/%3E%3Crect y='2' width='1' height='1' fill='%23141414'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23141414'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%23141414'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%23141414'/%3E%3C/svg%3E");
-    background-size:100% 100%; image-rendering:pixelated;
+    background:#3a5a3a;
+    border:2px dashed rgba(255,255,255,.25);
+    display:grid; place-items:center;
+    transition:background 200ms ease, border-color 200ms ease;
   }
   .cell.goal .goalNum{
-    position:relative; z-index:2; font-size:calc(var(--cell) * .42); font-weight:800; color:#fff; line-height:1;
-    padding:2px 6px; border-radius:7px; background:rgba(18,18,28,.62);
-    text-shadow:0 0 2px #000, 0 1px 2px #000;
+    position:relative; z-index:2; font-size:clamp(20px,5vmin,36px); font-weight:800;
+    color:#e0e0e8; line-height:1; letter-spacing:-0.02em;
+    text-shadow:0 1px 2px rgba(0,0,0,.4);
+  }
+  .cell.goal.unlocked{
+    background:#5cb85c;
+    border:2px solid #7cd87c;
+    animation:goalPulse 1.6s ease-in-out infinite;
+  }
+  .cell.goal.unlocked .goalNum{ color:#fff; }
+  @keyframes goalPulse{
+    0%,100%{ box-shadow:0 0 0 rgba(124,216,124,0); }
+    50%{ box-shadow:0 0 18px rgba(124,216,124,.7); }
   }
   .cell.op{ background:var(--op); color:#2a2208; font-size:calc(var(--cell) * .4); }
   .cell.op.spent{ background:var(--op-used); color:#6a6a74; }
@@ -140,6 +165,13 @@
   @keyframes figShake{ 0%,100%{transform:translateX(0);} 25%{transform:translateX(-13%);} 75%{transform:translateX(13%);} }
   #figure.win #bunnyBody{ animation:bunnyWin .7s ease infinite; }
   @keyframes bunnyWin{ 0%,100%{transform:translateY(0) scale(1);} 50%{transform:translateY(-12%) scale(1.08);} }
+  /* sprite-strip bunny (decorative; no score on flag — score lives in the HUD) */
+  .bunny-cell{ position:absolute; inset:0; }
+  .bunny-sprite{
+    position:absolute; inset:0; width:100%; height:100%;
+    image-rendering:pixelated;
+    image-rendering:crisp-edges;   /* Firefox fallback — no filter, keeps pixels sharp */
+  }
 
   /* ---------- overlay ---------- */
   #overlay{
@@ -149,33 +181,38 @@
     transition:opacity .35s ease, transform .35s ease;
   }
   #overlay.show{ opacity:1; transform:scale(1); }
-  #overlayText{
-    padding:16px 24px; border-radius:14px; font-size:clamp(20px,5vw,26px); font-weight:700;
-    text-align:center; letter-spacing:1px; background:rgba(15,15,26,.88);
+  #overlayPanel{
+    position:relative; padding:20px 26px 16px; border-radius:16px;
+    text-align:center; background:rgba(15,15,26,.92);
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+    transition:transform .15s ease, box-shadow .15s ease; outline:none;
   }
-  #overlay.win #overlayText{ color:#8fe0a4; border:2px solid #5a8a5a; }
-  #overlay.lose #overlayText{ color:#e88a82; border:2px solid #a0463e; }
+  #overlayBrand{ font-size:12px; letter-spacing:2px; font-weight:800; color:var(--muted); text-transform:none; }
+  #overlayText{ font-size:clamp(20px,5vw,26px); font-weight:700; letter-spacing:1px; }
+  #overlayHint{ font-size:13px; color:var(--muted); letter-spacing:1px; }
+  #overlayMenuLink{ margin-top:2px; }
+  #overlay.win #overlayPanel{ color:#8fe0a4; border:2px solid #5a8a5a; cursor:pointer; pointer-events:auto; }
+  #overlay.win #overlayPanel:hover{ transform:scale(1.02); box-shadow:0 0 26px rgba(120,210,140,.45); }
+  #overlay.win #overlayPanel:focus-visible{ box-shadow:0 0 0 3px rgba(143,224,164,.6); }
+  #overlay.win #overlayPanel:active{ transform:scale(.99); }
+  #overlay.lose #overlayPanel{ color:#e88a82; border:2px solid #a0463e; pointer-events:auto; }
+  #overlay.lose #overlayBrand, #overlay.lose #overlayHint{ display:none; }
 
-  /* ---------- controls + d-pad ---------- */
-  #controls{ display:flex; gap:12px; margin-top:16px; justify-content:center; flex-wrap:wrap; }
-  #nextBtn{ background:#3f6f4a; border-color:#56935f; }
-  #nextBtn:hover{ background:#4a8157; }
-  #dpad{
-    margin-top:16px;
-    display:grid; grid-template-columns:repeat(3, 58px); grid-template-rows:repeat(2, 58px);
-    gap:8px; justify-content:center;
+  /* ---------- in-level corner icons, anchored to the gameboard (F6) ---------- */
+  /* clear rounded-rectangle button chrome with visible hover/focus states (P4) */
+  .cornerIcon{
+    position:absolute; top:-14px; z-index:15;
+    width:28px; height:28px; padding:8px; box-sizing:content-box;   /* 28 + 2×8 = 44px touch target */
+    background:rgba(15,15,26,.85); border:1px solid rgba(255,255,255,.12); border-radius:8px;
+    color:#e0e0e8; cursor:pointer; font-family:inherit;
+    display:flex; align-items:center; justify-content:center; transition:background .15s, transform .1s;
   }
-  .dbtn{
-    background:#262636; color:var(--text); border:1px solid #3a3a52; border-radius:12px;
-    font-size:22px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center;
-    user-select:none; font-family:inherit;
-  }
-  .dbtn:active{ background:#3a5a7a; }
-  .dbtn.up{ grid-column:2; grid-row:1; }
-  .dbtn.left{ grid-column:1; grid-row:2; }
-  .dbtn.down{ grid-column:2; grid-row:2; }
-  .dbtn.right{ grid-column:3; grid-row:2; }
-  #dpadHint{ margin-top:8px; font-size:11px; color:var(--muted); text-align:center; letter-spacing:.5px; }
+  .cornerIcon svg{ width:24px; height:24px; display:block; }
+  .cornerIcon:hover{ background:rgba(30,30,50,.9); }
+  .cornerIcon:active{ transform:scale(.92); }
+  .cornerIcon:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .cornerLeft{ left:-14px; }
+  .cornerRight{ right:-14px; }
 
   /* ---------- modals (picker + name) ---------- */
   .modalBack{
@@ -224,17 +261,50 @@
   #nameInput:focus{ outline:none; border-color:var(--accent); }
   #nameOk{ width:100%; }
 
+  /* ---------- tutorial speech bubbles (emanate from the bunny — F4) ---------- */
+  .speechBubble{
+    position:absolute; z-index:12; width:min(230px, 70vw);
+    background:#fff; color:#1a1a2e; border:1px solid #1a1a2e; border-radius:8px;
+    padding:11px 13px 9px; box-shadow:0 6px 18px rgba(0,0,0,.4);
+    font-size:14px; line-height:1.4;
+  }
+  #tutorBubbleText{ margin-bottom:10px; }
+  .bubbleRow{ display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:24px; }
+  .bubbleSkip{ color:#5a5a72 !important; font-size:12px; padding:0; }
+  .bubbleSkip.hidden{ display:none; }
+  .bubbleNext{
+    margin-left:auto; background:#3f6f4a; color:#fff; border:none; border-radius:7px;
+    padding:6px 14px; font-size:13px; font-weight:700; cursor:pointer; font-family:inherit;
+  }
+  .bubbleNext:hover{ background:#4a8157; }
+  /* triangular tail pointing toward the bunny */
+  .bubbleTail{ position:absolute; width:0; height:0; }
+  .speechBubble.tail-down .bubbleTail{
+    bottom:-10px; left:var(--tailX,28px);
+    border-left:10px solid transparent; border-right:10px solid transparent; border-top:11px solid #fff;
+    filter:drop-shadow(0 2px 0 #1a1a2e);
+  }
+  .speechBubble.tail-up .bubbleTail{
+    top:-11px; left:var(--tailX,28px);
+    border-left:10px solid transparent; border-right:10px solid transparent; border-bottom:11px solid #fff;
+    filter:drop-shadow(0 -2px 0 #1a1a2e);
+  }
+
   @media (max-width:520px){
     #topbar{ justify-content:space-between; }
     #brand{ order:3; width:100%; text-align:center; margin-top:6px; }
     #pickerGrid{ grid-template-columns:repeat(5, 1fr); }
+  }
+  @media (max-width:480px){
+    #brand .brandFull{ display:none; }
+    #brand .brandShort{ display:inline; letter-spacing:2px; }
   }
 </style>
 </head>
 <body>
   <div id="topbar">
     <div id="playerName"></div>
-    <div id="brand">CIPHER&nbsp;QUEST</div>
+    <div id="brand"><span class="brandFull">Bunny's Math Quest</span><span class="brandShort">BMQ</span></div>
     <div id="langToggle">
       <button class="lang" data-locale="da-DK">DA</button>
       <button class="lang" data-locale="en-US">EN</button>
@@ -263,20 +333,33 @@
         <span class="cardIcon">★</span><span class="cardTitle"></span><span class="cardDesc"></span>
       </div>
     </div>
-    <div id="menuFooter"><button id="changeNameLink" class="linkBtn"></button></div>
+    <div id="menuFooter">
+      <button id="changeNameLink" class="linkBtn"></button>
+      <button id="replayTutorialLink" class="linkBtn"></button>
+      <div id="replayConfirm" class="hidden"></div>
+      <div id="versionTag"></div>
+    </div>
   </div>
 
   <!-- ===== game ===== -->
   <div id="gameScreen" class="hidden">
     <div id="hud">
       <div id="hudTop"></div>
-      <div id="hudIam"></div>
+      <div id="hudResult"><span id="resultLabel"></span><span id="resultVal">0</span></div>
       <div id="hudMoves"></div>
     </div>
 
     <div id="boardWrap">
+      <!-- corner icons anchored to the gameboard (F6) -->
+      <button id="backIcon" class="cornerIcon cornerLeft" aria-label="Menu" title="Tilbage til menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5L12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button id="restartIcon" class="cornerIcon cornerRight" aria-label="restart">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12 a7 7 0 1 1 -2.1 -5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M17 3 L17 7 L13 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
       <div id="board"></div>
       <div id="figure">
+        <!-- SVG bunny: fallback, used when the sprite strip can't load (hidden once sprite is active) -->
         <svg id="bunny" viewBox="0 0 20 16" xmlns="http://www.w3.org/2000/svg">
           <g id="bunnyBody"></g>
           <g id="bunnyFlag">
@@ -286,22 +369,28 @@
             <text id="figureNum" x="15.8" y="4.65" text-anchor="middle" font-family="'Segoe UI',monospace" font-weight="800" font-size="4.6" fill="#ffffff">1</text>
           </g>
         </svg>
+        <!-- pixel-art sprite strip — shown when assets/bunny-spritesheet.png loads (decorative; score lives in the HUD) -->
+        <div id="bunnySpriteWrap" class="bunny-cell hidden">
+          <canvas id="bunnySprite" class="bunny-sprite"></canvas>
+        </div>
       </div>
-      <div id="overlay"><div id="overlayText"></div></div>
-    </div>
-
-    <div id="dpad">
-      <button class="dbtn up" data-dir="U" aria-label="up">▲</button>
-      <button class="dbtn left" data-dir="L" aria-label="left">◀</button>
-      <button class="dbtn down" data-dir="D" aria-label="down">▼</button>
-      <button class="dbtn right" data-dir="R" aria-label="right">▶</button>
-    </div>
-    <div id="dpadHint"></div>
-
-    <div id="controls">
-      <button id="menuBtn" class="btn"></button>
-      <button id="retryBtn" class="btn"></button>
-      <button id="nextBtn" class="btn hidden"></button>
+      <div id="overlay">
+        <div id="overlayPanel" role="button" tabindex="0">
+          <div id="overlayBrand">Bunny's Math Quest</div>
+          <div id="overlayText"></div>
+          <div id="overlayHint"></div>
+          <button id="overlayMenuLink" class="linkBtn"></button>
+        </div>
+      </div>
+      <!-- speech-bubble tutorial (emanates from the bunny) -->
+      <div id="tutorBubble" class="speechBubble hidden">
+        <div id="tutorBubbleText"></div>
+        <div class="bubbleRow">
+          <button id="tutorBubbleSkip" class="linkBtn bubbleSkip"></button>
+          <button id="tutorBubbleNext" class="bubbleNext"></button>
+        </div>
+        <span class="bubbleTail"></span>
+      </div>
     </div>
   </div>
 
@@ -329,9 +418,9 @@
 
 /* ===== embedded dictionaries (content-identical with dict-*.md) ===== */
 const INLINE_DICTS = {
-  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Rejsen","ui.modeEndless":"Tilfælde","ui.modeDaily":"Dagens","ui.modeContinue":"Fortsæt","ui.descCampaign":"Rejs gennem 100 baner","ui.descEndless":"Tilfældige baner","ui.descDaily":"Dagens udfordring","ui.descContinue":"Tilbage til seneste bane","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst"} },
-  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"The Journey","ui.modeEndless":"Drift","ui.modeDaily":"Today's","ui.modeContinue":"Continue","ui.descCampaign":"Journey through 100 levels","ui.descEndless":"Random levels","ui.descDaily":"Today's challenge","ui.descContinue":"Back to your last level","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked"} },
-  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Die Reise","ui.modeEndless":"Zufall","ui.modeDaily":"Heutiges","ui.modeContinue":"Fortsetzen","ui.descCampaign":"Reise durch 100 Stufen","ui.descEndless":"Zufällige Stufen","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Zurück zur letzten Stufe","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt"} }
+  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Kampagne","ui.modeEndless":"Tilfældig","ui.modeDaily":"Dagens","ui.modeContinue":"Fortsæt","ui.descCampaign":"Tag på et matematisk eventyr","ui.descEndless":"Tilfældige baner","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt hvor du slap","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.flag":"Mit flag viser dit tal. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå målet med det rigtige tal på mit flag!","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replay":"Vis introduktion igen","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne"} },
+  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"Campaign","ui.modeEndless":"Random","ui.modeDaily":"Today's","ui.modeContinue":"Continue","ui.descCampaign":"Go on a math adventure","ui.descEndless":"Random levels","ui.descDaily":"Today's challenge","ui.descContinue":"Continue where you left off","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.flag":"My flag shows your number. Step on yellow cells to change it.","tutorial.goal":"Reach the goal with the right number on my flag!","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replay":"Show intro again","tutorial.replayConfirm":"Intro will show next time you start the Campaign"} },
+  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Kampagne","ui.modeEndless":"Zufällig","ui.modeDaily":"Heutiges","ui.modeContinue":"Fortsetzen","ui.descCampaign":"Auf ein Mathe-Abenteuer gehen","ui.descEndless":"Zufällige Stufen","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Weiter wo du aufgehört hast","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.flag":"Meine Flagge zeigt deine Zahl. Tritt auf gelbe Felder um sie zu ändern.","tutorial.goal":"Erreiche das Ziel mit der richtigen Zahl auf meiner Flagge!","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replay":"Anleitung neu zeigen","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt"} }
 };
 
 /* ===== engine: BFS solver + seeded procedural generator (shared) ===== */
@@ -387,6 +476,8 @@ function solveLevel(level, opts){
         nmask = s.mask | (1<<bit);
       }
       if(nval>VMAX || nval<VMIN) continue;
+      // goal-lock: the goal cell is impassable unless the bunny's value matches the target.
+      if(ny*N+nx===goalC && nval!==target) continue;
       const key = nmask + MASKS*((nval - VMIN) + 116*(ny*N+nx));
       if(visited.has(key)) continue;
       visited.add(key);
@@ -546,12 +637,38 @@ const CAMPAIGN_LEN = 100;
 function campaignD(n){ n=Math.max(1, Math.min(CAMPAIGN_LEN, n|0)); return 1 + Math.round((n-1)*49/99); }  // n 1..100 -> d 1..50
 function campaignParams(n){
   const p = difficultyParams(campaignD(n));
-  // multi-path bias where it's cheap & meaningful (small boards with several ops); intro stays single-path
-  p.minSolutionPaths = (p.nOps>=3 && p.grid<=6) ? 2 : 1;
+  if(n>=3){
+    // operator variety from level 3: always at least + - * (enough ops for multiple paths);
+    // division enters from campaign level 5+.
+    if(p.nOps < 3) p.nOps = 3;
+    p.palette = n >= 5 ? ["+","-","*","/"] : ["+","-","*"];
+  }
+  // multi-path is the default for campaign levels 2..30 (feasible once there are >=3 operators);
+  // level 1 stays gentle single-path, and level 2 is a fixed multi-path intro (see genCampaignLevel).
+  p.minSolutionPaths = ((n>=3 && n<=30) || (p.nOps>=3 && p.grid<=6)) ? 2 : 1;
   return p;
 }
 function campaignSeed(n, salt){ return (Math.imul(((salt>>>0) ^ Math.imul(n|0, 0x9e3779b9))>>>0, 2654435761) + (n|0)) >>> 0; }
-function genCampaignLevel(n, salt){ return generateCore(campaignParams(n), campaignSeed(n, salt>>>0)); }
+function cloneLevel(L){ return {gridSize:L.gridSize, startValue:L.startValue, target:L.target, maxMoves:L.maxMoves, layout:L.layout.map(r=>r.slice())}; }
+// Tutorial-friendly fixed intro levels (deterministic, salt-independent):
+//   level 1 — gentle 4x4, single + operator, solvable in 2 moves.
+//   level 2 — 4x4 multi-path: reach 4 via {+3} (one step) OR {+1,+2} (two steps).
+const CAMPAIGN_L1 = {gridSize:4, startValue:2, target:5, maxMoves:6, layout:[
+  ["S","+3","G","."],
+  [".",".",".","."],
+  [".",".",".","."],
+  [".",".",".","."]]};
+const CAMPAIGN_L2 = {gridSize:4, startValue:1, target:4, maxMoves:9, layout:[
+  ["S","+1","+2","."],
+  ["+3",".",".","."],
+  [".",".","G","."],
+  [".",".",".","."]]};
+function genCampaignLevel(n, salt){
+  n = Math.max(1, Math.min(CAMPAIGN_LEN, n|0));
+  if(n===1) return cloneLevel(CAMPAIGN_L1);
+  if(n===2) return cloneLevel(CAMPAIGN_L2);
+  return generateCore(campaignParams(n), campaignSeed(n, salt>>>0));
+}
 function endlessParams(diff){
   if(diff==="hard")   return { grid:6, nOps:6, nDecoys:3, slack:3, palette:["+","-","*","/"], fill:0.34, wallP:0.10, minSolutionPaths:3 };
   if(diff==="medium") return { grid:5, nOps:4, nDecoys:2, slack:3, palette:["+","-","*"],     fill:0.36, wallP:0.10, minSolutionPaths:2 };
@@ -565,13 +682,16 @@ function isLevelUnlocked(n, prog){ if(n<=1) return true; const c=(prog&&prog.com
 // @@ENGINE_END@@
 
 /* ===================== game ===================== */
-const NAME_KEY = "cipher-quest-name";
-const LANG_KEY = "cipher-quest-lang";
-const PROGRESS_KEY = "cipher-quest-progress";
-const LAST_KEY = "cipher-quest-last";
-const DAILY_KEY = "cipher-quest-daily";
-const OLD_PROGRESS_KEY = "i-a-number-progress";
-const OLD_LANG_KEY = "i-a-number-lang";
+/* localStorage keys — final namespace is bunnys-math-quest-*.
+   Migration chain (both hops idempotent): i-a-number-* -> cipher-quest-* -> bunnys-math-quest-* */
+const NAME_KEY = "bunnys-math-quest-name";
+const LANG_KEY = "bunnys-math-quest-lang";
+const PROGRESS_KEY = "bunnys-math-quest-progress";
+const LAST_KEY = "bunnys-math-quest-last";
+const DAILY_KEY = "bunnys-math-quest-daily";
+const TUTORIAL_KEY = "bunnys-math-quest-tutorial-seen";
+const HIGHSCORE_KEY = "bunnys-math-quest-highscore";
+const VERSION_KEY = "bunnys-math-quest-version";
 const DEFAULT_LANG = "da-DK";
 
 let locale = DEFAULT_LANG;
@@ -594,8 +714,13 @@ const gameState = {
   value: 0, moves: 0,
   spent: new Set(),
   status: "playing",
-  facing: "R", facingDeg: 0, rotations: 0
+  facing: "R", facingDeg: 0, rotations: 0,
+  device: "pointer"
 };
+function detectDevice(){
+  try{ return (window.matchMedia && window.matchMedia("(pointer:coarse)").matches) ? "touch" : "pointer"; }
+  catch(e){ return "pointer"; }
+}
 
 /* ---- dom refs ---- */
 const elPlayerName = document.getElementById("playerName");
@@ -607,19 +732,23 @@ const elBunnyBody = document.getElementById("bunnyBody");
 const elBunnyFlag = document.getElementById("bunnyFlag");
 const elFigureNum = document.getElementById("figureNum");
 const elOverlay = document.getElementById("overlay");
+const elOverlayPanel = document.getElementById("overlayPanel");
 const elOverlayText = document.getElementById("overlayText");
+const elOverlayHint = document.getElementById("overlayHint");
+const elOverlayMenuLink = document.getElementById("overlayMenuLink");
 const elHudTop = document.getElementById("hudTop");
-const elHudIam = document.getElementById("hudIam");
+const elResultLabel = document.getElementById("resultLabel");
+const elResultVal = document.getElementById("resultVal");
 const elHudMoves = document.getElementById("hudMoves");
-const elRetry = document.getElementById("retryBtn");
-const elNext = document.getElementById("nextBtn");
-const elMenuBtn = document.getElementById("menuBtn");
-const elDpadHint = document.getElementById("dpadHint");
+const elBackIcon = document.getElementById("backIcon");
+const elRestartIcon = document.getElementById("restartIcon");
 // menu cards
 const elCardContinue = document.getElementById("cardContinue");
 const elCardCampaign = document.getElementById("cardCampaign");
 const elCardDaily = document.getElementById("cardDaily");
 const elChangeName = document.getElementById("changeNameLink");
+const elReplayTutorial = document.getElementById("replayTutorialLink");
+const elVersionTag = document.getElementById("versionTag");
 // picker
 const elPickerBack = document.getElementById("pickerBack");
 const elPickerTitle = document.getElementById("pickerTitle");
@@ -643,13 +772,19 @@ function diffLabel(diff){ return diff === "hard" ? t("ui.hard") : diff === "medi
 
 /* ---- storage ---- */
 function migrateLocalStorage(){
+  // copy old->new only when new is absent, then delete old; idempotent on re-run.
+  function hop(oldPrefix, newPrefix, suffixes){
+    for(const s of suffixes){
+      const ok = oldPrefix + s, nk = newPrefix + s, ov = localStorage.getItem(ok);
+      if(ov !== null && localStorage.getItem(nk) === null) localStorage.setItem(nk, ov);
+    }
+    for(const s of suffixes) localStorage.removeItem(oldPrefix + s);  // delete old only after copy
+  }
   try{
-    if(localStorage.getItem(PROGRESS_KEY) === null && localStorage.getItem(OLD_PROGRESS_KEY) !== null)
-      localStorage.setItem(PROGRESS_KEY, localStorage.getItem(OLD_PROGRESS_KEY));
-    if(localStorage.getItem(LANG_KEY) === null && localStorage.getItem(OLD_LANG_KEY) !== null)
-      localStorage.setItem(LANG_KEY, localStorage.getItem(OLD_LANG_KEY));
-    localStorage.removeItem(OLD_PROGRESS_KEY);
-    localStorage.removeItem(OLD_LANG_KEY);
+    // hop 1 (legacy): i-a-number-* -> cipher-quest-* (only the keys that existed then)
+    hop("i-a-number-", "cipher-quest-", ["progress", "lang"]);
+    // hop 2 (new): cipher-quest-* -> bunnys-math-quest-*
+    hop("cipher-quest-", "bunnys-math-quest-", ["name", "lang", "progress", "last", "daily"]);
   }catch(e){ /* ignore */ }
 }
 function loadAll(){
@@ -757,6 +892,97 @@ function buildBunny(){
   bunnyBuilt = true;
 }
 
+/* ---- sprite-strip bunny (7-frame sheet; aspect-preserving + bottom-anchored; SVG fallback) ---- */
+const elBunnySpriteWrap = document.getElementById("bunnySpriteWrap");
+const elBunnySprite = document.getElementById("bunnySprite");
+let spriteImg = null, spriteLoaded = false, spriteFW = 0, spriteFH = 0, spriteFrames = 7;
+let animTick = 0, moveAnimUntil = 0;
+
+// Frame count depends on the asset. The current ChatGPT sheet is 7 frames at 1536×1024
+// — the SAME pixel size as the retired 10-frame sheet, so dimensions alone can't tell them
+// apart; the live sheet is the 7-frame one. 1024×128 would be the ideal compact 8-frame sheet.
+function inferFrameCount(img){
+  if(!img) return 7;
+  const w = img.naturalWidth, h = img.naturalHeight;
+  if(Math.abs(w - 1024) < 32 && Math.abs(h - 128) < 32) return 8;   // ideal compact sheet
+  return 7;                                                          // current ChatGPT sheet
+}
+function loadSprite(){
+  const img = new Image();
+  img.onload = () => {
+    if(!img.naturalWidth) return;            // no dimensions → keep SVG fallback
+    spriteImg = img;
+    spriteFrames = inferFrameCount(img);
+    spriteFW = img.naturalWidth / spriteFrames;
+    spriteFH = img.naturalHeight;
+    spriteLoaded = true;
+    document.getElementById("bunny").classList.add("hidden");        // hide SVG fallback
+    elBunnySpriteWrap.classList.remove("hidden");
+    drawSprite();
+  };
+  img.onerror = () => { spriteLoaded = false; };
+  img.src = "assets/bunny-spritesheet.png";
+}
+function spriteFrameIndex(){
+  if(gameState.status === "won"){
+    const seq = [5, 6, 5, 6];
+    return seq[animTick % seq.length];
+  }
+  if(performance.now() < moveAnimUntil) return 4;   // mid-hop
+  const f = gameState.facing;
+  if(f === "L" || f === "R") return (Math.floor(animTick / 2) % 2) === 0 ? 0 : 1;   // side idle (R = CSS/canvas mirror)
+  return (Math.floor(animTick / 2) % 2) === 0 ? 2 : 3;                               // front idle (D/U)
+}
+function drawSprite(){
+  if(!spriteLoaded) return;
+  const wrap = elBunnySpriteWrap;
+  const cssW = wrap.clientWidth, cssH = wrap.clientHeight;
+  if(!cssW || !cssH) return;               // not laid out yet
+
+  // (1) Canvas pixel buffer matches display size × DPR (cap DPR at 2)
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const bufW = Math.round(cssW * dpr), bufH = Math.round(cssH * dpr);
+  if(elBunnySprite.width !== bufW || elBunnySprite.height !== bufH){
+    elBunnySprite.width = bufW; elBunnySprite.height = bufH;
+  }
+  const ctx = elBunnySprite.getContext("2d");
+  ctx.imageSmoothingEnabled = false;        // crisp pixel art, no blur
+  ctx.clearRect(0, 0, bufW, bufH);
+
+  // (2) Source crop: TIGHTER vertical band — focus on the bunny content only (P2).
+  //     The 7-frame sheet has tall narrow frames; the bunny + flag occupy roughly
+  //     the central 50% of each frame's height, so skip the (mostly empty) top.
+  const fi = spriteFrameIndex();
+  let sx = fi * spriteFW, sy = 0, sw = spriteFW, sh = spriteFH;
+  if(spriteFW / spriteFH < 0.5){            // tall narrow frame
+    sy = Math.round(spriteFH * 0.28);       // skip top 28% (mostly empty)
+    sh = Math.round(spriteFH * 0.50);       // keep central 50%
+  }
+
+  // (3) "cover"-style fit: scale so the bunny FILLS the cell (whichever axis needs
+  //     more zoom), bottom-anchored and horizontally centered — makes it look BIG (P2).
+  const scale = Math.max(bufW / sw, bufH / sh);   // max → cover (was min → contain)
+  const dw = sw * scale, dh = sh * scale;
+  const dx = (bufW - dw) / 2, dy = bufH - dh;   // center horizontally; feet on cell floor
+  if(!drawSprite._logged){                       // one-time proportion sanity check (P2)
+    drawSprite._logged = true;
+    console.info("[BMQ] sprite fit dw=" + Math.round(dw) + " dh=" + Math.round(dh) +
+      " buf=" + bufW + "x" + bufH + " heightRatio=" + (dh / bufH).toFixed(2));
+  }
+
+  if(gameState.facing === "R"){               // mirror frame for right-facing (no dedicated frame)
+    ctx.save();
+    ctx.translate(dx + dw, dy);
+    ctx.scale(-1, 1);
+    ctx.drawImage(spriteImg, sx, sy, sw, sh, 0, 0, dw, dh);
+    ctx.restore();
+  } else {
+    ctx.drawImage(spriteImg, sx, sy, sw, sh, dx, dy, dw, dh);
+  }
+}
+window.addEventListener("resize", () => { if(spriteLoaded) drawSprite(); });
+setInterval(() => { animTick++; if(spriteLoaded && screen === "game") drawSprite(); }, 400);
+
 /* ---- board construction ---- */
 function buildBoard(){
   const lvl = gameState.level;
@@ -793,6 +1019,7 @@ function buildBoard(){
     cells.push(row);
   }
   elBoard.appendChild(elFigure);
+  drawSprite();   // cell sizes just changed — re-render the sprite at the new buffer size
 }
 function cellOrigin(i){ return GAP + i * (CELL + GAP); }
 
@@ -803,10 +1030,11 @@ function renderFigure(){
   elFigure.style.width = CELL + "px";
   elFigure.style.height = CELL + "px";
   updateFlagNum();
+  drawSprite();
 }
 function updateFlagNum(){
   const s = String(gameState.value);
-  elFigureNum.textContent = s;
+  elFigureNum.textContent = s;            // SVG fallback flag text (kept in sync even when hidden)
   elFigureNum.setAttribute("font-size", s.length >= 3 ? "3.1" : s.length === 2 ? "4" : "4.6");
 }
 function renderCells(){
@@ -817,6 +1045,15 @@ function renderCells(){
       else if(c.type === "op") c.el.classList.toggle("spent", gameState.spent.has(x + "," + y));
     }
 }
+// Goal-lock visual state (P3): vibrant green + pulse when the running value matches the
+// target, muted green otherwise. Called from render() so it tracks every value change.
+function updateGoalLockClass(){
+  if(!gameState.level) return;
+  const g = gameState.goal;
+  const c = cells[g.y] && cells[g.y][g.x];
+  if(!c || !c.el) return;
+  c.el.classList.toggle("unlocked", gameState.value === gameState.level.target);
+}
 function renderHud(){
   const lvl = gameState.level, ref = gameState.ref;
   const nm = playerName ? playerName.toUpperCase() : "";
@@ -826,32 +1063,40 @@ function renderHud(){
   else if(ref.mode === "daily") line = t("ui.modeDaily") + " · " + ref.date;
   else line = t("ui.modeEndless");
   elHudTop.textContent = (nm ? nm + " · " : "") + line;
-  elHudIam.innerHTML = t("ui.iAm") + ': <span class="val">' + gameState.value + "</span>";
-  elHudMoves.textContent = t("ui.moves") + ": " + gameState.moves + " " + t("ui.of") + " " + lvl.maxMoves;
+  elResultLabel.textContent = t("ui.result") + ":";
+  elResultVal.textContent = gameState.value;
+  // TRÆK counter with progressive color states based on moves remaining (P5)
+  const remaining = lvl.maxMoves - gameState.moves;
+  elHudMoves.innerHTML = t("ui.moves") + ': <span class="moves-value">' +
+    gameState.moves + " " + t("ui.of") + " " + lvl.maxMoves + "</span>";
+  elHudMoves.classList.toggle("danger", remaining <= 1);
+  elHudMoves.classList.toggle("warning", remaining < 3 && remaining > 1);
 }
-function renderControls(){
-  elMenuBtn.textContent = t("ui.menu");
-  elRetry.textContent = t("ui.tryAgain");
-  elNext.textContent = t("ui.nextLevel");
-  elDpadHint.textContent = "⌨ WASD / ⬆⬇⬅➡ · 👆 swipe";
-  const won = gameState.status === "won";
-  const hasNext = won && gameState.ref.mode !== "daily" &&
+function hasNextLevel(){
+  return gameState.status === "won" && gameState.ref.mode !== "daily" &&
     !(gameState.ref.mode === "campaign" && gameState.ref.n >= CAMPAIGN_LEN);
-  elNext.classList.toggle("hidden", !hasNext);
 }
 function renderOverlay(){
+  elOverlayMenuLink.textContent = t("ui.menu");
   if(gameState.status === "won"){
     let msg;
     if(gameState.ref.mode === "campaign" && gameState.ref.n >= CAMPAIGN_LEN) msg = t("ui.campaignDone");
     else msg = t("ui.wellDone") + (playerName ? ", " + playerName : "") + "!";
     elOverlayText.textContent = msg;
+    elOverlayHint.textContent = hasNextLevel() ? t("ui.nextLevel") : "";
     elOverlay.className = "win show";
   } else if(gameState.status === "lost"){
     elOverlayText.textContent = t("ui.outOfMoves");
+    elOverlayHint.textContent = "";
     elOverlay.className = "lose show";
   } else elOverlay.className = "";
 }
-function render(){ renderFigure(); renderCells(); renderHud(); renderControls(); renderOverlay(); updateLangToggle(); }
+function advanceFromWin(){
+  if(gameState.status !== "won") return;
+  if(hasNextLevel()){ const nr = nextRef(gameState.ref); if(nr){ loadLevelRef(nr); return; } }
+  showMenu();
+}
+function render(){ renderFigure(); renderCells(); renderHud(); renderOverlay(); updateGoalLockClass(); updateLangToggle(); }
 
 /* ---- screens ---- */
 function showGame(){
@@ -895,6 +1140,7 @@ function loadLevelRef(ref){
   buildBoard();
   applyFacing("R", true);
   render();
+  maybeShowTutorial(ref);
 }
 function startCampaign(n){ loadLevelRef({ mode: "campaign", n: Math.max(1, Math.min(CAMPAIGN_LEN, n)) }); }
 function startEndless(diff){ progress.endlessDiff = diff; saveProgress(); loadLevelRef({ mode: "endless", diff, seed: (Math.random() * 4294967296) >>> 0 }); }
@@ -935,6 +1181,12 @@ function pulseFlag(){
   elBunnyFlag.classList.add("pulse");
   setTimeout(() => elBunnyFlag.classList.remove("pulse"), 260);
 }
+function pulseResult(){
+  elResultVal.classList.remove("pulse");
+  void elResultVal.offsetWidth;
+  elResultVal.classList.add("pulse");
+  setTimeout(() => elResultVal.classList.remove("pulse"), 220);
+}
 function hop(){
   elFigure.classList.remove("hop");
   void elFigure.offsetWidth;
@@ -958,14 +1210,23 @@ function applyFacing(dir, force){
   if(!force) gameState.rotations = (gameState.rotations || 0) + 1;
   if(elBunnyBody) elBunnyBody.style.transform = "rotate(" + gameState.facingDeg + "deg)";
 }
+// A cell is blocked for movement if it is a wall, or the goal while the bunny's
+// value doesn't yet match the target (goal-lock). Division-by-non-divisor is handled
+// separately in move() so it can flash the operator red.
+function isMoveBlocked(tok, gs){
+  if(tok === "#") return true;
+  if(tok === "G" && gs.value !== gs.level.target) return true;
+  return false;
+}
 function move(dx, dy){
+  if(tutorialOpen) return;                                   // bubbles teach controls; block play until dismissed
   if(gameState.status !== "playing" || screen !== "game") return;
   const n = gameState.level.gridSize;
   const nx = gameState.px + dx, ny = gameState.py + dy;
   const dir = dx > 0 ? "R" : dx < 0 ? "L" : dy > 0 ? "D" : "U";
   if(nx < 0 || ny < 0 || nx >= n || ny >= n){ shake(); return; }
   const tok = gameState.level.layout[ny][nx];
-  if(tok === "#"){ shake(); return; }
+  if(isMoveBlocked(tok, gameState)){ shake(); return; }
   const key = nx + "," + ny;
   const activeOp = isOpTok(tok) && !gameState.spent.has(key);
   if(activeOp){
@@ -983,8 +1244,11 @@ function move(dx, dy){
     else if(op.ch === "/") gameState.value /= op.n;
     gameState.spent.add(key);
     pulseFlag();
+    pulseResult();
   }
   hop();
+  moveAnimUntil = performance.now() + 220;   // sprite hop frames
+  drawSprite();
   const onGoal = (nx === gameState.goal.x && ny === gameState.goal.y);
   if(onGoal && gameState.value === gameState.level.target){ gameState.status = "won"; onWin(); }
   else if(gameState.moves >= gameState.level.maxMoves){ gameState.status = "lost"; onLose(); }
@@ -1018,6 +1282,7 @@ function dailySolvedToday(){ return daily.date === todayStr(); }
 
 document.addEventListener("keydown", (e) => {
   if(nameOpen) return;
+  if(tutorialOpen){ if(e.key === "Enter" || e.key === " "){ e.preventDefault(); tutorialAdvance(); } return; }
   if(e.key === "Escape"){
     if(pickerOpen) closePicker();
     else if(screen === "game") showMenu();
@@ -1031,8 +1296,19 @@ document.addEventListener("keydown", (e) => {
   e.preventDefault();
   move(DIRS[dir][0], DIRS[dir][1]);
 });
-document.querySelectorAll(".dbtn").forEach((b) => {
-  b.addEventListener("click", () => { const d = DIRS[b.dataset.dir]; move(d[0], d[1]); });
+/* tap/click an adjacent cell (Manhattan distance 1) to move there; ignore non-adjacent */
+elBoard.addEventListener("click", (e) => {
+  if(screen !== "game" || gameState.status !== "playing") return;
+  const cellEl = e.target.closest(".cell");
+  if(!cellEl) return;
+  let tx = -1, ty = -1;
+  for(let y = 0; y < cells.length; y++)
+    for(let x = 0; x < cells[y].length; x++)
+      if(cells[y][x].el === cellEl){ tx = x; ty = y; }
+  if(tx < 0) return;
+  const dist = Math.abs(tx - gameState.px) + Math.abs(ty - gameState.py);
+  if(dist !== 1) return;                       // only adjacent taps; no path-finding
+  move(tx - gameState.px, ty - gameState.py);
 });
 
 /* swipe on board */
@@ -1052,10 +1328,14 @@ elBoard.addEventListener("touchend", (e) => {
   else move(0, dy > 0 ? 1 : -1);
 }, { passive: true });
 
-/* ---- buttons ---- */
-elRetry.addEventListener("click", () => loadLevelRef(gameState.ref));
-elNext.addEventListener("click", () => { const nr = nextRef(gameState.ref); if(nr) loadLevelRef(nr); });
-elMenuBtn.addEventListener("click", showMenu);
+/* ---- in-level corner icons + win-overlay-as-next ---- */
+elRestartIcon.addEventListener("click", () => loadLevelRef(gameState.ref));
+elBackIcon.addEventListener("click", showMenu);
+elOverlayPanel.addEventListener("click", advanceFromWin);
+elOverlayPanel.addEventListener("keydown", (e) => {
+  if(e.key === "Enter" || e.key === " "){ e.preventDefault(); advanceFromWin(); }
+});
+elOverlayMenuLink.addEventListener("click", (e) => { e.stopPropagation(); showMenu(); });
 
 /* ---- language ---- */
 function updateLangToggle(){
@@ -1097,6 +1377,8 @@ function renderMenu(){
   if(dailySolvedToday()) dd.textContent = t("ui.dailySolved") + " · " + t("ui.streak") + " " + (daily.streak | 0);
   else dd.textContent = t("ui.descDaily") + (daily.streak ? " · " + t("ui.streak") + " " + (daily.streak | 0) : "");
   elChangeName.textContent = t("ui.changeName");
+  elReplayTutorial.textContent = t("tutorial.replay");
+  elVersionTag.textContent = "v" + (window.BMQ_VERSION || "dev");
   updateLangToggle();
 }
 elCardCampaign.addEventListener("click", () => openPicker());
@@ -1162,6 +1444,70 @@ elNameInput.addEventListener("input", validateName);
 elNameInput.addEventListener("keydown", (e) => { if(e.key === "Enter" && !elNameOk.disabled) submitName(); });
 elNameOk.addEventListener("click", submitName);
 
+/* ---- first-play tutorial: speech bubbles emanating from the bunny (F4) ---- */
+const elTutorBubble = document.getElementById("tutorBubble");
+const elTutorBubbleText = document.getElementById("tutorBubbleText");
+const elTutorBubbleNext = document.getElementById("tutorBubbleNext");
+const elTutorBubbleSkip = document.getElementById("tutorBubbleSkip");
+const elReplayConfirm = document.getElementById("replayConfirm");
+const TUTORIAL_PANELS = 3;
+let tutorialOpen = false, tutorialStep = 0;
+function tutorialSeen(){ try{ return localStorage.getItem(TUTORIAL_KEY) === "1"; }catch(e){ return false; } }
+function markTutorialSeen(){ try{ localStorage.setItem(TUTORIAL_KEY, "1"); }catch(e){} }
+function tutorialBodyText(step){
+  if(step === 0) return gameState.device === "touch" ? t("tutorial.move.touch") : t("tutorial.move.pointer");
+  if(step === 1) return t("tutorial.flag");
+  return t("tutorial.goal");
+}
+// Place the bubble beside the bunny with its tail pointing at the bunny's head.
+function positionBubble(){
+  if(!tutorialOpen) return;
+  const boardW = elBoard.offsetWidth, boardH = elBoard.offsetHeight;
+  const bunnyCx = cellOrigin(gameState.px) + CELL / 2;
+  const bunnyTop = cellOrigin(gameState.py);
+  const bunnyBottom = bunnyTop + CELL;
+  const bw = elTutorBubble.offsetWidth, bh = elTutorBubble.offsetHeight;
+  const gap = 12;
+  // vertical: prefer above the bunny; flip below if there isn't room
+  let top, tailClass;
+  if(bunnyTop - bh - gap >= 0){ top = bunnyTop - bh - gap; tailClass = "tail-down"; }
+  else { top = bunnyBottom + gap; tailClass = "tail-up"; }
+  // horizontal: tail over the bunny; default above-right, auto-flip to above-left near the edge
+  let left = bunnyCx - 30;
+  if(left + bw > boardW) left = bunnyCx - bw + 30;     // flip so bubble sits to the left
+  left = Math.max(0, Math.min(left, boardW - bw));
+  const tailX = Math.max(12, Math.min(bunnyCx - left, bw - 22));
+  elTutorBubble.style.left = left + "px";
+  elTutorBubble.style.top = Math.max(0, Math.min(top, boardH - bh)) + "px";
+  elTutorBubble.style.setProperty("--tailX", tailX + "px");
+  elTutorBubble.classList.remove("tail-up", "tail-down");
+  elTutorBubble.classList.add(tailClass);
+}
+function renderTutorial(){
+  elTutorBubbleText.textContent = tutorialBodyText(tutorialStep);
+  elTutorBubbleNext.textContent = tutorialStep >= TUTORIAL_PANELS - 1 ? t("tutorial.done") : t("tutorial.next");
+  elTutorBubbleSkip.textContent = t("tutorial.skip");
+  elTutorBubbleSkip.classList.toggle("hidden", tutorialStep !== 0);   // skip on first bubble only
+  positionBubble();
+}
+function showTutorial(){ tutorialOpen = true; tutorialStep = 0; elTutorBubble.classList.remove("hidden"); renderTutorial(); }
+function hideTutorial(){ tutorialOpen = false; elTutorBubble.classList.add("hidden"); }
+function tutorialAdvance(){
+  if(tutorialStep >= TUTORIAL_PANELS - 1){ markTutorialSeen(); hideTutorial(); return; }
+  tutorialStep++; renderTutorial();
+}
+function tutorialSkipAll(){ markTutorialSeen(); hideTutorial(); }
+function maybeShowTutorial(ref){
+  if(ref && ref.mode === "campaign" && ref.n === 1 && !tutorialSeen()) showTutorial();
+}
+elTutorBubbleNext.addEventListener("click", tutorialAdvance);
+elTutorBubbleSkip.addEventListener("click", tutorialSkipAll);
+// F5: re-trigger from the menu — clear the seen flag and confirm; tutorial shows next Kampagne start
+elReplayTutorial.addEventListener("click", () => {
+  try{ localStorage.removeItem(TUTORIAL_KEY); }catch(e){}
+  if(elReplayConfirm){ elReplayConfirm.textContent = t("tutorial.replayConfirm"); elReplayConfirm.classList.remove("hidden"); }
+});
+
 /* ---- resize ---- */
 let resizeTimer = null;
 window.addEventListener("resize", () => {
@@ -1170,17 +1516,30 @@ window.addEventListener("resize", () => {
     if(screen === "game" && gameState.level){
       buildBoard(); applyFacing(gameState.facing, true); render();
       if(gameState.status === "won"){ elFigure.classList.add("win"); cells[gameState.goal.y][gameState.goal.x].el.classList.add("win"); }
+      if(tutorialOpen) positionBubble();
     }
   }, 150);
 });
 
 /* ---- init ---- */
 function init(){
+  gameState.device = detectDevice();
   migrateLocalStorage();
   loadAll();
+  try{ localStorage.setItem(VERSION_KEY, window.BMQ_VERSION || "dev"); }catch(e){}  // last-seen version (future migration hook)
+  // F5: one-time tutorial auto-reset on the 3.1.0 bump, so the user sees the new bubble tutorial
+  try{
+    const LAST_TUT_VER_KEY = "bunnys-math-quest-last-tutorial-version";
+    const ver = window.BMQ_VERSION;
+    if(ver === "3.1.0" && localStorage.getItem(LAST_TUT_VER_KEY) !== ver){
+      localStorage.removeItem(TUTORIAL_KEY);
+      localStorage.setItem(LAST_TUT_VER_KEY, ver);
+    }
+  }catch(e){}
   const savedLang = (() => { try{ return localStorage.getItem(LANG_KEY); }catch(e){ return null; } })();
   locale = (savedLang && INLINE_DICTS[savedLang]) ? savedLang : DEFAULT_LANG;
   buildBunny();
+  loadSprite();
   updateLangToggle();
   showMenu();
   if(!playerName) showNameModal();
@@ -1203,12 +1562,25 @@ window.cqTest = {
   move(dir){ const d = DIRS[dir]; if(d) move(d[0], d[1]); },
   state(){ return { value: gameState.value, facing: gameState.facing, rotations: gameState.rotations, status: gameState.status, moves: gameState.moves, max: gameState.level ? gameState.level.maxMoves : 0 }; },
   flagText(){ return elFigureNum.textContent; },
+  resultText(){ return elResultVal.textContent; },
+  resultLabelText(){ return elResultLabel.textContent; },
+  goalUnlocked(){ const g = gameState.goal; const c = cells[g.y] && cells[g.y][g.x]; return (c && c.el) ? c.el.classList.contains("unlocked") : null; },
+  movesState(){ return elHudMoves.classList.contains("danger") ? "danger" : elHudMoves.classList.contains("warning") ? "warning" : "normal"; },
+  spriteLoaded(){ return spriteLoaded; },
+  spriteFrame(){ return spriteFrameIndex(); },
+  spriteFrames(){ return spriteFrames; },
+  isMoveBlocked(tok){ return isMoveBlocked(tok, gameState); },
   flagFill(){ return (elBunnyFlag.querySelector("rect[fill]") || {}).getAttribute ? elBunnyFlag.querySelector("rect[fill]").getAttribute("fill") : ""; },
   bunnyTransform(){ return elBunnyBody.style.transform; },
   bunnyRectCount(){ return elBunnyBody.querySelectorAll("rect").length; },
   screen(){ return screen; },
   nameOpen(){ return nameOpen; },
   pickerOpen(){ return pickerOpen; },
+  tutorialOpen(){ return tutorialOpen; },
+  tutorialStep(){ return tutorialStep; },
+  tutorialBody(){ return elTutorBubbleText.textContent; },
+  tutorialSeen, showTutorial, tutorialAdvance, tutorialSkipAll, maybeShowTutorial,
+  device(){ return gameState.device; },
   openPicker, closePicker, showMenu, startCampaign, startEndless, startDaily,
   setName(n){ playerName = n; try{ localStorage.setItem(NAME_KEY, n); }catch(e){} renderMenu(); },
   clearName(){ playerName = ""; try{ localStorage.removeItem(NAME_KEY); }catch(e){} },

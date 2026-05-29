@@ -1,42 +1,78 @@
-import { chromium, devices } from 'playwright-core';
+/* Mobile e2e for Bunny's Math Quest: mobile-first chrome (no d-pad), tap-to-move on
+   adjacent cells, non-adjacent taps ignored, board fits iPhone 14 (390x844) AND the
+   iPhone SE safe-area minimum (320x568), and touch device detection. */
+import { chromium } from 'playwright-core';
 import { URL, bfsPath } from './helpers.mjs';
 
 const b = await chromium.launch({ channel:'chrome', headless:true });
 const phones = [
-  { name:'iPhone 12 (390x844)', viewport:{width:390,height:844} },
-  { name:'small Android (360x740)', viewport:{width:360,height:740} },
+  { name:'iPhone 14 (390x844)', viewport:{width:390,height:844} },
+  { name:'iPhone SE safe-area (320x568)', viewport:{width:320,height:568} },
 ];
-let problems=0; const note=(c,m)=>{ if(!c){problems++; console.log('  FAIL:',m);} };
+let problems=0; const note=(c,m)=>{ if(c){ console.log('  ✓ '+m); } else { problems++; console.log('  ✗ FAIL: '+m); } };
+
+// tap the adjacent cell in direction `mc` (authentic touch tap on the computed cell)
+async function tapDir(p, mc){
+  const idx = await p.evaluate((dir)=>{
+    const d={U:[0,-1],D:[0,1],L:[-1,0],R:[1,0]}[dir];
+    const n=gameState.level.gridSize;
+    return (gameState.py+d[1])*n + (gameState.px+d[0]);
+  }, mc);
+  await p.locator('#board > .cell').nth(idx).tap();
+}
 
 for(const ph of phones){
   const ctx = await b.newContext({ viewport: ph.viewport, deviceScaleFactor:3, isMobile:true, hasTouch:true });
   const p = await ctx.newPage();
   const errs=[]; p.on('pageerror',e=>errs.push(String(e))); p.on('console',m=>{ if(m.type()==='error') errs.push(m.text()); });
-  await p.addInitScript(()=>{ try{ localStorage.setItem('cipher-quest-name','M'); }catch(e){} });
+  await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-name','M'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
   await p.goto(URL);
   console.log(`\n=== ${ph.name} ===`);
 
-  // 1) no horizontal overflow on the biggest board (campaign 100 = 12x12)
+  // 0) device detection on a touch viewport
+  const dev = await p.evaluate(()=>gameState.device);
+  note(dev==='touch', `device detected as touch (got ${dev})`);
+
+  // 1) no directional control buttons; corner icons present
+  const chrome = await p.evaluate(()=>({ dpad:document.querySelectorAll('.dbtn').length, back:!!document.getElementById('backIcon'), restart:!!document.getElementById('restartIcon') }));
+  note(chrome.dpad===0, `no d-pad buttons (got ${chrome.dpad})`);
+  note(chrome.back && chrome.restart, 'corner back + restart icons present');
+
+  // 2) biggest board (campaign 100 = 12x12) fits without horizontal overflow; corner icon is a real touch target
   await p.evaluate(()=>loadLevelRef({mode:'campaign', n:100}));
   const m = await p.evaluate(()=>({
     scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth,
     board: document.getElementById('board').getBoundingClientRect().width,
     cell: getComputedStyle(document.getElementById('board')).getPropertyValue('--cell').trim(),
-    dpadBtn: document.querySelector('.dbtn').getBoundingClientRect()
+    icon: document.getElementById('restartIcon').getBoundingClientRect()
   }));
-  console.log(`  12x12: board=${m.board.toFixed(0)}px innerW=${m.innerW} scrollW=${m.scrollW} cell=${m.cell} dpadBtn=${m.dpadBtn.width.toFixed(0)}x${m.dpadBtn.height.toFixed(0)}`);
-  note(m.board <= m.innerW, `board (${m.board.toFixed(0)}) wider than viewport (${m.innerW})`);
-  note(m.scrollW <= m.innerW + 1, `horizontal overflow: scrollW ${m.scrollW} > innerW ${m.innerW}`);
-  note(m.dpadBtn.width >= 40, `d-pad button too small for touch (${m.dpadBtn.width})`);
+  console.log(`  12x12: board=${m.board.toFixed(0)}px innerW=${m.innerW} scrollW=${m.scrollW} cell=${m.cell} icon=${m.icon.width.toFixed(0)}x${m.icon.height.toFixed(0)}`);
+  note(m.board <= m.innerW, `board (${m.board.toFixed(0)}) fits viewport (${m.innerW})`);
+  note(m.scrollW <= m.innerW + 1, `no horizontal overflow: scrollW ${m.scrollW} vs innerW ${m.innerW}`);
+  note(m.icon.width >= 44 && m.icon.height >= 44, `corner icon is a >=44px touch target (${m.icon.width.toFixed(0)}x${m.icon.height.toFixed(0)})`);
 
-  // 2) play a level via D-PAD TAPS (touch)
+  // 3) play a level via TAP-TO-MOVE on adjacent cells
   const L1 = await p.evaluate(()=>{ const r={mode:'campaign',n:8}; const lv=getLevel(r); loadLevelRef(r); return lv; });
-  for(const mc of bfsPath(L1)){ await p.locator('.dbtn.'+{U:'up',D:'down',L:'left',R:'right'}[mc]).tap(); }
+  for(const mc of bfsPath(L1)) await tapDir(p, mc);
   const r1 = await p.evaluate(()=>({cls:document.getElementById('overlay').className, fig:+document.getElementById('figureNum').textContent}));
-  note(r1.cls.includes('win') && r1.fig===L1.target, `d-pad tap playthrough failed (${JSON.stringify(r1)} target ${L1.target})`);
-  console.log(`  d-pad taps -> ${r1.cls.includes('win')?'WON':'fail'} (fig ${r1.fig}/${L1.target})`);
+  note(r1.cls.includes('win') && r1.fig===L1.target, `tap-to-move playthrough won (fig ${r1.fig}/${L1.target})`);
 
-  // 3) play a level via SWIPES (synthetic touch events on the board)
+  // 4) non-adjacent tap is ignored (no path-finding)
+  const ignored = await p.evaluate(()=>{
+    const r={mode:'campaign',n:9}; loadLevelRef(r);
+    const before={x:gameState.px,y:gameState.py};
+    const n=gameState.level.gridSize;
+    // pick a cell at Manhattan distance >= 2 from the bunny (guaranteed non-adjacent)
+    let tx=before.x, ty=before.y;
+    if(before.x+2<n) tx=before.x+2; else if(before.x-2>=0) tx=before.x-2;
+    else if(before.y+2<n) ty=before.y+2; else ty=before.y-2;
+    const idx=ty*n+tx; const board=document.getElementById('board');
+    board.children[idx] && board.children[idx].click();
+    return { moved: gameState.px!==before.x || gameState.py!==before.y };
+  });
+  note(!ignored.moved, 'non-adjacent tap is ignored (bunny stays put)');
+
+  // 5) swipes still work (synthetic touch events on the board)
   const L2 = await p.evaluate(()=>{ const r={mode:'campaign',n:14}; const lv=getLevel(r); loadLevelRef(r); return lv; });
   for(const mc of bfsPath(L2)){
     await p.evaluate((dir)=>{
@@ -51,8 +87,7 @@ for(const ph of phones){
     }, mc);
   }
   const r2 = await p.evaluate(()=>({cls:document.getElementById('overlay').className, fig:+document.getElementById('figureNum').textContent}));
-  note(r2.cls.includes('win') && r2.fig===L2.target, `swipe playthrough failed (${JSON.stringify(r2)} target ${L2.target})`);
-  console.log(`  swipes   -> ${r2.cls.includes('win')?'WON':'fail'} (fig ${r2.fig}/${L2.target})`);
+  note(r2.cls.includes('win') && r2.fig===L2.target, `swipe playthrough won (fig ${r2.fig}/${L2.target})`);
 
   note(errs.length===0, `page errors: ${errs.join('; ')}`);
   await ctx.close();
