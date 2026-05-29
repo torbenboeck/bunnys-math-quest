@@ -15,7 +15,10 @@ the full spec, and `docs/bunny-reference.md` for the bunny aesthetic.
 
 ## Tasks
 
-_All iteration 3 (T-2xx) tasks complete — see ## Done. Iteration 3 acceptance: 31/31 (v3.0.1)._
+_Iteration 3.x complete through **3.2.0** (T-2xx all done — see ## Done; iteration-3 core
+acceptance was 31/31, then 3.1.0 + 3.2.0 shipped playtest/UX fixes). **Iteration 4 ships as
+3.3.0**: playtest fixes A1 (bunny head-clip) + A2 (out-of-moves retry button) plus Codex
+review findings R1–R8 (CI portability, git config, docs hygiene)._
 
 ## Done
 
@@ -26,6 +29,7 @@ _All iteration 3 (T-2xx) tasks complete — see ## Done. Iteration 3 acceptance:
 - [x] T-204 Update CLAUDE.md brand line and intro to "Bunny's Math Quest" while preserving architecture sections
 - [x] T-205 Extend migrateLocalStorage(): chain cipher-quest-* → bunnys-math-quest-* (after existing i-a-number-* → cipher-quest-*); both hops idempotent; unit + e2e two-hop chain test
 - [x] T-206 Sprite-strip bunny: load assets/bunny-spritesheet.png, slice 10 equal-width frames (canvas drawImage), map to state machine per docs/bunny-reference.md; score overlay over flag area; SVG bunny preserved as fallback when asset missing
+  - _Superseded by iteration 3.1 (F7/F8) and 3.2 (P2): the live sheet is **7 frames**, the flag is **decorative** (score moved to the `RESULTAT` row), and the render is contain-fit per iteration-4 A1. The "score overlay over flag area" recipe was never the shipped behavior._
 - [x] T-207 Device detection: set gameState.device from matchMedia('(pointer:coarse)') at load; exposed on window for tests
 - [x] T-208 Tap/click-to-move on adjacent cell (Manhattan distance 1 from bunny); ignore non-adjacent taps; preserved arrow + WASD keyboard input on desktop
 - [x] T-209 Strip in-level chrome: removed arrow/control buttons; render only gameboard + corner back-to-menu + corner restart SVG icons (≥44×44 touch targets); fits iPhone SE (320×568 safe-area)

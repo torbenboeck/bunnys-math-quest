@@ -197,6 +197,22 @@
   #overlay.win #overlayPanel:active{ transform:scale(.99); }
   #overlay.lose #overlayPanel{ color:#e88a82; border:2px solid #a0463e; pointer-events:auto; }
   #overlay.lose #overlayBrand, #overlay.lose #overlayHint{ display:none; }
+  /* out-of-moves action buttons (A2): retry primary (gold) + menu secondary (outline) */
+  .overlay-actions{ display:none; gap:12px; margin-top:12px; }
+  #overlay.lose .overlay-actions{ display:flex; }
+  #overlay.lose #overlayMenuLink{ display:none; }   /* the two buttons replace the bare link */
+  .btn{
+    min-width:44px; min-height:44px; padding:11px 20px; border-radius:10px;
+    font:inherit; font-weight:800; letter-spacing:1px; cursor:pointer; border:none;
+    transition:filter .15s ease, transform .1s ease;
+  }
+  .btn:active{ transform:scale(.97); }
+  .btn:focus-visible{ outline:none; box-shadow:0 0 0 3px rgba(232,176,74,.55); }
+  .btn-primary{ background:#e8b04a; color:#1a1a1a; }      /* solid gold, dark text — dominant */
+  .btn-primary:hover{ filter:brightness(1.1); }
+  .btn-secondary{ background:transparent; color:#fff; border:1px solid #e0e0e8; }  /* outline — recessive */
+  .btn-secondary:hover{ filter:brightness(1.2); background:rgba(255,255,255,.06); }
+  @media (max-width:360px){ .overlay-actions{ flex-direction:column; width:100%; } .btn{ width:100%; } }
 
   /* ---------- in-level corner icons, anchored to the gameboard (F6) ---------- */
   /* clear rounded-rectangle button chrome with visible hover/focus states (P4) */
@@ -380,6 +396,11 @@
           <div id="overlayText"></div>
           <div id="overlayHint"></div>
           <button id="overlayMenuLink" class="linkBtn"></button>
+          <!-- out-of-moves actions: retry (primary) + menu (secondary); shown only in .lose (A2) -->
+          <div id="overlayActions" class="overlay-actions">
+            <button id="overlayRetryBtn" class="btn btn-primary"></button>
+            <button id="overlayMenuBtn" class="btn btn-secondary"></button>
+          </div>
         </div>
       </div>
       <!-- speech-bubble tutorial (emanates from the bunny) -->
@@ -736,6 +757,8 @@ const elOverlayPanel = document.getElementById("overlayPanel");
 const elOverlayText = document.getElementById("overlayText");
 const elOverlayHint = document.getElementById("overlayHint");
 const elOverlayMenuLink = document.getElementById("overlayMenuLink");
+const elOverlayRetryBtn = document.getElementById("overlayRetryBtn");
+const elOverlayMenuBtn = document.getElementById("overlayMenuBtn");
 const elHudTop = document.getElementById("hudTop");
 const elResultLabel = document.getElementById("resultLabel");
 const elResultVal = document.getElementById("resultVal");
@@ -897,6 +920,14 @@ const elBunnySpriteWrap = document.getElementById("bunnySpriteWrap");
 const elBunnySprite = document.getElementById("bunnySprite");
 let spriteImg = null, spriteLoaded = false, spriteFW = 0, spriteFH = 0, spriteFrames = 7;
 let animTick = 0, moveAnimUntil = 0;
+let spriteHeightRatio = 0;   // last drawn bunny height ÷ cell height (A1 acceptance metric)
+
+// A1: source-crop fractions for the tall-narrow 7-frame sheet, tightened in BOTH axes so
+// the bunny dominates the crop, then rendered with CONTAIN-fit (Math.min) so nothing is
+// clipped. The earlier cover-fit (Math.max) zoomed past the cell on the long axis and cut
+// off her ears on narrow viewports (iteration-4 finding A1). With a roughly square cell the
+// tall crop makes height the limiting axis, so she fills ~100% of cell height, feet on floor.
+const SPRITE_CROP = { sy: 0.30, sh: 0.42, sx: 0.08, sw: 0.84 };
 
 // Frame count depends on the asset. The current ChatGPT sheet is 7 frames at 1536×1024
 // — the SAME pixel size as the retired 10-frame sheet, so dimensions alone can't tell them
@@ -949,25 +980,29 @@ function drawSprite(){
   ctx.imageSmoothingEnabled = false;        // crisp pixel art, no blur
   ctx.clearRect(0, 0, bufW, bufH);
 
-  // (2) Source crop: TIGHTER vertical band — focus on the bunny content only (P2).
-  //     The 7-frame sheet has tall narrow frames; the bunny + flag occupy roughly
-  //     the central 50% of each frame's height, so skip the (mostly empty) top.
+  // (2) Source crop: TIGHTER band in BOTH axes — focus on the bunny content only (A1).
+  //     The 7-frame sheet has tall narrow frames; trim the empty top/bottom AND the side
+  //     padding so the bunny fills the crop. Fractions live in SPRITE_CROP (above).
   const fi = spriteFrameIndex();
   let sx = fi * spriteFW, sy = 0, sw = spriteFW, sh = spriteFH;
-  if(spriteFW / spriteFH < 0.5){            // tall narrow frame
-    sy = Math.round(spriteFH * 0.28);       // skip top 28% (mostly empty)
-    sh = Math.round(spriteFH * 0.50);       // keep central 50%
+  if(spriteFW / spriteFH < 0.5){                  // tall narrow frame
+    sy = Math.round(spriteFH * SPRITE_CROP.sy);
+    sh = Math.round(spriteFH * SPRITE_CROP.sh);
+    sx += Math.round(spriteFW * SPRITE_CROP.sx);  // trim horizontal padding too
+    sw = Math.round(spriteFW * SPRITE_CROP.sw);
   }
 
-  // (3) "cover"-style fit: scale so the bunny FILLS the cell (whichever axis needs
-  //     more zoom), bottom-anchored and horizontally centered — makes it look BIG (P2).
-  const scale = Math.max(bufW / sw, bufH / sh);   // max → cover (was min → contain)
+  // (3) CONTAIN-fit: scale so the whole crop fits inside the cell (Math.min) — guarantees
+  //     NO clipping of her ears (A1). Bottom-anchored + horizontally centered. With a square
+  //     cell the tall crop is height-limited, so she still fills ~100% of cell height.
+  const scale = Math.min(bufW / sw, bufH / sh);   // min → contain: nothing gets cut off
   const dw = sw * scale, dh = sh * scale;
   const dx = (bufW - dw) / 2, dy = bufH - dh;   // center horizontally; feet on cell floor
-  if(!drawSprite._logged){                       // one-time proportion sanity check (P2)
+  spriteHeightRatio = dh / bufH;                // exposed via cqTest.bunnyHeightRatio() (A1)
+  if(!drawSprite._logged){                       // one-time proportion sanity check
     drawSprite._logged = true;
     console.info("[BMQ] sprite fit dw=" + Math.round(dw) + " dh=" + Math.round(dh) +
-      " buf=" + bufW + "x" + bufH + " heightRatio=" + (dh / bufH).toFixed(2));
+      " buf=" + bufW + "x" + bufH + " heightRatio=" + spriteHeightRatio.toFixed(2));
   }
 
   if(gameState.facing === "R"){               // mirror frame for right-facing (no dedicated frame)
@@ -1078,6 +1113,8 @@ function hasNextLevel(){
 }
 function renderOverlay(){
   elOverlayMenuLink.textContent = t("ui.menu");
+  elOverlayRetryBtn.textContent = t("ui.tryAgain");   // out-of-moves primary CTA (A2)
+  elOverlayMenuBtn.textContent = t("ui.menu");        // out-of-moves secondary (A2)
   if(gameState.status === "won"){
     let msg;
     if(gameState.ref.mode === "campaign" && gameState.ref.n >= CAMPAIGN_LEN) msg = t("ui.campaignDone");
@@ -1336,6 +1373,10 @@ elOverlayPanel.addEventListener("keydown", (e) => {
   if(e.key === "Enter" || e.key === " "){ e.preventDefault(); advanceFromWin(); }
 });
 elOverlayMenuLink.addEventListener("click", (e) => { e.stopPropagation(); showMenu(); });
+// out-of-moves overlay (A2): retry re-loads the current level (moves=0, value=startValue,
+// same as the corner restart icon); menu returns to the start menu.
+elOverlayRetryBtn.addEventListener("click", (e) => { e.stopPropagation(); loadLevelRef(gameState.ref); });
+elOverlayMenuBtn.addEventListener("click", (e) => { e.stopPropagation(); showMenu(); });
 
 /* ---- language ---- */
 function updateLangToggle(){
@@ -1569,6 +1610,7 @@ window.cqTest = {
   spriteLoaded(){ return spriteLoaded; },
   spriteFrame(){ return spriteFrameIndex(); },
   spriteFrames(){ return spriteFrames; },
+  bunnyHeightRatio(){ drawSprite(); return spriteHeightRatio; },   // A1: drawn height ÷ cell height (no clip ⇒ ≥0.6)
   isMoveBlocked(tok){ return isMoveBlocked(tok, gameState); },
   flagFill(){ return (elBunnyFlag.querySelector("rect[fill]") || {}).getAttribute ? elBunnyFlag.querySelector("rect[fill]").getAttribute("fill") : ""; },
   bunnyTransform(){ return elBunnyBody.style.transform; },

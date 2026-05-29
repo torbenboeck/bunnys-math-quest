@@ -1,5 +1,10 @@
 # Bunny's Math Quest — Verification
 
+> **Current shipped version: 3.3.0** (iteration 4 — playtest fixes A1/A2 + Codex review R1–R8).
+> Shipped lineage: 3.0.1 (iteration 3) → 3.1.0 → 3.2.0 → **3.3.0**. Sections below are in
+> chronological order; the single `DONE` at the very bottom is the loop's exit signal — older
+> per-iteration closures are recorded in prose, not as extra `DONE` markers.
+
 Source of truth is `src/index.src.html`; the deploy artifact `index.html` is
 built + obfuscated by `build.mjs`. Unit tests extract the engine from
 `src/index.src.html`; e2e tests drive the built `index.html` in real Chrome.
@@ -17,7 +22,7 @@ as `cd tests && node --test`.
 | 4 | Game opens to a start menu when a name exists; menu has 3-4 mode cards | e2e-features.mjs | OK | FEATURE PROBLEMS 0 |
 | 5 | First-load without a name shows the name-input modal before the menu | e2e-features.mjs | OK | FEATURE PROBLEMS 0 |
 | 6 | `cipher-quest-name` saved and used in HUD + win-screen | e2e-features.mjs | OK | FEATURE PROBLEMS 0 |
-| 7 | Target shown as digits on the goal cell with checkered-flag background | grep numberToWord absent | OK | exit 0 |
+| 7 | Target shown as digits on the goal cell with checkered-flag background | grep numberToWord absent | OK (superseded) | exit 0 — _checkered background superseded by 3.2 P3: goal cell is now flat green and pulses when value === target_ |
 | 8 | Dict `.md` files have no Numbers section; dict-sync test green | `cd tests && node --test` | OK | 20/20 |
 | 9 | Campaign is procedural: 100 locked rising-difficulty levels | `cd tests && node --test` | OK | 20/20 |
 | 10 | Generator honours `minSolutionPaths`; 50 random hard levels each have at least 3 solution paths | `cd tests && node --test` | OK | 20/20 |
@@ -28,16 +33,16 @@ as `cd tests && node --test`.
 | 15 | Level picker shows locked levels with padlock; only level 1 unlocked initially | `cd tests && node --test` | OK | 20/20 |
 | 16 | After winning level 1, level 2 is clickable; level 3 is still locked | e2e-features.mjs | OK | FEATURE PROBLEMS 0 |
 | 17 | Pixel-art bunny figure implemented; circle figure removed from code | grep `id="bunny"` and absence of border-radius 50% in figure scope | OK | exit 0 |
-| 18 | Bunny flag shows current value and updates on operator trigger | e2e-features.mjs | OK | FEATURE PROBLEMS 0 |
+| 18 | Bunny flag shows current value and updates on operator trigger | e2e-features.mjs | OK (superseded) | FEATURE PROBLEMS 0 — _superseded by 3.1 F7/F8: the flag is now decorative; the running value is shown in the `RESULTAT` row above the board_ |
 | 19 | Bunny has facing-state; rotation animates only on direction change | e2e-features.mjs | OK | FEATURE PROBLEMS 0 |
 
 Iteration 2 acceptance: 19/19 passed at 2026-05-28 16:32 (Unit 20/20; e2e play, mobile, features, serve all 0 problems).
 
-## Iteration 3 acceptance criteria (Bunny's Math Quest — pending)
+## Iteration 3 acceptance criteria (Bunny's Math Quest — complete)
 
-Driven by `iteration-3-prompt.md`. T-2xx band in `tasks.md`. The DONE marker at
-the bottom of this file remains absent until all rows below are green AND the
-final `npm run build && node scripts/deploy.mjs` succeeds for the final version.
+Driven by `iteration-3-prompt.md`. T-2xx band in `tasks.md`. All rows below are
+green; the iteration-3 core shipped as 3.0.1, then 3.1.0 and 3.2.0 layered
+playtest/UX fixes (see the dated sections further down).
 
 | # | Criterion | Check | Status |
 |---|-----------|-------|--------|
@@ -54,7 +59,8 @@ final `npm run build && node scripts/deploy.mjs` succeeds for the final version.
 | 30 | Campaign level 2 multi-path (at least 2 paths); level 3+ mixes operators; division from level 5+ | engine generator unit tests | OK |
 | 31 | `docs/future-features.md` documents multiple-choice difficulty mode (Ekspert) | file exists; grep `Ekspert` or `multiple-choice` | OK |
 
-Iteration 3 acceptance: 31/31 passed at 2026-05-29 (final version 3.0.1). Unit 23/23;
+Iteration 3 acceptance: 31/31 passed at 2026-05-29 (iteration-3 core shipped as 3.0.1; later
+superseded by 3.1.0/3.2.0/3.3.0 — see below for current state). Unit 23/23;
 e2e features (13 groups), play (campaign 1–36 + 50 endless + win-overlay-as-next), mobile
 (tap-to-move on 390×844 and 320×568 + device detection), and serve all 0 problems.
 `deploy/3.0.1/index.html` + `deploy/latest/` produced; no user-facing "Cipher Quest" remains.
@@ -99,8 +105,7 @@ Iteration 3.1 acceptance: 8/8 fixes verified at 2026-05-29. Unit 23/23; e2e feat
 bubble tutorial, F5 replay+auto-reset), play (campaign 1–36 + 50 endless + win-as-next),
 mobile (tap-to-move on 390×844 and 320×568), serve — all 0 problems. Sprite geometry
 verified on 320×568 6×6: ~100% cell-height fill, feet bottom-anchored.
-
-DONE
+_Iteration 3.1 closed and shipped as 3.1.0._
 
 ## Iteration 3.2 — UX polish (2026-05-29)
 
@@ -126,5 +131,45 @@ e2e features (16 groups incl. new green-goal-unlock toggle, menu-button click, R
 layout, TRÆK progressive states), play (campaign 1–36 + 50 endless + win-as-next), mobile
 (320×568, 46px touch target), serve — all 0 problems. Dicts untouched (menu title hardcoded
 per spec), so dict-sync remains green.
+_Iteration 3.2 closed and shipped as 3.2.0._
+
+## Iteration 4 — playtest fixes + code review (2026-05-29)
+
+### Playtest findings (player-observed runtime bugs)
+
+| # | Finding | Status |
+|---|---------|--------|
+| A1 | Bunny head clipping from cover-fit; switched to contain-fit + tighter crop | OK |
+| A2 | Out-of-moves overlay now has retry primary + menu secondary | OK |
+
+### Codex review findings
+
+| # | Finding | Status |
+|---|---------|--------|
+| R1 | E2E tests hardcoded a Windows checkout path | OK |
+| R2 | Local git branch tracking had iteration-3.3 artifact | OK |
+| R3 | AGENTS.md still described old I-A-Number project | OK |
+| R4 | Contributor workflow doc missing | OK |
+| R5 | Docs encoded superseded sprite and goal-cell behavior | OK |
+| R6 | tests/README.md was obsolete | OK |
+| R7 | Playwright launcher and CI browser install now agree | OK |
+| R8 | verification.md and tasks.md current state cleaned | OK |
+
+A1 — `drawSprite()` now uses contain-fit (`Math.min`) with the `SPRITE_CROP` constant
+(`sy=0.30, sh=0.42, sx=0.08, sw=0.84`); `cqTest.bunnyHeightRatio()` returns `dh/bufH`.
+e2e-mobile.mjs asserts ratio ≥ 0.6 (measured 1.00) across frames on 320×568 — ears never
+clipped. A2 — the lose overlay shows `PRØV IGEN` (`.btn-primary`, solid #e8b04a) + `MENU`
+(`.btn-secondary`, outline), ≥44×44 touch targets, stacked < 360px; retry re-loads the level
+(moves=0, value=startValue) without a menu round-trip; e2e-features groups [17]/[18] cover it.
+R1 — `tests/helpers.mjs` derives paths from `import.meta.url`; e2e-features/e2e-play import the
+shared `URL`. R7 — all four e2e launches dropped `channel:'chrome'` to use the chromium CI
+installs. R2 — `branch.master.*` unset, `branch.main` tracks `origin/main` (git config only).
+R3/R4/R6 — AGENTS.md rewritten, CONTRIBUTING.md added, tests/README.md rewritten for the
+current suite. R5/R8 — stale sprite/goal-cell docs marked superseded, current-state notes added.
+Unit 23/23; e2e features, play (campaign 1–36 + 50 endless), mobile (390×844 + 320×568), serve
+— all 0 problems.
+
+Deploy: 3.3.0 → deploy/3.3.0/
+PR: feature/iter-4-playtest-and-review → main (squash-merged, CI green, user-approved)
 
 DONE

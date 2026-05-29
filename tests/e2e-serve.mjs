@@ -42,7 +42,7 @@ await new Promise(r => server.listen(0, '127.0.0.1', r));
 const port = server.address().port;
 const base = `http://127.0.0.1:${port}`;
 
-const b = await chromium.launch({ channel:'chrome', headless:true });
+const b = await chromium.launch({ headless:true });   // use the chromium CI installs (R7), not system Chrome
 const p = await b.newPage();
 const errs=[]; const external=[];
 p.on('pageerror', e=>errs.push(String(e)));

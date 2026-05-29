@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core';
-const URL = 'file:///~/source/repos/bunnys-math-quest/index.html';
+import { URL } from './helpers.mjs';
 const KEY = { U:'ArrowUp', D:'ArrowDown', L:'ArrowLeft', R:'ArrowRight' };
 
 // path-returning BFS mirroring the shipped move() rules (bitmask + value band)
@@ -21,7 +21,7 @@ function bfsPath(L){
   return null;
 }
 
-const b = await chromium.launch({ channel:'chrome', headless:true });
+const b = await chromium.launch({ headless:true });   // use the chromium CI installs (R7), not system Chrome
 const p = await b.newPage();
 const pageErrors=[];
 p.on('pageerror', e=>pageErrors.push(String(e)));

@@ -24,26 +24,40 @@ constant, which is fine.
 **R-facing** has no dedicated frame: render frame 0/1 and apply a horizontal mirror
 (`ctx.scale(-1,1)` on the canvas, equivalent to CSS `transform: scaleX(-1)`).
 
-**Render rules (the v3.0.1 "flat bunny" fix):**
+**Render rules (current — iteration 4 / A1 "no head clip" crop):**
 
 1. **Canvas pixel buffer = display size × devicePixelRatio (DPR capped at 2)** — never the
    source frame size. Sizing the buffer to the frame and CSS-stretching to the cell is what
    squashed the bunny into a flat smear.
-2. **Vertical crop** when `frameW/frameH < 0.5` (tall frame): take the central ~65%
-   (`sy = 0.20·H`, `sh = 0.65·H`) so the empty top/bottom of the frame is skipped.
-3. **Aspect-preserving fit, bottom-anchored, horizontally centered**:
-   `scale = min(bufW/sw, bufH/sh)`, `dx = (bufW−dw)/2`, `dy = bufH−dh` (feet on the floor).
+2. **Source crop tightened in BOTH axes** when `frameW/frameH < 0.5` (tall frame), via the
+   `SPRITE_CROP` constant in `src/index.src.html`:
+   `sy = 0.30·H`, `sh = 0.42·H` (vertical band) **and** `sx += 0.08·W`, `sw = 0.84·W`
+   (trim the side padding) so the bunny dominates the crop.
+3. **Contain-fit, bottom-anchored, horizontally centered**:
+   `scale = min(bufW/sw, bufH/sh)`, `dw = sw·scale`, `dh = sh·scale`, `dx = (bufW−dw)/2`,
+   `dy = bufH−dh` (feet on the floor). `Math.min` (contain) guarantees the whole crop fits,
+   so her **ears are never clipped**. With a roughly square cell the tall crop is
+   height-limited, so she still fills ~100% of cell height (`dh/bufH ≈ 1.0`).
+   - **History:** iteration 3.2 (P2) used cover-fit (`Math.max`, crop `0.28/0.50`) to make
+     her look big, but that zoomed past the cell on the long axis and cut off her head on
+     narrow viewports (iteration-4 finding **A1**). Contain-fit + the tighter dual-axis crop
+     above fixes it without shrinking her. `cqTest.bunnyHeightRatio()` exposes `dh/bufH`.
 4. `imageSmoothingEnabled = false` + CSS `image-rendering: pixelated/crisp-edges`. **No
    `filter: drop-shadow` on the canvas** — it blurs pixels. Use a wrap `box-shadow` if needed.
 
 Re-run `drawSprite()` at the end of `buildBoard()` and on `resize` (the buffer must track
-the cell size). Verified on iPhone SE 2020 (320×568) 6×6: the bunny fills ~100% of cell
-height with feet at the bottom edge.
+the cell size). Verified on iPhone SE 2020 (320×568): the bunny fills ~100% of cell height
+with feet at the bottom edge and her ears fully visible (e2e-mobile.mjs A1 height-ratio check).
 
 **The flag is decorative only.** No score is rendered on it — the running total lives in
 the prominent `RESULTAT` row above the board (see iteration-3.1 F2/F8).
 
-## Asset (legacy iteration-3 notes — 10-frame sheet, superseded)
+## Historical only — DO NOT IMPLEMENT (legacy iteration-3 10-frame sheet + flag score overlay)
+
+> Everything below describes the **retired** 10-frame sheet and the **abandoned** "score on
+> the flag" overlay. The live sheet is 7 frames (see the top of this file) and the score lives
+> in the `RESULTAT` row, not on the flag. Kept only as a record of the original iteration-3
+> plan; none of the recipe below should be coded against.
 
 A 10-frame horizontal sprite strip exists at `assets/bunny-spritesheet.png` (the
 user provides this — save it there before running the autonomous prompt).

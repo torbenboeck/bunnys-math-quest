@@ -1,10 +1,12 @@
 # Bunny's Math Quest — Working Context
 
 Grid-puzzle game. The player **is** a number, reshaped by operator cells on the way to a
-target shown on a checkered finish-flag cell. The avatar is a pixel-art **bunny** (10-frame
-sprite strip, SVG fallback) carrying a flag with her current value. Brand: **Bunny's Math
-Quest** (rebranded from "Cipher Quest" in iteration 3; the repo folder is `bunnys-math-quest`).
-Mobile-first: tap an adjacent cell to move (arrows / WASD on desktop), no on-screen d-pad.
+target shown on a **green goal cell** (the digits are the target; it pulses vibrant green once
+the bunny's value matches). The avatar is a pixel-art **bunny** (7-frame sprite sheet, SVG
+fallback) that carries a *decorative* flag — the running total is shown in the prominent
+`RESULTAT` row above the board, not on the flag. Brand: **Bunny's Math Quest** (rebranded from
+"Cipher Quest" in iteration 3; the repo folder is `bunnys-math-quest`). Mobile-first: tap an
+adjacent cell to move (arrows / WASD on desktop), no on-screen d-pad.
 
 Vanilla JS, no framework, no runtime dependencies. Source is one readable HTML file; the
 deploy artifact is a single built + obfuscated HTML file. Works by double-click (`file://`)
