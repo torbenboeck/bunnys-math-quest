@@ -25,14 +25,14 @@
 | ui.language | LANGUAGE |
 | ui.play | PLAY |
 | ui.restart | RESTART |
-| ui.modeCampaign | Campaign |
-| ui.modeEndless | Random |
-| ui.modeDaily | Today's |
-| ui.modeContinue | Continue |
-| ui.descCampaign | Go on a math adventure |
-| ui.descEndless | Random levels |
+| ui.modeCampaign | New journey |
+| ui.modeEndless | Random levels |
+| ui.modeDaily | Today's level |
+| ui.modeContinue | Continue your journey |
+| ui.descCampaign | Embark on a math journey |
+| ui.descEndless |  |
 | ui.descDaily | Today's challenge |
-| ui.descContinue | Continue where you left off |
+| ui.descContinue | Continue your math journey |
 | ui.easy | EASY |
 | ui.medium | MEDIUM |
 | ui.hard | HARD |
@@ -46,8 +46,8 @@
 | tutorial.title | How to play |
 | tutorial.move.touch | Tap a cell next to me to move |
 | tutorial.move.pointer | Click a cell next to me — or use the arrow keys |
-| tutorial.flag | My flag shows your number. Step on yellow cells to change it. |
-| tutorial.goal | Reach the goal with the right number on my flag! |
+| tutorial.result | Your number is shown at the top as RESULT. Step on yellow tiles to change it. |
+| tutorial.goal | Reach the green tile with the right number — and you win! |
 | tutorial.next | Next |
 | tutorial.skip | Skip |
 | tutorial.done | Done |

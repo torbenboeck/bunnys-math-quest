@@ -151,6 +151,7 @@
   /* ---------- figure: pixel-art bunny + flag ---------- */
   #figure{
     position:absolute; left:0; top:0; z-index:6; pointer-events:none;
+    transform-origin:50% 100%;   /* B9: scale the hop from the feet (bottom-center), not the middle */
     transition:left .2s cubic-bezier(.5,1.7,.5,1), top .2s cubic-bezier(.5,1.7,.5,1);
   }
   #bunny{ width:100%; height:100%; display:block; overflow:visible; filter:drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
@@ -160,13 +161,22 @@
   #bunnyFlag.pulse{ animation:flagPulse .26s ease; }
   @keyframes flagPulse{ 0%{transform:scale(1);} 50%{transform:scale(1.32);} 100%{transform:scale(1);} }
   #figure.hop{ animation:figHop .24s ease; }
-  @keyframes figHop{ 0%{transform:translateY(0) scale(1,1);} 30%{transform:translateY(-16%) scale(.9,1.12);} 62%{transform:translateY(0) scale(1.1,.9);} 100%{transform:translateY(0) scale(1,1);} }
+  /* B2+B9: shallow hop so the apex stays in the cell. Vertical lift max -8% (B2: was -16%, which
+     clipped her ears). Horizontal scale reduced to ±4% (B9: .96/1.04, was ±8%) so the landing
+     stretch no longer bleeds into the right-adjacent cell. #figure transform-origin (below) is
+     50% 100%, so the stretch grows up from her feet and stays horizontally centered. */
+  @keyframes figHop{ 0%{transform:translateY(0) scale(1,1);} 30%{transform:translateY(-8%) scale(.96,1.06);} 62%{transform:translateY(0) scale(1.04,.96);} 100%{transform:translateY(0) scale(1,1);} }
   #figure.shake{ animation:figShake .25s ease; }
   @keyframes figShake{ 0%,100%{transform:translateX(0);} 25%{transform:translateX(-13%);} 75%{transform:translateX(13%);} }
   #figure.win #bunnyBody{ animation:bunnyWin .7s ease infinite; }
   @keyframes bunnyWin{ 0%,100%{transform:translateY(0) scale(1);} 50%{transform:translateY(-12%) scale(1.08);} }
   /* sprite-strip bunny (decorative; no score on flag — score lives in the HUD) */
-  .bunny-cell{ position:absolute; inset:0; }
+  /* B2: the hop-clip fix that matters is the reduced figHop amplitude (above) — #figure (the
+     animated element) isn't clipped by any cell, so the bunny was hopping *out* of her cell
+     rather than being cropped. overflow:visible + z-index here are defensive (and satisfy the
+     iteration-5 spec): if the apex ever extends past the sprite box it overflows instead of
+     cropping, and the bunny stays above adjacent cells while it does. */
+  .bunny-cell{ position:absolute; inset:0; overflow:visible; z-index:2; }
   .bunny-sprite{
     position:absolute; inset:0; width:100%; height:100%;
     image-rendering:pixelated;
@@ -437,9 +447,9 @@
 
 /* ===== embedded dictionaries (content-identical with dict-*.md) ===== */
 const INLINE_DICTS = {
-  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Kampagne","ui.modeEndless":"Tilfældig","ui.modeDaily":"Dagens","ui.modeContinue":"Fortsæt","ui.descCampaign":"Tag på et matematisk eventyr","ui.descEndless":"Tilfældige baner","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt hvor du slap","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.flag":"Mit flag viser dit tal. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå målet med det rigtige tal på mit flag!","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replay":"Vis introduktion igen","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne"} },
-  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"Campaign","ui.modeEndless":"Random","ui.modeDaily":"Today's","ui.modeContinue":"Continue","ui.descCampaign":"Go on a math adventure","ui.descEndless":"Random levels","ui.descDaily":"Today's challenge","ui.descContinue":"Continue where you left off","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.flag":"My flag shows your number. Step on yellow cells to change it.","tutorial.goal":"Reach the goal with the right number on my flag!","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replay":"Show intro again","tutorial.replayConfirm":"Intro will show next time you start the Campaign"} },
-  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Kampagne","ui.modeEndless":"Zufällig","ui.modeDaily":"Heutiges","ui.modeContinue":"Fortsetzen","ui.descCampaign":"Auf ein Mathe-Abenteuer gehen","ui.descEndless":"Zufällige Stufen","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Weiter wo du aufgehört hast","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.flag":"Meine Flagge zeigt deine Zahl. Tritt auf gelbe Felder um sie zu ändern.","tutorial.goal":"Erreiche das Ziel mit der richtigen Zahl auf meiner Flagge!","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replay":"Anleitung neu zeigen","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt"} }
+  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.result":"Tallet du har står øverst som RESULTAT. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replay":"Vis introduktion igen","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne"} },
+  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number is shown at the top as RESULT. Step on yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replay":"Show intro again","tutorial.replayConfirm":"Intro will show next time you start the Campaign"} },
+  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Ebenen","ui.modeDaily":"Heutige Ebene","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.result":"Deine Zahl steht oben als ERGEBNIS. Tritt auf gelbe Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replay":"Anleitung neu zeigen","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt"} }
 };
 
 /* ===== engine: BFS solver + seeded procedural generator (shared) ===== */
@@ -765,6 +775,7 @@ const elBackIcon = document.getElementById("backIcon");
 const elRestartIcon = document.getElementById("restartIcon");
 // menu cards
 const elCardContinue = document.getElementById("cardContinue");
+const elMenuCards = document.getElementById("menuCards");
 const elCardCampaign = document.getElementById("cardCampaign");
 const elCardDaily = document.getElementById("cardDaily");
 const elChangeName = document.getElementById("changeNameLink");
@@ -784,7 +795,7 @@ const elNameOk = document.getElementById("nameOk");
 let cells = [];
 
 /* ---- helpers ---- */
-function t(key){ const d = INLINE_DICTS[locale]; return (d && d.ui[key]) || key; }
+function t(key){ const d = INLINE_DICTS[locale]; return (d && key in d.ui) ? d.ui[key] : key; }   // key-presence, not truthiness, so intentionally-empty strings (e.g. ui.descEndless) stay empty
 function isOpTok(tok){ return /^[+\-*/]\d+$/.test(tok); }
 function opSymbol(ch){ return ch === "+" ? "+" : ch === "-" ? "−" : ch === "*" ? "×" : "÷"; }
 function parseOp(tok){ const ch = tok[0]; return { ch, n: parseInt(tok.slice(1), 10), display: opSymbol(ch) + tok.slice(1) }; }
@@ -839,6 +850,30 @@ function setLastPlayed(ref){
     : ref.mode === "endless" ? { mode: "endless", diff: ref.diff }
     : { mode: "daily", date: ref.date };
   try{ localStorage.setItem(LAST_KEY, JSON.stringify(lastPlayed)); }catch(e){}
+}
+// B7: the Fortsæt card only appears for an in-progress campaign. NOTE: this codebase stores the
+// last-played campaign level as `last.n` (a number) and `progress.completedLevels` as an array of
+// integers — NOT the `last.levelId` / `campaign-<n>` string shape the iteration-5 spec sketched;
+// the logic below mirrors the spec's intent against the real data model.
+function shouldShowContinue(){
+  const raw = localStorage.getItem(LAST_KEY);
+  if(!raw) return false;
+  let last;
+  try{ last = JSON.parse(raw); }catch(e){ return false; }
+  if(!last || last.mode !== "campaign") return false;
+  const lvl = Number(last.n);
+  if(!Number.isInteger(lvl) || lvl < 1 || lvl > CAMPAIGN_LEN) return false;
+  const progRaw = localStorage.getItem(PROGRESS_KEY);
+  if(progRaw){
+    try{
+      const prog = JSON.parse(progRaw);
+      if(Array.isArray(prog.completedLevels)){
+        if(prog.completedLevels.indexOf(lvl) === -1) return true;     // current level still in progress
+        return prog.completedLevels.length < CAMPAIGN_LEN;            // done — show only if levels remain
+      }
+    }catch(e){ /* fall through */ }
+  }
+  return true;
 }
 
 /* ---- level resolution ---- */
@@ -1408,20 +1443,29 @@ function setLanguage(loc){
 document.querySelectorAll(".lang").forEach((b) => b.addEventListener("click", () => setLanguage(b.dataset.locale)));
 
 /* ---- menu ---- */
+// B7: set a card's caption, hiding the element entirely when the string is empty (no whitespace).
+function setCardCaption(descEl, text){
+  if(!descEl) return;
+  descEl.textContent = text || "";
+  descEl.classList.toggle("hidden", !text);
+}
 function renderMenu(){
   elPlayerName.textContent = playerName ? playerName.toUpperCase() : "";
-  // continue card
-  if(lastPlayed){
+  // continue card — only for an in-progress campaign (B7); omitted from the DOM otherwise (not render-then-hide)
+  if(shouldShowContinue()){
+    if(!elCardContinue.isConnected) elMenuCards.insertBefore(elCardContinue, elMenuCards.firstChild);
     elCardContinue.classList.remove("hidden");
     elCardContinue.querySelector(".cardTitle").textContent = t("ui.modeContinue");
-    elCardContinue.querySelector(".cardDesc").textContent = t("ui.descContinue");
-  } else elCardContinue.classList.add("hidden");
+    setCardCaption(elCardContinue.querySelector(".cardDesc"), t("ui.descContinue"));
+  } else if(elCardContinue.isConnected){
+    elCardContinue.remove();
+  }
   // campaign
   elCardCampaign.querySelector(".cardTitle").textContent = t("ui.modeCampaign");
-  elCardCampaign.querySelector(".cardDesc").textContent = t("ui.descCampaign");
-  // endless
+  setCardCaption(elCardCampaign.querySelector(".cardDesc"), t("ui.descCampaign"));
+  // endless (descEndless is intentionally empty → caption hidden, no whitespace under the title)
   document.querySelector("#cardEndless .cardTitle").textContent = t("ui.modeEndless");
-  document.querySelector("#cardEndless .cardDesc").textContent = t("ui.descEndless");
+  setCardCaption(document.querySelector("#cardEndless .cardDesc"), t("ui.descEndless"));
   document.querySelectorAll("#cardEndless .diffBtn").forEach((b) => {
     b.textContent = diffLabel(b.dataset.diff);
     b.classList.toggle("active", b.dataset.diff === (progress.endlessDiff || "easy"));
@@ -1429,8 +1473,10 @@ function renderMenu(){
   // daily
   elCardDaily.querySelector(".cardTitle").textContent = t("ui.modeDaily");
   const dd = elCardDaily.querySelector(".cardDesc");
-  if(dailySolvedToday()) dd.textContent = t("ui.dailySolved") + " · " + t("ui.streak") + " " + (daily.streak | 0);
-  else dd.textContent = t("ui.descDaily") + (daily.streak ? " · " + t("ui.streak") + " " + (daily.streak | 0) : "");
+  const dailyText = dailySolvedToday()
+    ? t("ui.dailySolved") + " · " + t("ui.streak") + " " + (daily.streak | 0)
+    : t("ui.descDaily") + (daily.streak ? " · " + t("ui.streak") + " " + (daily.streak | 0) : "");
+  setCardCaption(dd, dailyText);
   elChangeName.textContent = t("ui.changeName");
   elReplayTutorial.textContent = t("tutorial.replay");
   elVersionTag.textContent = "v" + (window.BMQ_VERSION || "dev");
@@ -1511,7 +1557,7 @@ function tutorialSeen(){ try{ return localStorage.getItem(TUTORIAL_KEY) === "1";
 function markTutorialSeen(){ try{ localStorage.setItem(TUTORIAL_KEY, "1"); }catch(e){} }
 function tutorialBodyText(step){
   if(step === 0) return gameState.device === "touch" ? t("tutorial.move.touch") : t("tutorial.move.pointer");
-  if(step === 1) return t("tutorial.flag");
+  if(step === 1) return t("tutorial.result");
   return t("tutorial.goal");
 }
 // Place the bubble beside the bunny with its tail pointing at the bunny's head.
@@ -1637,7 +1683,7 @@ window.cqTest = {
   tutorialBody(){ return elTutorBubbleText.textContent; },
   tutorialSeen, showTutorial, tutorialAdvance, tutorialSkipAll, maybeShowTutorial,
   device(){ return gameState.device; },
-  openPicker, closePicker, showMenu, startCampaign, startEndless, startDaily,
+  openPicker, closePicker, showMenu, startCampaign, startEndless, startDaily, shouldShowContinue,
   setName(n){ playerName = n; try{ localStorage.setItem(NAME_KEY, n); }catch(e){} renderMenu(); },
   clearName(){ playerName = ""; try{ localStorage.removeItem(NAME_KEY); }catch(e){} },
   completeLevel(n){ if(progress.completedLevels.indexOf(n) === -1){ progress.completedLevels.push(n); progress.campaignReached = Math.max(progress.campaignReached, Math.min(n + 1, CAMPAIGN_LEN)); } saveProgress(); if(pickerOpen) renderPicker(); },

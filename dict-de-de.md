@@ -25,14 +25,14 @@
 | ui.language | SPRACHE |
 | ui.play | SPIELEN |
 | ui.restart | NEU |
-| ui.modeCampaign | Kampagne |
-| ui.modeEndless | Zufällig |
-| ui.modeDaily | Heutiges |
-| ui.modeContinue | Fortsetzen |
-| ui.descCampaign | Auf ein Mathe-Abenteuer gehen |
-| ui.descEndless | Zufällige Stufen |
+| ui.modeCampaign | Neue Reise |
+| ui.modeEndless | Zufällige Ebenen |
+| ui.modeDaily | Heutige Ebene |
+| ui.modeContinue | Reise fortsetzen |
+| ui.descCampaign | Begib dich auf eine Mathe-Reise |
+| ui.descEndless |  |
 | ui.descDaily | Heutige Herausforderung |
-| ui.descContinue | Weiter wo du aufgehört hast |
+| ui.descContinue | Setze deine Mathe-Reise fort |
 | ui.easy | LEICHT |
 | ui.medium | MITTEL |
 | ui.hard | SCHWER |
@@ -46,8 +46,8 @@
 | tutorial.title | So spielst du |
 | tutorial.move.touch | Tippe auf eine Zelle neben mir um zu ziehen |
 | tutorial.move.pointer | Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten |
-| tutorial.flag | Meine Flagge zeigt deine Zahl. Tritt auf gelbe Felder um sie zu ändern. |
-| tutorial.goal | Erreiche das Ziel mit der richtigen Zahl auf meiner Flagge! |
+| tutorial.result | Deine Zahl steht oben als ERGEBNIS. Tritt auf gelbe Felder, um sie zu ändern. |
+| tutorial.goal | Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst! |
 | tutorial.next | Weiter |
 | tutorial.skip | Überspringen |
 | tutorial.done | Fertig |

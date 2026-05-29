@@ -2,9 +2,10 @@
 
 Grid-puzzle game. The player **is** a number, reshaped by operator cells on the way to a
 target shown on a **green goal cell** (the digits are the target; it pulses vibrant green once
-the bunny's value matches). The avatar is a pixel-art **bunny** (7-frame sprite sheet, SVG
-fallback) that carries a *decorative* flag — the running total is shown in the prominent
-`RESULTAT` row above the board, not on the flag. Brand: **Bunny's Math Quest** (rebranded from
+the bunny's value matches). The avatar is a pixel-art **bunny** (7-frame sprite sheet wearing a
+**red bandana**, no flag; SVG fallback) — the running total is shown in the prominent
+`RESULTAT` row above the board, never on the sprite. (The SVG fallback bunny still carries a
+small flag with the value, used only when the sprite PNG can't load.) Brand: **Bunny's Math Quest** (rebranded from
 "Cipher Quest" in iteration 3; the repo folder is `bunnys-math-quest`). Mobile-first: tap an
 adjacent cell to move (arrows / WASD on desktop), no on-screen d-pad.
 
@@ -96,6 +97,12 @@ its name to `RESERVED` — do not rewrite the test to work around missing exposu
 strings; **there is no Numbers section** — the target is shown as digits on the goal cell, not as a
 word). When touching dictionaries: update the `.md` (source of truth) **and** `INLINE_DICTS`, keep
 the UI key set identical across all three locales, then run the dict-sync unit test.
+
+> **Three-locale alignment is non-negotiable.** Any user-facing string change touches all three
+> locales (da-DK, en-US, de-DE) in the same commit. Source-of-truth is the three dict-*.md files;
+> runtime mirror is INLINE_DICTS in src/index.src.html. The dict-sync unit test enforces structural
+> equality; the author is responsible for semantic equality (a key with three placeholder strings
+> passes the sync test but is not done — write the real translations).
 
 ## localStorage
 

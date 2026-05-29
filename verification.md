@@ -175,5 +175,36 @@ Unit 23/23; e2e features, play (campaign 1–36 + 50 endless), mobile (390×844 
 
 Deploy: 3.3.0 → deploy/3.3.0/
 PR: feature/iter-4-playtest-and-review → main (squash-merged, CI green, user-approved)
+_Iteration 4 closed and shipped as 3.3.0._
+
+## Iteration 5 — bandana sprite + hop-clip fix (2026-05-30)
+
+| # | Fix | Status |
+|---|-----|--------|
+| B1 | New 7-frame bandana sprite map; CSS mirror for R-facing | OK |
+| B2 | figHop translateY reduced to -8% + overflow:visible on cell — no more head clip on 320×568 | OK |
+| B3 | Removed dead .bunny-score DOM + CSS + JS + RESERVED entry | OK |
+| B4 | docs/bunny-reference.md updated for 7-frame bandana + hop amplitude | OK |
+| B5 | e2e coverage for hop-clip regression + .bunny-score absence | OK |
+| B7 | Menu copy revised (3 locales); empty descEndless caption skipped; Fortsæt card shown only for an in-progress campaign (shouldShowContinue), omitted from DOM otherwise | OK |
+| B8 | Tutorial copy realigned: tutorial.flag→tutorial.result (RESULTAT/RESULT/ERGEBNIS), goal points at the green tile; flag refs gone | OK |
+| B9 | figHop horizontal scale reduced to ±4% + #figure transform-origin 50% 100% — no bleed into adjacent cell | OK |
+
+B1 — `spriteFrameIndex()` already mapped to the new 7-frame layout (0/1 side-left idle,
+2/3 front idle, 4 hop apex, 5/6 win), and R-facing uses the `ctx.scale(-1,1)` mirror from
+A1 — verified unchanged, no code edit needed. The new `assets/bunny-spritesheet.png` (red
+bandana, no flag) kept the exact 1536×1024 / 7-frame pixel layout. B2 — `@keyframes figHop`
+max `translateY` reduced from -16% to **-8%** (scale .92/1.10 → 1.08/.92) and `.bunny-cell`
+made `overflow:visible; z-index:2`, so the bottom-anchored bunny's ears are no longer clipped
+at the hop apex on 320×568. B3 — `.bunny-score` DOM/CSS/JS and the `bunnyScore` RESERVED entry
+were already absent (removed back in 3.1 F2/F8); verified, nothing to delete. B4 — bunny
+reference + CLAUDE.md now describe the bandana art, the 7-frame map, the ≤8% hop amplitude, and
+the R-facing mirror. B5 — e2e-mobile parses the `figHop` keyframe (asserts `|translateY| ≤ 8%`
++ overflow:visible + no clipping ancestor on 390×844 and 320×568); e2e-features [19] asserts no
+`.bunny-score` element and that `RESULTAT` is the value display. Unit 23/23; e2e features, play
+(campaign 1–36 + 50 endless), mobile, serve — all 0 problems.
+
+Deploy: 3.4.0 → deploy/3.4.0/
+PR: feature/iter-5-bandana-sprite-and-hop → main (squash-merged, CI green, user-approved)
 
 DONE

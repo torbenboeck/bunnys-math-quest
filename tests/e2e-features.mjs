@@ -74,25 +74,45 @@ function bfsPath(L){
     menuVisible:!document.getElementById('menuScreen').classList.contains('hidden'),
     gameHidden:document.getElementById('gameScreen').classList.contains('hidden'),
     cards:['cardCampaign','cardEndless','cardDaily'].filter(id=>!document.getElementById(id).classList.contains('hidden')).length,
-    continueHidden:document.getElementById('cardContinue').classList.contains('hidden')
+    continueAbsent:!document.getElementById('cardContinue')
   }));
   ok(st.screen==='menu' && st.menuVisible && st.gameHidden, 'opens to menu (not a level) when name present');
   ok(!st.nameOpen, 'no name modal when name present');
   ok(st.cards===3, 'campaign + endless + daily cards visible (3)');
-  ok(st.continueHidden, 'continue card hidden with no last-played');
+  ok(st.continueAbsent, 'continue card absent (not in DOM) with no last-played');
   ok(errs.length===0, 'no page errors');
   await ctx.close();
 }
 
-/* ---------- 3. continue card appears after playing ---------- */
+/* ---------- 3. Fortsæt visibility tied to campaign progress (B7 shouldShowContinue) ---------- */
 {
-  console.log('\n[3] continue card');
+  console.log('\n[3] shouldShowContinue predicate');
   const { ctx, p } = await fresh(named);
   await p.waitForTimeout(80);
-  await p.evaluate(()=>cqTest.startEndless('easy'));
-  await p.evaluate(()=>cqTest.showMenu());
-  const vis = await p.evaluate(()=> !document.getElementById('cardContinue').classList.contains('hidden'));
-  ok(vis, 'continue card visible after a level was played');
+  const c = await p.evaluate(()=>{
+    const set=(last,prog)=>{
+      if(last===null) localStorage.removeItem('bunnys-math-quest-last'); else localStorage.setItem('bunnys-math-quest-last', last);
+      if(prog===null) localStorage.removeItem('bunnys-math-quest-progress'); else localStorage.setItem('bunnys-math-quest-progress', prog);
+      return cqTest.shouldShowContinue();
+    };
+    const all100=JSON.stringify({completedLevels:Array.from({length:100},(_,i)=>i+1)});
+    return {
+      none:               set(null, null),
+      endless:            set(JSON.stringify({mode:'endless',diff:'easy'}), null),
+      daily:              set(JSON.stringify({mode:'daily',date:'2026-05-30'}), null),
+      inProgress:         set(JSON.stringify({mode:'campaign',n:2}), JSON.stringify({completedLevels:[1]})),
+      doneMoreRemain:     set(JSON.stringify({mode:'campaign',n:2}), JSON.stringify({completedLevels:[1,2]})),
+      all100:             set(JSON.stringify({mode:'campaign',n:100}), all100),
+      malformed:          set('{not json', null)
+    };
+  });
+  ok(c.none===false, 'no last-played → false');
+  ok(c.endless===false, 'endless last → false');
+  ok(c.daily===false, 'daily last → false');
+  ok(c.inProgress===true, 'campaign + current level in progress → true');
+  ok(c.doneMoreRemain===true, 'campaign + current level done but more remain → true');
+  ok(c.all100===false, 'all 100 completed → false');
+  ok(c.malformed===false, 'malformed last JSON → false');
   await ctx.close();
 }
 
@@ -289,8 +309,10 @@ function bfsPath(L){
   ok(t0.bubbleVisible, 'speech bubble is visible on the board');
   ok(t0.body.length>0, 'first bubble shows localized move instruction');
   ok(t0.skipVisible, 'Spring over link visible on the first bubble');
-  const t1 = await p.evaluate(()=>{ cqTest.tutorialAdvance(); return { step:cqTest.tutorialStep(), skipVisible:!document.getElementById('tutorBubbleSkip').classList.contains('hidden') }; });
+  const t1 = await p.evaluate(()=>{ cqTest.tutorialAdvance(); return { step:cqTest.tutorialStep(), body:cqTest.tutorialBody(), skipVisible:!document.getElementById('tutorBubbleSkip').classList.contains('hidden') }; });
   ok(t1.step===1, 'Næste advances to bubble 2');
+  ok(/RESULTAT|RESULT|ERGEBNIS/.test(t1.body), 'bubble 2 points to the RESULTAT row (B8)');
+  ok(!/flag|Flagge/i.test(t1.body), 'bubble 2 has no flag reference (B8)');
   ok(!t1.skipVisible, 'skip link only on the first bubble');
   const t2 = await p.evaluate(()=>{ cqTest.tutorialAdvance(); return cqTest.tutorialStep(); });
   ok(t2===2, 'Næste advances to bubble 3');
@@ -320,17 +342,21 @@ function bfsPath(L){
   await p.waitForTimeout(80);
   const copy = await p.evaluate(()=>{
     setLanguage('da-DK');
+    cqTest.startCampaign(2); cqTest.showMenu();   // campaign in progress → Fortsæt present for its caption (B7)
     return {
       campaign:document.querySelector('#cardCampaign .cardTitle').textContent,
       campaignDesc:document.querySelector('#cardCampaign .cardDesc').textContent,
       endless:document.querySelector('#cardEndless .cardTitle').textContent,
-      continueDesc:(()=>{ cqTest.startEndless('easy'); cqTest.showMenu(); return document.querySelector('#cardContinue .cardDesc').textContent; })()
+      endlessDescHidden:document.querySelector('#cardEndless .cardDesc').classList.contains('hidden'),
+      continueTitle:(document.querySelector('#cardContinue .cardTitle')||{}).textContent,
+      continueDesc:document.querySelector('#cardContinue .cardDesc') ? document.querySelector('#cardContinue .cardDesc').textContent : null
     };
   });
-  ok(copy.campaign==='Kampagne', 'campaign card titled "Kampagne"');
-  ok(copy.campaignDesc==='Tag på et matematisk eventyr', 'campaign caption updated');
-  ok(copy.endless==='Tilfældig', 'endless card titled "Tilfældig"');
-  ok(copy.continueDesc==='Fortsæt hvor du slap', 'continue caption updated');
+  ok(copy.campaign==='Ny rejse', 'campaign card titled "Ny rejse"');
+  ok(copy.campaignDesc==='Tag på en matematisk rejse', 'campaign caption updated');
+  ok(copy.endless==='Tilfældige baner', 'endless card titled "Tilfældige baner"');
+  ok(copy.endlessDescHidden, 'endless caption hidden (empty descEndless → no whitespace under title)');
+  ok(copy.continueTitle==='Fortsæt din rejse' && copy.continueDesc==='Fortsæt din matematiske rejse', 'Fortsæt card uses new copy');
   // RESULTAT row replaces JEG ER, and there is no hudIam element
   const hud = await p.evaluate(()=>{
     cqTest.startCampaign(2);
@@ -481,6 +507,27 @@ function bfsPath(L){
   }, lvl);
   ok(geo.mTop >= geo.rBottom - 1, 'menu button sits below retry (stacked, not side-by-side) at 320px');
   ok(Math.abs(geo.rLeft - geo.mLeft) < 2, 'both buttons share the same left edge when stacked');
+  await ctx.close();
+}
+
+/* ---------- 19. dead .bunny-score removed; RESULTAT row is the value display (B3/B5) ---------- */
+{
+  console.log('\n[19] no .bunny-score overlay; RESULTAT shows the value');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  const r = await p.evaluate(()=>{
+    const L={gridSize:4,startValue:2,target:5,maxMoves:6,layout:[['S','+3','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']]};
+    cqTest.loadLevel(L);
+    const before = document.getElementById('resultVal').textContent;
+    cqTest.move('R');   // step onto +3 → value becomes 5
+    return {
+      scoreByClass: !!document.querySelector('.bunny-score'),
+      scoreById: !!document.getElementById('bunnyScore'),
+      before, after: document.getElementById('resultVal').textContent, val: gameState.value
+    };
+  });
+  ok(!r.scoreByClass && !r.scoreById, 'no .bunny-score / #bunnyScore element exists in the DOM');
+  ok(r.after===String(r.val) && r.after==='5', `RESULTAT row is the value display (updated ${r.before}→${r.after})`);
   await ctx.close();
 }
 

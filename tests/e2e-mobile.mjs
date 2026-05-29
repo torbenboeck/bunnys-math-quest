@@ -103,6 +103,37 @@ for(const ph of phones){
   note(h.loaded, 'sprite sheet loaded for the height-ratio check (A1)');
   note(h.ratios.every(r=>r>=0.6), `bunny fills >=60% of cell height across frames — no head clip (A1) [${h.ratios.map(r=>r.toFixed(2)).join(', ')}]`);
 
+  // 7) B2: hop-clip regression. The hop apex must stay shallow (|translateY| <= 8%) and nothing
+  //    between the sprite wrap and the board may crop it (overflow:visible), so her ears stay
+  //    visible mid-hop. Parsing the figHop keyframe is deterministic — no flaky pixel sampling.
+  const hop = await p.evaluate(()=>{
+    let res = { found:false, maxTy:null, maxSx:null };
+    for(const ss of document.styleSheets){
+      let rules; try{ rules = ss.cssRules; }catch(e){ continue; }
+      for(const r of rules){
+        if(r.type===CSSRule.KEYFRAMES_RULE && r.name==='figHop'){
+          const tys=[], sxs=[];
+          for(const kf of r.cssRules){
+            const tf=kf.style.transform||'';
+            const ty=tf.match(/translateY\(([-\d.]+)%\)/); if(ty) tys.push(Math.abs(parseFloat(ty[1])));
+            const sx=tf.match(/scale\(([-\d.]+)\s*,\s*([-\d.]+)\)/); if(sx) sxs.push(parseFloat(sx[1]));
+          }
+          res = { found:true, maxTy: tys.length ? Math.max(...tys) : null, maxSx: sxs.length ? Math.max(...sxs) : null };
+        }
+      }
+    }
+    // confirm no overflow:hidden/clip ancestor crops the bunny between the wrap and the board
+    const wrap=document.getElementById('bunnySpriteWrap');
+    const wrapOverflow=getComputedStyle(wrap).overflowY;   // longhand: always a single value
+    let el=wrap.parentElement, clipper=null;
+    while(el && el.id!=='boardWrap'){ const o=getComputedStyle(el).overflowY; if(o==='hidden'||o==='clip'){ clipper=el.id||el.className||el.tagName; break; } el=el.parentElement; }
+    return { ...res, wrapOverflow, clipper };
+  });
+  note(hop.found && hop.maxTy<=8, `figHop max |translateY| <= 8% (B2) — got ${hop.maxTy}%`);
+  note(hop.maxSx!==null && hop.maxSx<=1.06, `figHop max scaleX <= 1.06 (B9: no horizontal bleed into adjacent cell) — got ${hop.maxSx}`);
+  note(hop.wrapOverflow==='visible', `.bunny-cell overflow is visible (B2) — got ${hop.wrapOverflow}`);
+  note(hop.clipper===null, `no overflow-clipping ancestor between sprite wrap and board (B2) — clipper: ${hop.clipper}`);
+
   note(errs.length===0, `page errors: ${errs.join('; ')}`);
   await ctx.close();
 }

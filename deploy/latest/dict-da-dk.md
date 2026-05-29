@@ -25,14 +25,14 @@
 | ui.language | SPROG |
 | ui.play | SPIL |
 | ui.restart | FORFRA |
-| ui.modeCampaign | Kampagne |
-| ui.modeEndless | Tilfældig |
-| ui.modeDaily | Dagens |
-| ui.modeContinue | Fortsæt |
-| ui.descCampaign | Tag på et matematisk eventyr |
-| ui.descEndless | Tilfældige baner |
+| ui.modeCampaign | Ny rejse |
+| ui.modeEndless | Tilfældige baner |
+| ui.modeDaily | Dagens bane |
+| ui.modeContinue | Fortsæt din rejse |
+| ui.descCampaign | Tag på en matematisk rejse |
+| ui.descEndless |  |
 | ui.descDaily | Dagens udfordring |
-| ui.descContinue | Fortsæt hvor du slap |
+| ui.descContinue | Fortsæt din matematiske rejse |
 | ui.easy | LET |
 | ui.medium | MELLEM |
 | ui.hard | SVÆR |
@@ -46,8 +46,8 @@
 | tutorial.title | Sådan spiller du |
 | tutorial.move.touch | Tryk på en celle ved siden af mig for at flytte |
 | tutorial.move.pointer | Klik på en celle ved siden af mig — eller brug piletasterne |
-| tutorial.flag | Mit flag viser dit tal. Gå på de gule felter for at ændre det. |
-| tutorial.goal | Nå målet med det rigtige tal på mit flag! |
+| tutorial.result | Tallet du har står øverst som RESULTAT. Gå på de gule felter for at ændre det. |
+| tutorial.goal | Nå det grønne felt med det rigtige tal — så vinder du! |
 | tutorial.next | Næste |
 | tutorial.skip | Spring over |
 | tutorial.done | Færdig |

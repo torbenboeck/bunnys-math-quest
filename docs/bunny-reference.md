@@ -1,28 +1,31 @@
 # Bunny — Visual Reference
 
-## Current sheet (Iteration 3.1) — 7 frames, aspect-preserving render
+## Current sheet (Iteration 5) — 7-frame bandana bunny, aspect-preserving render
 
 The live `assets/bunny-spritesheet.png` is a **7-frame** horizontal strip (1536×1024;
-each frame ≈219×1024, a tall portrait frame with the bunny in the central band). It
-replaced the old 10-frame sheet, which happened to be the same pixel size — so frame
-count **cannot** be inferred from dimensions alone. `inferFrameCount()` returns 7 for the
-live sheet (and 8 only for a future ideal 1024×128 compact sheet); effectively a hardcoded
-constant, which is fine.
+each frame ≈219×1024, a tall portrait frame with the bunny in the central band). The
+**iteration-5 art** shows the bunny wearing a **red bandana around her neck and carries no
+flag** (the running value lives in the `RESULTAT` row, not on the sprite). It kept the exact
+pixel layout of the previous 7-frame sheet, so the frame map below is unchanged. Frame count
+**cannot** be inferred from dimensions alone (the retired 10-frame sheet was the same pixel
+size); `inferFrameCount()` returns 7 for the live sheet (and 8 only for a future ideal
+1024×128 compact sheet) — effectively a hardcoded constant, which is fine.
 
-**Frame map (0-indexed):**
+**Frame map (0-indexed) — matches `spriteFrameIndex()`:**
 
-| Frame | Pose | Game state |
+| Frame | Pose (bandana art) | Game state |
 |-------|------|-----------|
-| 0 | Side facing LEFT, calm | `facing = "L"` idle A (and `"R"` via mirror) |
-| 1 | Side facing LEFT, alt pose | `facing = "L"` idle B (breath cycle) |
-| 2 | Front, neutral happy | `facing = "D"`/`"U"` idle A |
-| 3 | Front, blink / eyes closed | `facing = "D"`/`"U"` idle B (breath) |
-| 4 | Front, soft smile | move-in-progress / mid-hop |
-| 5 | Front, big smile | win-screen frame A |
-| 6 | Celebration + sparkles | win-screen frame B (loop 5→6→5→6) |
+| 0 | Side facing LEFT, calm idle | `facing = "L"` idle A (and `"R"` via mirror) |
+| 1 | Side facing LEFT, alternate breath pose | `facing = "L"` idle B (breath cycle) |
+| 2 | Front-facing, neutral happy | `facing = "D"`/`"U"` idle A |
+| 3 | Front-facing, blink / eyes closed | `facing = "D"`/`"U"` idle B (breath) |
+| 4 | Front-facing, soft smile | move-in-progress / hop apex |
+| 5 | Front-facing, big smile | win-screen frame A |
+| 6 | Front-facing celebration + sparkles | win-screen frame B (loop 5→6→5→6) |
 
 **R-facing** has no dedicated frame: render frame 0/1 and apply a horizontal mirror
-(`ctx.scale(-1,1)` on the canvas, equivalent to CSS `transform: scaleX(-1)`).
+(`ctx.scale(-1,1)` on the canvas, equivalent to CSS `transform: scaleX(-1)`) — there is no
+right-facing frame in the sheet, this is intentional.
 
 **Render rules (current — iteration 4 / A1 "no head clip" crop):**
 
@@ -49,8 +52,17 @@ Re-run `drawSprite()` at the end of `buildBoard()` and on `resize` (the buffer m
 the cell size). Verified on iPhone SE 2020 (320×568): the bunny fills ~100% of cell height
 with feet at the bottom edge and her ears fully visible (e2e-mobile.mjs A1 height-ratio check).
 
-**The flag is decorative only.** No score is rendered on it — the running total lives in
-the prominent `RESULTAT` row above the board (see iteration-3.1 F2/F8).
+**Hop animation amplitude (iteration 5 / B2).** Because the bunny is bottom-anchored with ~0
+top headroom, the `@keyframes figHop` vertical lift must stay shallow or her ears get pushed
+out the top of the cell on 320×568. Constraint: **max `translateY` is `-8%`** (was `-16%`,
+which clipped her head). `.bunny-cell` is `overflow: visible` (with `z-index: 2`) so the small
+apex overshoot pokes above the cell instead of being cropped. e2e-mobile.mjs parses the
+`figHop` keyframe and asserts `|translateY| ≤ 8%` plus no overflow-clipping ancestor.
+
+**No flag on the sprite.** The iteration-5 art wears a red bandana and carries no flag; no
+score is rendered on the bunny — the running total lives in the prominent `RESULTAT` row above
+the board (see iteration-3.1 F2/F8). The SVG fallback bunny (used only when the PNG can't load)
+still draws a small flag bearing the value, purely as a fallback affordance.
 
 ## Historical only — DO NOT IMPLEMENT (legacy iteration-3 10-frame sheet + flag score overlay)
 

@@ -42,6 +42,14 @@ All code work flows through **pull requests on `main`** — no direct commits to
 7. **Wait for green CI and user approval, then squash-merge** (`gh pr merge --squash
    --delete-branch`). Never push or force-push directly to `main`.
 
+## Three-locale alignment
+
+> **Three-locale alignment is non-negotiable.** Any user-facing string change touches all three
+> locales (da-DK, en-US, de-DE) in the same commit. Source-of-truth is the three dict-*.md files;
+> runtime mirror is INLINE_DICTS in src/index.src.html. The dict-sync unit test enforces structural
+> equality; the author is responsible for semantic equality (a key with three placeholder strings
+> passes the sync test but is not done — write the real translations).
+
 ## Things never to commit
 
 `node_modules/`, `tests/node_modules/`, `.env*` (covered by `.gitignore` — verify before commit).
