@@ -1,0 +1,117 @@
+/* Full engine playthrough coverage (iteration 7, D1).
+ *
+ * Runs purely against the engine extracted from src/index.src.html (no browser):
+ *   - 100 campaign levels (deterministic baked salt) — solve + simulate + invariants
+ *   - 100 endless levels per difficulty (let/mellem/svaer) — same routine (300 total)
+ *   - per-level invariant audit: target ∈ [2,100], no stranded operators, winnable within
+ *     maxMoves, and >= minSolutionPaths distinct solutions where the params require it
+ *
+ * Invocation:
+ *   node engine-playthrough.mjs              # default sweep, prints the summary line, exit 0/1
+ *   node --test engine-playthrough.mjs       # runs under the test runner (no test() blocks → exit follows the script)
+ *   BMQ_EXHAUSTIVE=1 node engine-playthrough.mjs   # heavier sweep: 3 campaign salts + 300 endless seeds/diff
+ *   node engine-playthrough.mjs --seed=87    # re-run a single index (campaign 87 + endless seed 87 ×3) verbosely
+ *
+ * Wired into `prebuild` via the root "test" script, so every `npm run build` runs it.
+ */
+import { extractEngine, bfsPath, replay, strandedOps } from './helpers.mjs';
+
+const E = extractEngine();
+const { solveLevel, CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams } = E;
+
+const EXHAUSTIVE = process.env.BMQ_EXHAUSTIVE === '1';
+const seedArg = (process.argv.find(a => a.startsWith('--seed=')) || '').split('=')[1];
+const ONLY = seedArg ? Number(seedArg) : null;
+
+// The default playthrough already does the FULL 100 campaign + 100 endless/difficulty sweep
+// (it runs comfortably under the CI budget). EXHAUSTIVE widens it: campaign across 3 salts and
+// 300 endless seeds per difficulty, for nightly / manual deep validation.
+const DEFAULT_SALT = 1;                              // baked campaign salt for a fresh install
+const CAMPAIGN_SALTS = EXHAUSTIVE ? [1, 2, 3] : [DEFAULT_SALT];
+const ENDLESS_SEEDS = EXHAUSTIVE ? 300 : 100;
+const DIFFS = [ { key: 'let', diff: 'easy' }, { key: 'mellem', diff: 'medium' }, { key: 'svaer', diff: 'hard' } ];
+
+function ascii(L){ return L.layout.map(row => row.map(c => String(c).padStart(3, ' ')).join('')).join('\n'); }
+
+// Returns null on success, or a human-readable failure detail string.
+function checkLevel(label, L, params){
+  if(!(L.target >= 2 && L.target <= 100)) return `target ${L.target} outside [2,100]`;
+  const stranded = strandedOps(L);
+  if(stranded !== 0) return `${stranded} stranded operator(s) (unreachable from start within the board)`;
+  // engine's own solver must report at least one solution path...
+  if(!solveLevel(L, { stopFirst: true }).solvable) return `engine solveLevel() reports the level unsolvable (maxMoves=${L.maxMoves})`;
+  // ...and an independent BFS + faithful move() replay must actually reach the goal and win
+  const path = bfsPath(L);
+  if(!path) return `solveLevel said solvable but the independent BFS found no winning path (maxMoves=${L.maxMoves})`;
+  if(path.length > L.maxMoves) return `solution path uses ${path.length} moves > maxMoves ${L.maxMoves}`;
+  const r = replay(L, path);
+  if(r.status !== 'won') return `replaying the first solution path ended '${r.status}' (value ${r.v}, ${r.mv} moves) instead of 'won'`;
+  if(r.v !== L.target) return `final value ${r.v} !== target ${L.target}`;
+  if(r.mv > L.maxMoves) return `replay used ${r.mv} moves > maxMoves ${L.maxMoves}`;
+  const need = (params && params.minSolutionPaths) || 1;
+  if(need > 1){
+    const sc = solveLevel(L, { enough: need }).solutionCount;
+    if(sc < need) return `expected >= ${need} distinct solution paths, found ${sc}`;
+  }
+  return null;
+}
+
+function report(label, L, detail){
+  console.error(`\n✗ ${label}: ${detail}`);
+  console.error(`  startValue=${L.startValue} target=${L.target} maxMoves=${L.maxMoves} grid=${L.gridSize}`);
+  const path = bfsPath(L);
+  console.error(`  first solution path: ${path ? path.join('') : '(none)'}`);
+  console.error('  layout:\n' + ascii(L).split('\n').map(r => '    ' + r).join('\n'));
+}
+
+let total = 0, invariantsOk = 0;
+const failures = [];
+
+function run(label, L, params){
+  total++;
+  const detail = checkLevel(label, L, params);
+  if(detail === null){ invariantsOk++; return true; }
+  failures.push(label);
+  report(label, L, detail);
+  return false;
+}
+
+// ---- single-index debug mode ----
+if(ONLY !== null){
+  console.log(`[--seed=${ONLY}] campaign ${ONLY} (salt ${DEFAULT_SALT}) + endless seed ${ONLY} ×3`);
+  if(ONLY >= 1 && ONLY <= CAMPAIGN_LEN) run(`Campaign ${ONLY}`, genCampaignLevel(ONLY, DEFAULT_SALT), campaignParams(ONLY));
+  for(const { key, diff } of DIFFS) run(`Endless ${key} seed ${ONLY}`, genEndlessLevel(diff, ONLY), endlessParams(diff));
+  console.log(failures.length ? `FAIL (${failures.length})` : 'OK');
+  process.exit(failures.length ? 1 : 0);
+}
+
+// ---- campaign ----
+let campaignOk = 0, campaignTotal = 0;
+for(const salt of CAMPAIGN_SALTS){
+  for(let n = 1; n <= CAMPAIGN_LEN; n++){
+    campaignTotal++;
+    if(run(`Campaign ${n}` + (CAMPAIGN_SALTS.length > 1 ? ` (salt ${salt})` : ''), genCampaignLevel(n, salt), campaignParams(n))) campaignOk++;
+  }
+}
+
+// ---- endless, per difficulty ----
+const endlessOk = {}, endlessTotal = {};
+for(const { key, diff } of DIFFS){
+  endlessOk[key] = 0; endlessTotal[key] = 0;
+  for(let seed = 1; seed <= ENDLESS_SEEDS; seed++){
+    endlessTotal[key]++;
+    if(run(`Endless ${key} seed ${seed}`, genEndlessLevel(diff, seed), endlessParams(diff))) endlessOk[key]++;
+  }
+}
+
+const mark = (ok, t) => (ok === t ? '✅' : `❌ (${t - ok} failed)`);
+const summary = `playthrough: campaign ${campaignOk}/${campaignTotal} ${mark(campaignOk, campaignTotal)}`
+  + DIFFS.map(({ key }) => ` | endless ${key} ${endlessOk[key]}/${endlessTotal[key]} ${mark(endlessOk[key], endlessTotal[key])}`).join('')
+  + ` | invariants ${invariantsOk}/${total} ${mark(invariantsOk, total)}`;
+
+if(failures.length){
+  console.error(`\n${summary}`);
+  console.error(`\n${failures.length} level(s) failed — see detail above. Re-run a single one with: node engine-playthrough.mjs --seed=<n>`);
+  process.exit(1);
+}
+console.log(summary + (EXHAUSTIVE ? '  [exhaustive]' : ''));

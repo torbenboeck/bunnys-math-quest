@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "build": "node build.mjs",
-    "test": "cd tests && node --test",
+    "test": "cd tests && node --test && node engine-playthrough.mjs",
+    "test:playthrough": "cd tests && node engine-playthrough.mjs",
     "test:e2e": "cd tests && node e2e-play.mjs && node e2e-mobile.mjs && node e2e-features.mjs && node e2e-serve.mjs",
     "prebuild": "npm test"
   },

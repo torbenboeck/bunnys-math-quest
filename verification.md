@@ -1,6 +1,7 @@
 # Bunny's Math Quest — Verification
 
 > **Current shipped version: 3.4.1** (iteration 8 — bunny "split in two" fix: snap instead of glide).
+> Iteration 7 adds exhaustive engine-playthrough test coverage on top (no version bump — test-only).
 > Shipped lineage: 3.0.1 (iteration 3) → 3.1.0 → 3.2.0 → 3.3.0 → 3.4.0 → **3.4.1**. Sections below
 > are in chronological order; the single `DONE` at the very bottom is the loop's exit signal —
 > older per-iteration closures are recorded in prose, not as extra `DONE` markers.
@@ -207,6 +208,24 @@ the R-facing mirror. B5 — e2e-mobile parses the `figHop` keyframe (asserts `|t
 Deploy: 3.4.0 → deploy/3.4.0/
 PR: feature/iter-5-bandana-sprite-and-hop → main (squash-merged, CI green, user-approved)
 _Iteration 5 closed and shipped as 3.4.0._
+
+## Iteration 7 — engine playthrough coverage (2026-05-30)
+
+| # | Item | Status |
+|---|------|--------|
+| D1 | tests/engine-playthrough.mjs covers 100 campaign + 300 endless + 400 invariants | OK |
+
+D1 — new `tests/engine-playthrough.mjs` runs purely against the engine extracted from
+`src/index.src.html` (no browser): 100 campaign levels (baked salt 1) + 100 endless levels per
+difficulty (let/mellem/svaer, seeds 1–100) = 400 levels, each solved (`bfsPath`), simulated
+(`replay` → wins at the goal with value === target within maxMoves), and invariant-audited
+(target ∈ [2,100], 0 stranded ops, ≥ minSolutionPaths where required). Wired into `npm test` →
+`prebuild`, so every build validates full engine completeness (~2s). `BMQ_EXHAUSTIVE=1` widens
+to 3 campaign salts + 300 endless seeds/diff (1200 levels, ~12s); `--seed=N` re-runs a single
+index. Smoke-tested by temporarily forcing an out-of-range target — the run failed with a clear,
+level-pinpointing message. No version bump (test-only); `src/index.src.html` untouched.
+
+PR: feature/iter-7-engine-playthrough → main (squash-merged, CI green, user-approved)
 
 ## Iteration 8 — bunny split fix (2026-05-30)
 

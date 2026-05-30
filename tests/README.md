@@ -24,7 +24,28 @@ npm test          # node --test  → runs *.test.mjs
 - determinism (same campaign salt / difficulty → same level), gentle start (level 1 = 4×4, one `+`)
 - generation time bound
 
-## 2. End-to-end (real browser)
+## 2. Engine playthrough (full coverage, no browser)
+
+`engine-playthrough.mjs` exhaustively validates the engine (same extraction as the unit
+tests) — far broader than the seeded spot-checks in `engine.test.mjs`:
+
+- **100 campaign levels** (deterministic baked salt 1): solve via `bfsPath`, replay the first
+  solution path, assert it wins at the goal with `value === target` within `maxMoves`.
+- **100 endless levels per difficulty** (let/mellem/svaer; seeds 1–100): same routine — 300 total.
+- **Per-level invariant audit** (400 levels): `target ∈ [2,100]`, 0 stranded operators,
+  winnable within `maxMoves`, and `≥ minSolutionPaths` distinct solutions where params require it.
+
+```
+npm run test:playthrough                       # or: node engine-playthrough.mjs → prints the summary line
+BMQ_EXHAUSTIVE=1 node engine-playthrough.mjs   # heavier: 3 campaign salts + 300 endless seeds/diff (1200 levels)
+node engine-playthrough.mjs --seed=87          # re-run a single index (campaign 87 + endless seed 87 ×3), verbose
+```
+
+It runs as part of `npm test` (and therefore `prebuild`), so **every `npm run build` validates
+full engine completeness**. Default sweep ≈ 2s, exhaustive ≈ 12s. On any failure it prints the
+offending level's ASCII layout, the attempted path, and the divergence, then exits nonzero.
+
+## 3. End-to-end (real browser)
 
 Uses `playwright-core` driving headless **Chromium** (the browser Playwright installs — the
 e2e launches no longer request system Google Chrome, so CI and local agree). Loads the actual
