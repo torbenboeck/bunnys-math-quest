@@ -143,3 +143,16 @@ Ralph runs `claude --dangerously-skip-permissions`, so `.claude/settings.json` d
 documentation, not enforcement during the loop — the real net is the user's global
 `~/.claude/hooks/`. State lives in files (`tasks.md` + `verification.md`), not context. Don't do
 destructive things (`rm -rf src/`, force-push, delete `.git`) even though rules won't block them.
+
+## Lessons learned
+
+- **Runtime probes beat a reviewer's diagnosis.** When an external review's *root cause*
+  contradicts what the running code actually does, verify against the live build before
+  implementing — the runtime wins. Iteration-5 review finding **B10** claimed the "bunny splits
+  in two" came from the avatar being re-parented into each cell's wrapper on move, and prescribed
+  hoisting it to a board-level element. Runtime probes showed the bunny was *already* a single
+  element under `#board`, never inside a `.cell`, moved by a `transition: left, top` **glide** — so
+  B10's premise was false and its fix (which kept the same glide) would not have changed anything.
+  The real cause was the glide making the tall, narrow sprite straddle the inter-cell gap mid-move;
+  the real fix (iteration 8 / **E1**) was to drop that transition so the bunny snaps, keeping the
+  `figHop` bounce. B10's hoist was not implemented. See `verification.md` Iteration 8.

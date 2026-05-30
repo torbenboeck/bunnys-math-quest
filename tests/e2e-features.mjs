@@ -531,6 +531,28 @@ function bfsPath(L){
   await ctx.close();
 }
 
+/* ---------- 20. bunny snaps to the destination cell (no left/top glide); figHop still plays (E1) ---------- */
+{
+  console.log('\n[20] bunny snaps (no glide) + figHop bounce on move (E1)');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  const lvl = { gridSize:5, startValue:1, target:50, maxMoves:20, layout:[
+    ['S','.','.','.','.'],['.','.','.','.','.'],['.','.','.','.','.'],['.','.','.','.','.'],['.','.','.','.','G']] };
+  const r = await p.evaluate((L)=>{
+    cqTest.loadLevel(L);
+    const fig = document.getElementById('figure');
+    const cs = getComputedStyle(fig);
+    cqTest.move('R');                          // valid move → hop() runs synchronously
+    return {
+      transDur: cs.transitionDuration,         // no left/top glide ⇒ 0s
+      hopApplied: fig.classList.contains('hop')
+    };
+  }, lvl);
+  ok(parseFloat(r.transDur) === 0, `#figure has no position glide — transition-duration ${r.transDur} (E1: bunny snaps, no mid-glide straddle)`);
+  ok(r.hopApplied, 'figHop bounce class is applied on move (hop feel preserved)');
+  await ctx.close();
+}
+
 await b.close();
 console.log(`\nFEATURE PROBLEMS: ${problems}`);
 process.exit(problems>0?1:0);

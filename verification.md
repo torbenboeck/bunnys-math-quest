@@ -1,9 +1,9 @@
 # Bunny's Math Quest — Verification
 
-> **Current shipped version: 3.3.0** (iteration 4 — playtest fixes A1/A2 + Codex review R1–R8).
-> Shipped lineage: 3.0.1 (iteration 3) → 3.1.0 → 3.2.0 → **3.3.0**. Sections below are in
-> chronological order; the single `DONE` at the very bottom is the loop's exit signal — older
-> per-iteration closures are recorded in prose, not as extra `DONE` markers.
+> **Current shipped version: 3.4.1** (iteration 8 — bunny "split in two" fix: snap instead of glide).
+> Shipped lineage: 3.0.1 (iteration 3) → 3.1.0 → 3.2.0 → 3.3.0 → 3.4.0 → **3.4.1**. Sections below
+> are in chronological order; the single `DONE` at the very bottom is the loop's exit signal —
+> older per-iteration closures are recorded in prose, not as extra `DONE` markers.
 
 Source of truth is `src/index.src.html`; the deploy artifact `index.html` is
 built + obfuscated by `build.mjs`. Unit tests extract the engine from
@@ -206,5 +206,25 @@ the R-facing mirror. B5 — e2e-mobile parses the `figHop` keyframe (asserts `|t
 
 Deploy: 3.4.0 → deploy/3.4.0/
 PR: feature/iter-5-bandana-sprite-and-hop → main (squash-merged, CI green, user-approved)
+_Iteration 5 closed and shipped as 3.4.0._
+
+## Iteration 8 — bunny split fix (2026-05-30)
+
+| # | Fix | Status |
+|---|-----|--------|
+| E1 | Removed the left/top CSS transition on #figure; the bunny now snaps to its destination cell instead of gliding; figHop bounce still plays in place; no more mid-glide straddle across the inter-cell gap ("split in two") | OK |
+
+E1 — root cause was NOT re-parenting (Codex's B10 premise). Runtime probes confirmed a **single**
+bunny element, child of `#board`, never inside a `.cell`, moved by a `transition: left, top`
+**glide**. Mid-glide the tall, narrow, bottom-anchored sprite straddled two cells, reading as a
+split. Fix: drop the left/top transition on `#figure` so position snaps; the `figHop` bounce
+(transform animation, unchanged) still plays in place at the new cell. B10's prescribed hoist was
+cosmetic (already board-level) and kept the same glide, so it would not have fixed the split — not
+implemented. e2e-features [20] asserts `#figure` transition-duration is 0s and that the `hop`
+class is applied on move. No string changes (dicts untouched). Unit 23/23; e2e features, play
+(campaign 1–36 + 50 endless), mobile (390×844 + 320×568), serve — all 0 problems.
+
+Deploy: 3.4.1 → deploy/3.4.1/
+PR: feature/iter-8-bunny-split-snap → main (squash-merged, CI green, user-approved)
 
 DONE

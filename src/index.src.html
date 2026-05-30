@@ -152,7 +152,10 @@
   #figure{
     position:absolute; left:0; top:0; z-index:6; pointer-events:none;
     transform-origin:50% 100%;   /* B9: scale the hop from the feet (bottom-center), not the middle */
-    transition:left .2s cubic-bezier(.5,1.7,.5,1), top .2s cubic-bezier(.5,1.7,.5,1);
+    /* E1 (iter 8): NO left/top transition — the bunny SNAPS to the destination cell instead of
+       gliding across the inter-cell gap. The glide made the tall, narrow, bottom-anchored sprite
+       straddle two cells mid-move, which read as "the bunny splits in two". The figHop bounce
+       (below) still plays in place at the new cell, so the hop feel is preserved. */
   }
   #bunny{ width:100%; height:100%; display:block; overflow:visible; filter:drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
   #bunny rect, #bunny text{ shape-rendering:crispEdges; }
