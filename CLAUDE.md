@@ -3,9 +3,11 @@
 Grid-puzzle game. The player **is** a number, reshaped by operator cells on the way to a
 target shown on a **green goal cell** (the digits are the target; it pulses vibrant green once
 the bunny's value matches). The avatar is a pixel-art **bunny** (7-frame sprite sheet wearing a
-**red bandana**, no flag; SVG fallback) — the running total is shown in the prominent
-`RESULTAT` row above the board, never on the sprite. (The SVG fallback bunny still carries a
-small flag with the value, used only when the sprite PNG can't load.) Brand: **Bunny's Math Quest** (rebranded from
+**red bandana**, no flag; SVG fallback) — the running total rides in a floating **score badge**
+pinned just above the bunny (`#bunnyScore`, iteration 9 / G2) that snaps with her on every move,
+so the number stays inside the same glance as the gameboard (this replaced the old top `RESULTAT`
+row). (The SVG fallback bunny still carries a small flag with the value, used only when the sprite
+PNG can't load.) Brand: **Bunny's Math Quest** (rebranded from
 "Cipher Quest" in iteration 3; the repo folder is `bunnys-math-quest`). Mobile-first: tap an
 adjacent cell to move (arrows / WASD on desktop), no on-screen d-pad.
 
@@ -156,3 +158,11 @@ destructive things (`rm -rf src/`, force-push, delete `.git`) even though rules 
   The real cause was the glide making the tall, narrow sprite straddle the inter-cell gap mid-move;
   the real fix (iteration 8 / **E1**) was to drop that transition so the bunny snaps, keeping the
   `figHop` bounce. B10's hoist was not implemented. See `verification.md` Iteration 8.
+  **Iteration 9 / G1 sequel:** E1 was *still* not the whole story — playtest showed the bunny
+  splitting *inside a single cell*. Probes (H1 SVG-reshown, H2 double-draw, H3 two-canvases) were
+  all falsified; a per-frame canvas pixel-cluster read found the true cause: the 7 bunnies aren't
+  tiled at `naturalWidth/7 = 219.43px` (non-integer), so `sx = fi*spriteFW` drifts off the bunny
+  and the mid-hop crop straddled the gap between two sheet bunnies, painting fragments of both.
+  Fix: a measured per-frame crop table (`FRAME_X`). Lesson restated: **don't stop at the first
+  plausible fix — verify the symptom is actually gone with a runtime probe.** The split survived
+  *two* "fixes" (B9, E1) precisely because neither was probed against the real rendered pixels.

@@ -1,8 +1,12 @@
 /* Mobile e2e for Bunny's Math Quest: mobile-first chrome (no d-pad), tap-to-move on
    adjacent cells, non-adjacent taps ignored, board fits iPhone 14 (390x844) AND the
-   iPhone SE safe-area minimum (320x568), and touch device detection. */
+   iPhone SE safe-area minimum (320x568), touch device detection, and the G1 split-bug
+   regression gate (bunny must never render as two fragments in one cell). */
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
 import { chromium } from 'playwright-core';
-import { URL, bfsPath } from './helpers.mjs';
+import { URL, bfsPath, REPO } from './helpers.mjs';
 
 const b = await chromium.launch({ headless:true });   // use the chromium CI installs (R7), not system Chrome
 const phones = [
@@ -137,6 +141,72 @@ for(const ph of phones){
   note(errs.length===0, `page errors: ${errs.join('; ')}`);
   await ctx.close();
 }
+
+/* ---------- G1 split-bug regression gate ----------------------------------------------------
+   Reproduces the EXACT Bunny-2.png failure: TWO non-contiguous opaque regions inside the single
+   bunny canvas, separated by a gap of transparent/dark background. We read the canvas pixels and
+   count column-clusters (a "filled" column has any opaque pixel); >1 cluster == split == FAIL.
+   The mid-hop frame (4) was the worst offender — its crop straddled the gap between two sheet
+   bunnies. Served over http:// because file:// taints the canvas and forbids getImageData. Run at
+   the 320x568 iPhone SE minimum. This is the gate for any future sprite-rendering change. */
+{
+  const TYPES = { '.html':'text/html;charset=utf-8', '.png':'image/png', '.md':'text/markdown' };
+  const server = http.createServer((req, res) => {
+    let rel = decodeURIComponent(req.url.split('?')[0]); if(rel === '/') rel = '/index.html';
+    if(rel === '/favicon.ico'){ res.writeHead(204); res.end(); return; }   // no 404 console noise
+    const fp = path.join(REPO, rel);
+    if(!fp.startsWith(REPO) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()){ res.writeHead(404); res.end('nf'); return; }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(fp)] || 'application/octet-stream' });
+    fs.createReadStream(fp).pipe(res);
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const httpURL = `http://127.0.0.1:${server.address().port}/index.html`;
+  const ctx = await b.newContext({ viewport:{ width:320, height:568 }, deviceScaleFactor:2 });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if(m.type()==='error') errs.push(m.text()); });
+  await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-name','M'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
+  await p.goto(httpURL);
+  console.log('\n=== G1 split-bug regression (320x568, http) ===');
+  await p.waitForFunction(()=> window.cqTest && cqTest.spriteLoaded && cqTest.spriteLoaded(), { timeout:5000 }).catch(()=>{});
+  note(await p.evaluate(()=>cqTest.spriteLoaded()), 'sprite sheet loaded over http (needed for pixel read)');
+  // count non-contiguous opaque column-regions in the bunny canvas (>1 == the split bug)
+  await p.evaluate(()=>{ window.CLUSTERS = function(){
+    const cv = document.getElementById('bunnySprite'), c = cv.getContext('2d');
+    const W = cv.width, H = cv.height, d = c.getImageData(0,0,W,H).data;
+    const fil = new Array(W).fill(false);
+    for(let x=0;x<W;x++) for(let y=0;y<H;y++){ if(d[(y*W+x)*4+3] > 16){ fil[x]=true; break; } }
+    const cl=[]; let s=-1;
+    for(let x=0;x<=W;x++){ if(x<W && fil[x]){ if(s<0)s=x; } else { if(s>=0){ cl.push([s,x-1]); s=-1; } } }
+    const m=[]; for(const k of cl){ if(m.length && k[0]-m[m.length-1][1] <= 1) m[m.length-1][1]=k[1]; else m.push([...k]); }
+    return { n:m.length, gap: m.length>1 ? (m[1][0]-m[0][1]-1) : 0, frame: cqTest.spriteFrame() };
+  }; });
+  // open 5x5 so we can hop several directions without hitting goal-lock
+  const open = { gridSize:5, startValue:1, target:50, maxMoves:30, layout:[
+    ['S','.','.','.','.'],['.','.','.','.','.'],['.','.','.','.','.'],['.','.','.','.','.'],['.','.','.','.','G']] };
+  await p.evaluate(L => cqTest.loadLevel(L), open);
+  await p.waitForTimeout(60);
+  // 5 mid-move samples (different directions); each lands on floor and shows the mid-hop frame 4
+  let sawFrame4 = 0;
+  for(const mc of ['R','R','D','D','L']){
+    const r = await p.evaluate(dir => { cqTest.move(dir); return CLUSTERS(); }, mc);
+    if(r.frame === 4) sawFrame4++;
+    note(r.n === 1, `mid-move ${mc}: single bunny region (frame ${r.frame})` + (r.n>1 ? ` — SPLIT into ${r.n} regions, ${r.gap}px gap` : ''));
+  }
+  note(sawFrame4 >= 1, `mid-hop frame 4 exercised (${sawFrame4}/5 samples)`);
+  await p.waitForTimeout(260);   // let the mid-hop window (220ms) elapse so idle frames render
+  // every static frame (idle/win) must also render as exactly one region
+  for(const [lbl, setup] of [['front idle (f2/3)', "gameState.status='playing';gameState.facing='D';"],
+                             ['side idle (f0/1)',  "gameState.status='playing';gameState.facing='L';"],
+                             ['side mirror (R)',   "gameState.status='playing';gameState.facing='R';"],
+                             ['win (f5/6)',        "gameState.status='won';"]]){
+    const r = await p.evaluate(s => { (0, eval)(s); cqTest.bunnyHeightRatio(); return CLUSTERS(); }, setup);
+    note(r.n === 1, `${lbl} frame ${r.frame}: single region` + (r.n>1 ? ` — SPLIT (${r.gap}px gap)` : ''));
+  }
+  note(errs.length === 0, `no page errors: ${errs.join('; ')}`);
+  await ctx.close();
+  server.close();
+}
+
 await b.close();
 console.log(`\nMOBILE PROBLEMS: ${problems}`);
 process.exit(problems>0?1:0);

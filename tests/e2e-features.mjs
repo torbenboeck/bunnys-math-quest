@@ -1,7 +1,7 @@
 /* Feature e2e for Bunny's Math Quest: name gate, start menu, locked campaign,
    win-unlocks-next, pixel-art bunny flag + facing, green goal cell + unlocked-pulse,
    two-hop localStorage migration, brand strings, mobile-first chrome, first-play tutorial,
-   menu/house button, RESULTAT row layout, TRÆK progressive states, device detection,
+   menu/house button, floating score badge (G2), TRÆK progressive states, device detection,
    version footer. Drives the built/obfuscated index.html. */
 import { chromium } from 'playwright-core';
 import { URL } from './helpers.mjs';
@@ -167,9 +167,9 @@ function bfsPath(L){
   ok(bunnyOk.rects>40, 'bunny pixel-art has many static rects ('+bunnyOk.rects+')');
   ok(bunnyOk.flag==='3', 'flag shows start value 3');
   await p.keyboard.press('ArrowRight');
-  const afterOp = await p.evaluate(()=>({ flag:cqTest.flagText(), result:cqTest.resultText(), val:gameState.value, facing:gameState.facing, rot:gameState.rotations }));
+  const afterOp = await p.evaluate(()=>({ flag:cqTest.flagText(), result:cqTest.scoreText(), val:gameState.value, facing:gameState.facing, rot:gameState.rotations }));
   ok(afterOp.val===8 && afterOp.flag==='8', 'value updates to 8 after stepping on +5 (SVG fallback flag synced)');
-  ok(afterOp.result==='8', 'RESULTAT display shows 8');
+  ok(afterOp.result==='8', 'score badge shows 8');
   ok(afterOp.facing==='R' && afterOp.rot===0, 'moving right (default facing) did not rotate');
   await p.keyboard.press('ArrowRight');
   const sameDir = await p.evaluate(()=>cqTest.state().rotations);
@@ -311,7 +311,7 @@ function bfsPath(L){
   ok(t0.skipVisible, 'Spring over link visible on the first bubble');
   const t1 = await p.evaluate(()=>{ cqTest.tutorialAdvance(); return { step:cqTest.tutorialStep(), body:cqTest.tutorialBody(), skipVisible:!document.getElementById('tutorBubbleSkip').classList.contains('hidden') }; });
   ok(t1.step===1, 'Næste advances to bubble 2');
-  ok(/RESULTAT|RESULT|ERGEBNIS/.test(t1.body), 'bubble 2 points to the RESULTAT row (B8)');
+  ok(/skilt|badge|Schild/i.test(t1.body), 'bubble 2 points to the score badge over the bunny (G2)');
   ok(!/flag|Flagge/i.test(t1.body), 'bubble 2 has no flag reference (B8)');
   ok(!t1.skipVisible, 'skip link only on the first bubble');
   const t2 = await p.evaluate(()=>{ cqTest.tutorialAdvance(); return cqTest.tutorialStep(); });
@@ -335,9 +335,9 @@ function bfsPath(L){
   await ctx.close();
 }
 
-/* ---------- 14. menu copy + RESULTAT row (F1/F2) ---------- */
+/* ---------- 14. menu copy + score badge (F1/F2, G2) ---------- */
 {
-  console.log('\n[14] menu copy + RESULTAT');
+  console.log('\n[14] menu copy + score badge');
   const { ctx, p } = await fresh(named);
   await p.waitForTimeout(80);
   const copy = await p.evaluate(()=>{
@@ -357,14 +357,16 @@ function bfsPath(L){
   ok(copy.endless==='Tilfældige baner', 'endless card titled "Tilfældige baner"');
   ok(copy.endlessDescHidden, 'endless caption hidden (empty descEndless → no whitespace under title)');
   ok(copy.continueTitle==='Fortsæt din rejse' && copy.continueDesc==='Fortsæt din matematiske rejse', 'Fortsæt card uses new copy');
-  // RESULTAT row replaces JEG ER, and there is no hudIam element
+  // G2: running total lives in the floating badge over the bunny — no top RESULTAT row, no JEG ER
   const hud = await p.evaluate(()=>{
     cqTest.startCampaign(2);
-    return { hasIam:!!document.getElementById('hudIam'), label:document.getElementById('resultLabel').textContent, val:document.getElementById('resultVal').textContent };
+    return { hasIam:!!document.getElementById('hudIam'), hasResultRow:!!document.getElementById('hudResult'),
+             badge:!!document.getElementById('bunnyScore'), val:cqTest.scoreText() };
   });
   ok(!hud.hasIam, 'no JEG ER (#hudIam) element in the play view');
-  ok(/RESULTAT/.test(hud.label), 'RESULTAT label shown above the board');
-  ok(hud.val.length>0, 'RESULTAT value rendered');
+  ok(!hud.hasResultRow, 'no top RESULTAT row (#hudResult) above the board (G2)');
+  ok(hud.badge, 'floating #bunnyScore badge present');
+  ok(hud.val.length>0, 'score badge shows the running total');
   await ctx.close();
 }
 
@@ -378,9 +380,9 @@ function bfsPath(L){
   await ctx.close();
 }
 
-/* ---------- 15. menu (house) button + RESULTAT row layout (P4/P1) ---------- */
+/* ---------- 15. menu (house) button + score badge layout (P4, G2) ---------- */
 {
-  console.log('\n[15] menu button + RESULTAT row layout');
+  console.log('\n[15] menu button + score badge layout');
   const { ctx, p } = await fresh(named);
   await p.waitForTimeout(80);
   const btn = await p.evaluate(()=>{
@@ -395,13 +397,13 @@ function bfsPath(L){
   ok(nav==='menu', 'clicking the menu button returns to the start menu');
   const layout = await p.evaluate(()=>{
     cqTest.startCampaign(2);
-    const l=getComputedStyle(document.getElementById('resultLabel'));
-    const v=getComputedStyle(document.getElementById('resultVal'));
-    return { lf:l.fontSize, vf:v.fontSize, lw:l.fontWeight, vw:v.fontWeight, lc:l.color, vc:v.color };
+    const b=document.getElementById('bunnyScore'); const cs=getComputedStyle(b);
+    return { fs:parseFloat(cs.fontSize), bg:cs.backgroundColor, color:cs.color, pos:cs.position, hasTransform:cs.transform!=='none' };
   });
-  ok(layout.lf===layout.vf, 'RESULTAT label and value share font-size ('+layout.lf+')');
-  ok(layout.lw===layout.vw, 'RESULTAT label and value share font-weight ('+layout.lw+')');
-  ok(layout.lc!==layout.vc, 'RESULTAT label and value differ only by color');
+  ok(layout.fs>=12, 'score badge font-size is readable ('+layout.fs+'px)');
+  ok(layout.pos==='absolute', 'badge is absolutely positioned in board space');
+  ok(layout.bg!==layout.color, 'badge text/background colors differ (gold on navy)');
+  ok(layout.hasTransform, 'badge uses a transform (translate -50%,-100% anchor)');
   await ctx.close();
 }
 
@@ -510,24 +512,30 @@ function bfsPath(L){
   await ctx.close();
 }
 
-/* ---------- 19. dead .bunny-score removed; RESULTAT row is the value display (B3/B5) ---------- */
+/* ---------- 19. floating score badge: shows value, updates, tracks the bunny (G2) ---------- */
 {
-  console.log('\n[19] no .bunny-score overlay; RESULTAT shows the value');
+  console.log('\n[19] floating score badge follows the bunny (G2)');
   const { ctx, p } = await fresh(named);
   await p.waitForTimeout(80);
   const r = await p.evaluate(()=>{
     const L={gridSize:4,startValue:2,target:5,maxMoves:6,layout:[['S','+3','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']]};
     cqTest.loadLevel(L);
-    const before = document.getElementById('resultVal').textContent;
-    cqTest.move('R');   // step onto +3 → value becomes 5
+    const before = cqTest.scoreText();
+    const bx0 = cqTest.scoreLeft(), by0 = cqTest.scoreTop();
+    cqTest.move('R');   // step onto +3 → value becomes 5, badge moves one cell right with the bunny
+    const cell = parseFloat(getComputedStyle(document.getElementById('board')).getPropertyValue('--cell'));
     return {
-      scoreByClass: !!document.querySelector('.bunny-score'),
-      scoreById: !!document.getElementById('bunnyScore'),
-      before, after: document.getElementById('resultVal').textContent, val: gameState.value
+      badge: !!document.getElementById('bunnyScore'),
+      before, after: cqTest.scoreText(), val: gameState.value,
+      bx0, by0, bx1: cqTest.scoreLeft(), by1: cqTest.scoreTop(),
+      figLeft: parseFloat(document.getElementById('figure').style.left) || 0, cell
     };
   });
-  ok(!r.scoreByClass && !r.scoreById, 'no .bunny-score / #bunnyScore element exists in the DOM');
-  ok(r.after===String(r.val) && r.after==='5', `RESULTAT row is the value display (updated ${r.before}→${r.after})`);
+  ok(r.badge, '#bunnyScore badge exists in the DOM');
+  ok(r.after===String(r.val) && r.after==='5', `badge is the value display (updated ${r.before}→${r.after})`);
+  ok(r.bx1>r.bx0 && r.by1===r.by0, 'badge tracks the bunny: x advances on a right move, y unchanged');
+  // badge uses the SAME coords as the avatar: its x is the avatar cell's center (figure.left + cell/2)
+  ok(Math.abs(r.bx1 - (r.figLeft + r.cell/2)) < 1, 'badge x == avatar cell center (shared cellOrigin+CELL math)');
   await ctx.close();
 }
 

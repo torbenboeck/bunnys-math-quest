@@ -46,7 +46,7 @@
 | tutorial.title | Sådan spiller du |
 | tutorial.move.touch | Tryk på en celle ved siden af mig for at flytte |
 | tutorial.move.pointer | Klik på en celle ved siden af mig — eller brug piletasterne |
-| tutorial.result | Tallet du har står øverst som RESULTAT. Gå på de gule felter for at ændre det. |
+| tutorial.result | Dit tal står på skiltet over kaninen og følger med, når du hopper. Gå på de gule felter for at ændre det. |
 | tutorial.goal | Nå det grønne felt med det rigtige tal — så vinder du! |
 | tutorial.next | Næste |
 | tutorial.skip | Spring over |

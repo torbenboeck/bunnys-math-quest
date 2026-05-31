@@ -46,7 +46,7 @@
 | tutorial.title | So spielst du |
 | tutorial.move.touch | Tippe auf eine Zelle neben mir um zu ziehen |
 | tutorial.move.pointer | Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten |
-| tutorial.result | Deine Zahl steht oben als ERGEBNIS. Tritt auf gelbe Felder, um sie zu ändern. |
+| tutorial.result | Deine Zahl steht auf dem Schild über dem Hasen und folgt dir beim Hüpfen. Tritt auf die gelben Felder, um sie zu ändern. |
 | tutorial.goal | Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst! |
 | tutorial.next | Weiter |
 | tutorial.skip | Überspringen |

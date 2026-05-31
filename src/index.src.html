@@ -84,14 +84,9 @@
   /* ---------- HUD ---------- */
   #hud{ width:100%; max-width:620px; text-align:center; margin-bottom:12px; }
   #hudTop{ font-size:12px; letter-spacing:2px; color:var(--muted); margin-bottom:8px; }
-  /* RESULTAT display — label and value share font-size/weight; only color distinguishes (P1) */
-  #hudResult{ display:flex; align-items:baseline; justify-content:center; gap:0.4em; margin-bottom:8px;
-    font-size:clamp(22px,5.5vmin,36px); font-weight:700; letter-spacing:0.02em; }
-  #resultLabel{ color:#e0e0e8; }
-  #resultVal{ color:#e8b04a; line-height:1; display:inline-block; }
-  #resultVal.pulse{ animation:resultPulse .2s cubic-bezier(0.34,1.56,0.64,1); }
-  @keyframes resultPulse{ 0%{transform:scale(1);} 50%{transform:scale(1.15);} 100%{transform:scale(1);} }
-  @media (max-width:360px){ #hudResult{ flex-direction:column; gap:2px; } }
+  /* G2 (iteration 9): the running total moved OUT of a top RESULTAT row into a floating badge
+     pinned above the bunny (see .bunny-score-badge in the figure section) so the score stays
+     inside the same glance as the gameboard. The HUD now holds only the mode line + TRÆK. */
   /* TRÆK counter — lighter base, progressive warning/danger color on the value (P5) */
   #hudMoves{ font-size:clamp(14px,3.2vmin,18px); font-weight:600; color:#b8b8c4; letter-spacing:0.04em; transition:color .1s; }
   #hudMoves .moves-value{ color:#e0e0e8; }
@@ -185,6 +180,29 @@
     image-rendering:pixelated;
     image-rendering:crisp-edges;   /* Firefox fallback — no filter, keeps pixels sharp */
   }
+  /* G2: floating score badge — pinned above the bunny's cell (positioned by JS in board-pixel
+     space, the SAME coords #figure uses). NO transition: it snaps with the bunny, never glides
+     (the iter-8/E1 lesson). A sibling of #figure inside #board, so the figHop bounce doesn't
+     drag it. translate(-50%,-100%): center horizontally on the cell, sit just above its top. */
+  .bunny-score-badge{
+    --ty:-100%;                                          /* Y anchor: -100% = above the bunny… */
+    position:absolute; left:0; top:0; z-index:7;         /* above the bunny (#figure z-6), BELOW the
+                                                            win/lose #overlay (z-8) so it doesn't poke
+                                                            through the modal — #board has no z-index,
+                                                            so these all share #boardWrap's context */
+    min-width:calc(var(--cell) * 0.5); height:calc(var(--cell) * 0.36);
+    padding:0 0.35em; box-sizing:border-box;
+    display:grid; place-items:center;
+    background:#e8b04a; color:#1a1a2e;                   /* brand gold on dark navy */
+    font-weight:800; font-size:clamp(14px,3.6vmin,22px); letter-spacing:0.02em; line-height:1;
+    border:2px solid #1a1a2e; border-radius:8px; box-shadow:0 2px 4px rgba(0,0,0,.4);
+    pointer-events:none; user-select:none; white-space:nowrap;
+    transform:translate(-50%,var(--ty)); transition:none;
+  }
+  .bunny-score-badge.below{ --ty:0%; }                   /* top-row bunny: flip below so it isn't clipped */
+  .bunny-score-badge.wide{ font-size:clamp(11px,2.9vmin,18px); }   /* 3+ digits / negatives */
+  .bunny-score-badge.pulse{ animation:scorePulse .22s cubic-bezier(0.34,1.56,0.64,1); }
+  @keyframes scorePulse{ 0%,100%{ transform:translate(-50%,var(--ty)) scale(1); } 50%{ transform:translate(-50%,var(--ty)) scale(1.18); } }
 
   /* ---------- overlay ---------- */
   #overlay{
@@ -372,7 +390,6 @@
   <div id="gameScreen" class="hidden">
     <div id="hud">
       <div id="hudTop"></div>
-      <div id="hudResult"><span id="resultLabel"></span><span id="resultVal">0</span></div>
       <div id="hudMoves"></div>
     </div>
 
@@ -396,11 +413,13 @@
             <text id="figureNum" x="15.8" y="4.65" text-anchor="middle" font-family="'Segoe UI',monospace" font-weight="800" font-size="4.6" fill="#ffffff">1</text>
           </g>
         </svg>
-        <!-- pixel-art sprite strip — shown when assets/bunny-spritesheet.png loads (decorative; score lives in the HUD) -->
+        <!-- pixel-art sprite strip — shown when assets/bunny-spritesheet.png loads (decorative; score lives in the floating badge) -->
         <div id="bunnySpriteWrap" class="bunny-cell hidden">
           <canvas id="bunnySprite" class="bunny-sprite"></canvas>
         </div>
       </div>
+      <!-- G2: floating running-total badge; moved into #board (sibling of #figure) at buildBoard, positioned by JS -->
+      <div id="bunnyScore" class="bunny-score-badge">0</div>
       <div id="overlay">
         <div id="overlayPanel" role="button" tabindex="0">
           <div id="overlayBrand">Bunny's Math Quest</div>
@@ -450,9 +469,9 @@
 
 /* ===== embedded dictionaries (content-identical with dict-*.md) ===== */
 const INLINE_DICTS = {
-  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.result":"Tallet du har står øverst som RESULTAT. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replay":"Vis introduktion igen","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne"} },
-  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number is shown at the top as RESULT. Step on yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replay":"Show intro again","tutorial.replayConfirm":"Intro will show next time you start the Campaign"} },
-  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Ebenen","ui.modeDaily":"Heutige Ebene","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.result":"Deine Zahl steht oben als ERGEBNIS. Tritt auf gelbe Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replay":"Anleitung neu zeigen","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt"} }
+  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.result":"Dit tal står på skiltet over kaninen og følger med, når du hopper. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replay":"Vis introduktion igen","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne"} },
+  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replay":"Show intro again","tutorial.replayConfirm":"Intro will show next time you start the Campaign"} },
+  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Ebenen","ui.modeDaily":"Heutige Ebene","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.result":"Deine Zahl steht auf dem Schild über dem Hasen und folgt dir beim Hüpfen. Tritt auf die gelben Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replay":"Anleitung neu zeigen","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt"} }
 };
 
 /* ===== engine: BFS solver + seeded procedural generator (shared) ===== */
@@ -771,8 +790,7 @@ const elOverlayNextBtn = document.getElementById("overlayNextBtn");
 const elOverlayRetryBtn = document.getElementById("overlayRetryBtn");
 const elOverlayMenuBtn = document.getElementById("overlayMenuBtn");
 const elHudTop = document.getElementById("hudTop");
-const elResultLabel = document.getElementById("resultLabel");
-const elResultVal = document.getElementById("resultVal");
+const elBunnyScore = document.getElementById("bunnyScore");   // G2: floating running-total badge
 const elHudMoves = document.getElementById("hudMoves");
 const elBackIcon = document.getElementById("backIcon");
 const elRestartIcon = document.getElementById("restartIcon");
@@ -965,6 +983,29 @@ let spriteHeightRatio = 0;   // last drawn bunny height ÷ cell height (A1 accep
 // tall crop makes height the limiting axis, so she fills ~100% of cell height, feet on floor.
 const SPRITE_CROP = { sy: 0.30, sh: 0.42, sx: 0.08, sw: 0.84 };
 
+// G1 (iteration 9): per-frame HORIZONTAL crop boxes for the 7-frame sheet, measured from the
+// actual pixels of assets/bunny-spritesheet.png (1536×1024). ROOT CAUSE of the "split in two"
+// bug: the 7 bunnies are NOT evenly tiled at naturalWidth/7 = 219.43px (a non-integer pitch).
+// Their true x-centers drift — 130, 322, 504, 704, 906, 1115, 1346 px — so a crop derived from
+// fi*spriteFW slides progressively off the bunny and, by the mid-hop frame, straddles the GAP
+// between two bunnies, painting the right half of one + the left half of the next (two fragments
+// with a dark gap between them — exactly debug-assets/Bunny-2.png / Bunny-runtime-repro-frame4.png).
+// Fix: crop each frame to its own measured opaque x-extent so it stays on exactly ONE bunny.
+// Stored as fractions of sheet WIDTH (not px) so a rescaled re-export of the same layout still
+// works. The shared vertical band stays in SPRITE_CROP.sy/sh (the split is purely horizontal).
+// NB: auto-detecting these via getImageData is impossible — the game must run under file://,
+// which taints the canvas and forbids pixel reads; hence a static, measured table.
+// center px = (x + w/2) * 1536; verify against the drift list above.
+const FRAME_X = [
+  { x: 51   / 1536, w: 158 / 1536 },  // frame 0 — side idle A (facing L; mirrored for R)  center 130
+  { x: 242  / 1536, w: 160 / 1536 },  // frame 1 — side idle B                              center 322
+  { x: 428  / 1536, w: 153 / 1536 },  // frame 2 — front idle A (facing D/U)                center 504
+  { x: 624  / 1536, w: 160 / 1536 },  // frame 3 — front idle B                             center 704
+  { x: 825  / 1536, w: 163 / 1536 },  // frame 4 — mid-hop (shown while moving; THE split)  center 906
+  { x: 1033 / 1536, w: 164 / 1536 },  // frame 5 — win A (eyes-closed cheer)                center 1115
+  { x: 1235 / 1536, w: 223 / 1536 },  // frame 6 — win B (waving arm + sparkles; widest)    center 1346
+];
+
 // Frame count depends on the asset. The current ChatGPT sheet is 7 frames at 1536×1024
 // — the SAME pixel size as the retired 10-frame sheet, so dimensions alone can't tell them
 // apart; the live sheet is the 7-frame one. 1024×128 would be the ideal compact 8-frame sheet.
@@ -1021,11 +1062,20 @@ function drawSprite(){
   //     padding so the bunny fills the crop. Fractions live in SPRITE_CROP (above).
   const fi = spriteFrameIndex();
   let sx = fi * spriteFW, sy = 0, sw = spriteFW, sh = spriteFH;
-  if(spriteFW / spriteFH < 0.5){                  // tall narrow frame
+  if(spriteFW / spriteFH < 0.5){                  // tall narrow frame → apply crop band
     sy = Math.round(spriteFH * SPRITE_CROP.sy);
     sh = Math.round(spriteFH * SPRITE_CROP.sh);
-    sx += Math.round(spriteFW * SPRITE_CROP.sx);  // trim horizontal padding too
-    sw = Math.round(spriteFW * SPRITE_CROP.sw);
+    // G1: horizontal crop from the MEASURED per-frame box (FRAME_X) when this is the known
+    // 7-frame irregular sheet — keeps each crop on one bunny and kills the "split in two".
+    // Any other sheet (e.g. an evenly-tiled 8-frame export) falls back to the even-grid crop.
+    const box = (FRAME_X.length === spriteFrames) ? FRAME_X[fi] : null;
+    if(box){
+      sx = Math.round(spriteImg.naturalWidth * box.x);
+      sw = Math.round(spriteImg.naturalWidth * box.w);
+    } else {
+      sx += Math.round(spriteFW * SPRITE_CROP.sx);  // even-grid fallback: trim horizontal padding
+      sw = Math.round(spriteFW * SPRITE_CROP.sw);
+    }
   }
 
   // (3) CONTAIN-fit: scale so the whole crop fits inside the cell (Math.min) — guarantees
@@ -1090,6 +1140,7 @@ function buildBoard(){
     cells.push(row);
   }
   elBoard.appendChild(elFigure);
+  elBoard.appendChild(elBunnyScore);   // G2: badge lives in board space alongside the avatar
   drawSprite();   // cell sizes just changed — re-render the sprite at the new buffer size
 }
 function cellOrigin(i){ return GAP + i * (CELL + GAP); }
@@ -1102,6 +1153,22 @@ function renderFigure(){
   elFigure.style.height = CELL + "px";
   updateFlagNum();
   drawSprite();
+  renderBunnyScore();
+}
+// G2: keep the floating score badge glued to the bunny. Uses the SAME cell→pixel math as the
+// avatar above (cellOrigin + CELL), so the badge anchors to the top-center of the bunny's cell;
+// CSS translate(-50%,-100%) then centers it horizontally and lifts it just above the cell. Snaps
+// (no transition) so it tracks the bunny on every move / level-load / resize without gliding.
+function renderBunnyScore(){
+  const s = String(gameState.value);
+  elBunnyScore.textContent = s;
+  elBunnyScore.classList.toggle("wide", s.length >= 3);   // shrink for "100"/"999"/"-25"…
+  // Top-row bunny has no room above the board, so flip the badge to hang just below her instead
+  // (CSS .below switches --ty 0%); otherwise it sits above the cell's top edge.
+  const below = gameState.py === 0;
+  elBunnyScore.classList.toggle("below", below);
+  elBunnyScore.style.left = (cellOrigin(gameState.px) + CELL / 2) + "px";
+  elBunnyScore.style.top = (below ? cellOrigin(gameState.py) + CELL + 2 : cellOrigin(gameState.py) + 2) + "px";
 }
 function updateFlagNum(){
   const s = String(gameState.value);
@@ -1134,8 +1201,8 @@ function renderHud(){
   else if(ref.mode === "daily") line = t("ui.modeDaily") + " · " + ref.date;
   else line = t("ui.modeEndless");
   elHudTop.textContent = (nm ? nm + " · " : "") + line;
-  elResultLabel.textContent = t("ui.result") + ":";
-  elResultVal.textContent = gameState.value;
+  // G2: the running total is no longer a HUD row — it lives in the floating badge over the bunny,
+  // updated in renderFigure() / pulsed in pulseScore().
   // TRÆK counter with progressive color states based on moves remaining (P5)
   const remaining = lvl.maxMoves - gameState.moves;
   elHudMoves.innerHTML = t("ui.moves") + ': <span class="moves-value">' +
@@ -1269,11 +1336,13 @@ function pulseFlag(){
   elBunnyFlag.classList.add("pulse");
   setTimeout(() => elBunnyFlag.classList.remove("pulse"), 260);
 }
-function pulseResult(){
-  elResultVal.classList.remove("pulse");
-  void elResultVal.offsetWidth;
-  elResultVal.classList.add("pulse");
-  setTimeout(() => elResultVal.classList.remove("pulse"), 220);
+// G2: pop the score badge when the value changes (after an operator). Text + position are set
+// every render in renderFigure(); this only restarts the pulse animation.
+function pulseScore(){
+  elBunnyScore.classList.remove("pulse");
+  void elBunnyScore.offsetWidth;        // force reflow so the animation restarts
+  elBunnyScore.classList.add("pulse");
+  setTimeout(() => elBunnyScore.classList.remove("pulse"), 240);
 }
 function hop(){
   elFigure.classList.remove("hop");
@@ -1332,7 +1401,7 @@ function move(dx, dy){
     else if(op.ch === "/") gameState.value /= op.n;
     gameState.spent.add(key);
     pulseFlag();
-    pulseResult();
+    pulseScore();
   }
   hop();
   moveAnimUntil = performance.now() + 220;   // sprite hop frames
@@ -1666,8 +1735,9 @@ window.cqTest = {
   move(dir){ const d = DIRS[dir]; if(d) move(d[0], d[1]); },
   state(){ return { value: gameState.value, facing: gameState.facing, rotations: gameState.rotations, status: gameState.status, moves: gameState.moves, max: gameState.level ? gameState.level.maxMoves : 0 }; },
   flagText(){ return elFigureNum.textContent; },
-  resultText(){ return elResultVal.textContent; },
-  resultLabelText(){ return elResultLabel.textContent; },
+  scoreText(){ return elBunnyScore.textContent; },                       // G2: floating badge value
+  scoreLeft(){ return parseFloat(elBunnyScore.style.left) || 0; },       // G2: badge x (board px)
+  scoreTop(){ return parseFloat(elBunnyScore.style.top) || 0; },         // G2: badge y (board px)
   goalUnlocked(){ const g = gameState.goal; const c = cells[g.y] && cells[g.y][g.x]; return (c && c.el) ? c.el.classList.contains("unlocked") : null; },
   movesState(){ return elHudMoves.classList.contains("danger") ? "danger" : elHudMoves.classList.contains("warning") ? "warning" : "normal"; },
   spriteLoaded(){ return spriteLoaded; },

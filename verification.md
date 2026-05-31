@@ -1,8 +1,9 @@
 # Bunny's Math Quest — Verification
 
-> **Current shipped version: 3.4.1** (iteration 8 — bunny "split in two" fix: snap instead of glide).
-> Iteration 7 adds exhaustive engine-playthrough test coverage on top (no version bump — test-only).
-> Shipped lineage: 3.0.1 (iteration 3) → 3.1.0 → 3.2.0 → 3.3.0 → 3.4.0 → **3.4.1**. Sections below
+> **Current shipped version: 3.5.0** (iteration 9 — score-follows-bunny badge + the real split fix:
+> per-frame crop table). Iteration 8 (3.4.1) snapped the bunny; iteration 7 added engine-playthrough
+> coverage (test-only, no bump).
+> Shipped lineage: 3.0.1 (iteration 3) → 3.1.0 → 3.2.0 → 3.3.0 → 3.4.0 → 3.4.1 → **3.5.0**. Sections below
 > are in chronological order; the single `DONE` at the very bottom is the loop's exit signal —
 > older per-iteration closures are recorded in prose, not as extra `DONE` markers.
 
@@ -245,5 +246,35 @@ class is applied on move. No string changes (dicts untouched). Unit 23/23; e2e f
 
 Deploy: 3.4.1 → deploy/3.4.1/
 PR: feature/iter-8-bunny-split-snap → main (squash-merged, CI green, user-approved)
+
+## Iteration 9 — score-follows-bunny + video-driven split fix (2026-05-31)
+
+| # | Fix | Status |
+|---|-----|--------|
+| G1 | Bunny split-bug, video-diagnosed and fixed: the 7 sheet bunnies aren't tiled at `naturalWidth/7 = 219.43px` (non-integer), so `sx = fi*spriteFW` drifted off each bunny and the mid-hop crop (frame 4) straddled the gap between two bunnies → painted fragments of both. Fix: measured per-frame crop table `FRAME_X` (true x-extents as fractions of sheet width), even-grid fallback for other sheets. | OK |
+| G2 | Top `RESULTAT` row removed; floating `.bunny-score-badge` (`#bunnyScore`) tracks the bunny on every move via the same `cellOrigin+CELL` math, pulses on value change, flips below for a top-row bunny, sits below the win/lose overlay (z-7). | OK |
+| G3 | `debug-assets/` added to `.gitignore`; local `debug-assets/README.md` created (not committed). | OK |
+
+G1 — diagnosis was runtime-probe-driven (the standing rule). All three spec'd hypotheses were
+**falsified** by probes against built v3.4.1 (served over http so canvas pixels are readable):
+H1 (SVG fallback re-shown) — `#bunny` is `display:none` always; H2 (drawSprite double-invoked) —
+the split appears on a **single** `drawImage` call (clearRect precedes each); H3 (two canvases) —
+exactly 1 canvas/`#bunnySprite`/`#figure`. The true cause (frame-pitch/crop straddle) was found by
+a per-frame pixel-cluster read and confirmed by screenshot (`debug-assets/Bunny-runtime-repro-frame4.png`
+before, `Bunny-AFTER-fix-frame4.png` after). Regression gate added to e2e-mobile: at 320×568 it
+counts non-contiguous opaque column-regions in the bunny canvas (>1 == split) across 5 mid-moves
+(frame 4) + idle + win frames — the exact Bunny-2 failure mode.
+
+G2 — `tutorial.result` reworded in all three locales (da/en/de, `.md` + `INLINE_DICTS`) since it
+referenced the removed RESULTAT row; `ui.result` key kept (unused, per spec). e2e-features tests
+[6][12][14][15][19] updated from RESULTAT assertions to badge assertions, incl. badge-tracks-bunny
+and badge-x == avatar-cell-center (shared-coords) checks.
+
+Unit 23/23; engine-playthrough 100 campaign + 300 endless + 400 invariants ✅; e2e features, play
+(campaign 1–36 + 50 endless), mobile (390×844 + 320×568, incl. split-regression gate), serve — all
+0 problems.
+
+Deploy: 3.5.0 → deploy/3.5.0/
+PR: feature/iter-9-score-follows-bunny-and-split-fix → main
 
 DONE

@@ -46,7 +46,7 @@
 | tutorial.title | How to play |
 | tutorial.move.touch | Tap a cell next to me to move |
 | tutorial.move.pointer | Click a cell next to me — or use the arrow keys |
-| tutorial.result | Your number is shown at the top as RESULT. Step on yellow tiles to change it. |
+| tutorial.result | Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it. |
 | tutorial.goal | Reach the green tile with the right number — and you win! |
 | tutorial.next | Next |
 | tutorial.skip | Skip |

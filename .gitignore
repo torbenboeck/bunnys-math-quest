@@ -44,3 +44,6 @@ tests/playwright-report/
 # Build cache (if obfuscation pipeline emits any)
 .build-cache/
 src/.build-cache/
+
+# Debug evidence (videos, screenshots, comparison images) — cross-session communication only
+debug-assets/
