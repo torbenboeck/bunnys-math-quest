@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bunny's Math Quest - Suggested Visual Concepts</title>
+<style>
+  :root{
+    --ink:#f4f1ff;
+    --muted:#beb8dc;
+    --bg:#10111c;
+    --panel:#1b1a2a;
+    --panel-2:#242238;
+    --line:rgba(255,255,255,.12);
+    --gold:#f3cf4d;
+    --green:#66b66e;
+    --blue:#6aa7e8;
+    --rose:#ec7f9c;
+    --tile:#27263a;
+    --shadow:0 18px 46px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at top left, rgba(243,207,77,.12), transparent 26rem),
+      linear-gradient(180deg,#10111c,#0c0d16 68%);
+    color:var(--ink);
+    font-family:"Segoe UI", system-ui, sans-serif;
+    padding:32px;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,p{margin:0}
+  h1{font-size:clamp(28px,4vw,48px); text-wrap:balance; letter-spacing:.02em}
+  h2{font-size:24px; margin:34px 0 14px}
+  h3{font-size:18px; text-wrap:balance}
+  p{color:var(--muted); line-height:1.5; text-wrap:pretty}
+  .intro{max-width:920px; margin:0 auto 28px; display:grid; gap:10px}
+  .board{max-width:1180px; margin:0 auto; display:grid; gap:24px}
+  .concept-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:20px}
+  .concept{
+    background:rgba(27,26,42,.88);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:18px;
+    box-shadow:var(--shadow);
+  }
+  .label{font-size:11px; letter-spacing:.16em; color:var(--gold); font-weight:800; text-transform:uppercase; margin-bottom:10px}
+  .phone{
+    width:min(360px,100%);
+    margin:0 auto;
+    background:#11121e;
+    border:1px solid rgba(255,255,255,.16);
+    border-radius:30px;
+    padding:16px;
+    box-shadow:0 22px 60px rgba(0,0,0,.42);
+  }
+  .topbar{display:grid; grid-template-columns:1fr auto; align-items:center; gap:10px; margin-bottom:14px}
+  .name{color:var(--gold); font-weight:900; letter-spacing:.18em; font-size:13px}
+  .langs{display:flex; gap:6px}
+  .chip{
+    min-width:42px; min-height:40px; display:grid; place-items:center;
+    border-radius:10px; background:#252438; color:var(--muted);
+    border:1px solid rgba(255,255,255,.12); font-weight:900; letter-spacing:.08em;
+  }
+  .chip.active{background:var(--gold); color:#15130b; border-color:transparent}
+  .brand{
+    grid-column:1 / -1;
+    display:flex; align-items:center; gap:8px;
+    color:#fff; font-weight:900; letter-spacing:.08em;
+  }
+  .bunny-mark{
+    width:34px; height:34px; border-radius:10px; background:#fff2cf; display:grid; place-items:center;
+    color:#342814; box-shadow:inset 0 -3px 0 rgba(0,0,0,.12);
+  }
+  .menu{display:grid; gap:10px}
+  .menu-card{
+    display:grid; grid-template-columns:52px 1fr; gap:12px; align-items:center;
+    min-height:76px; padding:12px;
+    background:linear-gradient(180deg,#222137,#191929);
+    border-radius:14px;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.1), 0 10px 26px rgba(0,0,0,.28);
+  }
+  .icon-tile{
+    width:52px; height:52px; border-radius:12px; background:#0f101b;
+    display:grid; place-items:center; font-size:26px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 8px 20px rgba(0,0,0,.28);
+  }
+  .menu-card strong{display:block; font-size:21px; line-height:1.05; text-wrap:balance}
+  .menu-card span{display:block; color:var(--muted); margin-top:4px; font-size:14px}
+  .diffs{grid-column:2; display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px}
+  .diff{min-height:38px; border-radius:10px; display:grid; place-items:center; background:#2b2a40; font-size:12px; font-weight:900; letter-spacing:.08em}
+  .diff.on{background:var(--green); color:#08210c}
+  .hud{
+    display:grid; grid-template-columns:1fr auto; gap:10px; align-items:center;
+    padding:10px 12px; border-radius:14px; background:#181827;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);
+    margin-bottom:10px;
+  }
+  .score{font-variant-numeric:tabular-nums; color:var(--gold); font-size:24px; font-weight:900}
+  .streak{display:flex; gap:6px; align-items:center; color:var(--muted); font-weight:800}
+  .level-wrap{position:relative}
+  .corner-bar{position:absolute; inset:0; pointer-events:none; z-index:3}
+  .corner{
+    position:absolute; top:-10px; width:46px; height:46px; border-radius:12px;
+    background:#1b1b2b; display:grid; place-items:center;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.12), 0 8px 22px rgba(0,0,0,.34);
+    color:#f2f2ff; font-size:24px; font-weight:900;
+  }
+  .corner.left{left:-10px}.corner.right{right:-10px}
+  .grid{display:grid; grid-template-columns:repeat(5,1fr); gap:6px; background:#151522; padding:6px; border-radius:16px}
+  .tile{
+    aspect-ratio:1; border-radius:10px; background:var(--tile);
+    display:grid; place-items:center; font-weight:900; font-size:18px;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);
+  }
+  .tile.start{background:#42688d; color:#fff; font-size:12px; letter-spacing:.1em}
+  .tile.goal{background:#4f9658; color:#fff; font-size:25px; box-shadow:inset 0 0 0 2px rgba(255,255,255,.14), inset 0 0 0 6px rgba(255,255,255,.08)}
+  .tile.op{background:#e8b64b; color:#1c1303; font-size:28px}
+  .tile.quiz{background:#2c5d88; color:#fff; position:relative}
+  .tile.quiz::after{content:"?"; position:absolute; right:6px; top:3px; color:#bfe2ff; font-size:13px}
+  .tile.bunny{position:relative; overflow:visible}
+  .running-badge{
+    position:absolute; top:-18px; left:50%; transform:translateX(-50%);
+    min-width:44px; height:28px; padding:0 8px; border-radius:12px;
+    display:grid; place-items:center; background:#f0be4a; color:#171316;
+    border:4px solid #151522; font-size:18px; font-weight:950;
+    font-variant-numeric:tabular-nums; z-index:4;
+  }
+  .pixel-bunny{
+    width:35px; height:44px; position:relative; image-rendering:pixelated;
+    filter:drop-shadow(0 2px 0 rgba(0,0,0,.55));
+  }
+  .pixel-bunny .ear{
+    position:absolute; top:0; width:9px; height:22px; border-radius:7px 7px 4px 4px;
+    background:#fff; border:2px solid #17131f;
+  }
+  .pixel-bunny .ear::after{
+    content:""; position:absolute; inset:4px 2px 5px; border-radius:5px;
+    background:#ff96aa;
+  }
+  .pixel-bunny .ear.left{left:8px; transform:rotate(-6deg)}
+  .pixel-bunny .ear.right{right:5px; transform:rotate(7deg)}
+  .pixel-bunny .head{
+    position:absolute; left:5px; top:15px; width:26px; height:22px; border-radius:11px 11px 9px 9px;
+    background:#fff; border:2px solid #17131f;
+  }
+  .pixel-bunny .eye{position:absolute; top:23px; width:3px; height:4px; background:#17131f; border-radius:2px}
+  .pixel-bunny .eye.left{left:12px}.pixel-bunny .eye.right{right:10px}
+  .pixel-bunny .nose{position:absolute; top:28px; left:16px; width:4px; height:3px; border-radius:2px; background:#ff7f91}
+  .pixel-bunny .body{
+    position:absolute; left:8px; bottom:0; width:21px; height:16px; border-radius:8px;
+    background:#fff; border:2px solid #17131f;
+  }
+  .pixel-bunny .scarf{
+    position:absolute; left:8px; top:33px; width:23px; height:7px; border-radius:4px;
+    background:#e83d42; border:2px solid #17131f; z-index:2;
+  }
+  .pixel-bunny .foot{position:absolute; bottom:-2px; width:8px; height:5px; background:#fff; border:2px solid #17131f; border-radius:4px}
+  .pixel-bunny .foot.left{left:6px}.pixel-bunny .foot.right{right:4px}
+  .quiz-card{
+    margin-top:12px; padding:14px; border-radius:14px; background:#222137;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);
+  }
+  .answers{display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:12px}
+  .answer{min-height:44px; border-radius:10px; background:#302e46; display:grid; place-items:center; font-weight:900}
+  .answer.correct{background:var(--green); color:#071c0a}
+  .toast{margin-top:12px; padding:10px 12px; border-radius:12px; background:rgba(243,207,77,.14); color:#ffe78a; font-weight:800}
+  .overlay{
+    padding:18px; border-radius:18px; background:linear-gradient(180deg,#28253a,#1d1c2d);
+    box-shadow:var(--shadow); text-align:center; display:grid; gap:10px;
+  }
+  .stars{font-size:28px; color:var(--gold); letter-spacing:.08em}
+  .score-lines{display:grid; gap:6px; margin:8px 0}
+  .score-line{display:flex; justify-content:space-between; gap:16px; color:var(--muted)}
+  .score-line b{color:var(--ink); font-variant-numeric:tabular-nums}
+  .button{min-height:44px; border-radius:12px; display:grid; place-items:center; background:var(--green); color:#071c0a; font-weight:900}
+  @media(max-width:680px){body{padding:18px}.concept{padding:14px}}
+</style>
+</head>
+<body>
+  <main class="board">
+    <section class="intro">
+      <div class="label">Suggested visual direction</div>
+      <h1>Bunny's Math Quest: playful first, cozy enough for everyone</h1>
+      <p>Use these as visual prompts for Claude Code, not final production markup. The intent is a warmer front page, clearer game HUD, special quiz cells, score feedback, and stronger reward moments while keeping the current mobile-first single-file app.</p>
+    </section>
+
+    <section>
+      <h2>1. Compact Mobile Menu</h2>
+      <div class="concept-grid">
+        <div class="concept">
+          <div class="label">Menu target</div>
+          <div class="phone">
+            <div class="topbar">
+              <div class="name">TORBEN</div>
+              <div class="langs"><div class="chip active">DA</div><div class="chip">EN</div><div class="chip">DE</div></div>
+              <div class="brand"><div class="bunny-mark">B</div><div>Bunny's Math Quest</div></div>
+            </div>
+            <div class="menu">
+              <div class="menu-card">
+                <div class="icon-tile">🗺</div>
+                <div><strong>Ny rejse</strong><span>Leg dig gennem plus, minus og gange</span></div>
+              </div>
+              <div class="menu-card">
+                <div class="icon-tile">🎲</div>
+                <div><strong>Tilfaeldige baner</strong><span>Hurtige puzzles med score</span></div>
+                <div class="diffs"><div class="diff on">LET</div><div class="diff">MELLEM</div><div class="diff">SVAER</div></div>
+              </div>
+              <div class="menu-card">
+                <div class="icon-tile">★</div>
+                <div><strong>Dagens bane</strong><span>Dagens udfordring og stime</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="concept">
+          <div class="label">Notes for Claude</div>
+          <p>Keep the language buttons as large touch targets, but remove the extra mobile header height. Keep difficulty buttons on one row. Give cards a little depth and warmth without making the game look like a marketing page.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>2. Points HUD + Floating Running Total + Special Tiles</h2>
+      <div class="concept-grid">
+        <div class="concept">
+          <div class="label">In-level target</div>
+          <div class="phone">
+            <div class="hud">
+              <div>
+                <div class="label" style="margin:0;color:var(--muted)">Bane 8</div>
+                <div class="score">1,240</div>
+              </div>
+              <div class="streak">🔥 x3</div>
+            </div>
+            <div class="level-wrap">
+              <div class="corner-bar"><div class="corner left">⌂</div><div class="corner right">↻</div></div>
+              <div class="grid">
+                <div class="tile start">START</div><div class="tile op">+5</div><div class="tile">.</div><div class="tile quiz">Q</div><div class="tile">.</div>
+                <div class="tile">.</div><div class="tile bunny">
+                  <div class="running-badge">-25</div>
+                  <div class="pixel-bunny" aria-hidden="true">
+                    <div class="ear left"></div><div class="ear right"></div>
+                    <div class="head"></div><div class="eye left"></div><div class="eye right"></div><div class="nose"></div>
+                    <div class="body"></div><div class="scarf"></div><div class="foot left"></div><div class="foot right"></div>
+                  </div>
+                </div><div class="tile op">x3</div><div class="tile">.</div><div class="tile">.</div>
+                <div class="tile">.</div><div class="tile op">-1</div><div class="tile">.</div><div class="tile op">+4</div><div class="tile">.</div>
+                <div class="tile">.</div><div class="tile">.</div><div class="tile quiz">Q</div><div class="tile">.</div><div class="tile">.</div>
+                <div class="tile">.</div><div class="tile">.</div><div class="tile">.</div><div class="tile">.</div><div class="tile goal">50</div>
+              </div>
+            </div>
+            <div class="toast">+80 hurtig bonus</div>
+          </div>
+        </div>
+        <div class="concept">
+          <div class="label">Tile language</div>
+          <p>The floating badge above the bunny is the running total, not the points score. Quiz tiles should be visually distinct but not louder than the goal. When a level has quiz tiles, they should matter to the route/objective in addition to reaching the goal with the required running total. Points feedback can appear as a short toast near the HUD or bunny, then fade. Dynamic numbers should use tabular numerals.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. Quiz Moment</h2>
+      <div class="concept-grid">
+        <div class="concept">
+          <div class="label">Multiple choice cell</div>
+          <div class="phone">
+            <div class="quiz-card">
+              <h3>Hvad er 3 x 2?</h3>
+              <p>Svar rigtigt for at klare quiz-kravet, faa bonuspoint og behold din stime.</p>
+              <div class="answers">
+                <div class="answer">3</div>
+                <div class="answer">7</div>
+                <div class="answer correct">6</div>
+                <div class="answer">9</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="concept">
+          <div class="label">Learning feedback</div>
+          <p>Feedback should be short and useful: "3 grupper af 2 er 6" or "3 + 2 = 5, nice!" Avoid long lesson panels. Quiz cells are sparse progression tools: not on every level, but required or strategically meaningful when present.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>4. Win Moment</h2>
+      <div class="concept-grid">
+        <div class="concept">
+          <div class="label">Reward overlay</div>
+          <div class="overlay">
+            <div class="stars">★★★</div>
+            <h3>Flot klaret!</h3>
+            <p>Du ramte 12 og holdt stime x3.</p>
+            <div class="score-lines">
+              <div class="score-line"><span>Basis</span><b>800</b></div>
+              <div class="score-line"><span>Faerre traek</span><b>+220</b></div>
+              <div class="score-line"><span>Quiz bonus</span><b>+180</b></div>
+            </div>
+            <div class="button">Naeste bane</div>
+          </div>
+        </div>
+        <div class="concept">
+          <div class="label">Reward rules</div>
+          <p>The overlay should celebrate skill without becoming noisy. Show why the player earned points. Let adults scan it quickly and let kids feel rewarded.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -138,6 +138,26 @@ for(const ph of phones){
   note(hop.wrapOverflow==='visible', `.bunny-cell overflow is visible (B2) — got ${hop.wrapOverflow}`);
   note(hop.clipper===null, `no overflow-clipping ancestor between sprite wrap and board (B2) — clipper: ${hop.clipper}`);
 
+  // 8) A3.5: the score balloon is ALWAYS above the bunny — every row, including row 0 (no flip-below).
+  await p.evaluate(()=>{
+    const layout=[]; for(let y=0;y<5;y++){ const r=[]; for(let x=0;x<5;x++) r.push('.'); layout.push(r); }
+    layout[0][2]='S'; layout[4][4]='G';   // middle column all floor → walk the bunny straight down
+    window.cqTest.loadLevel({ gridSize:5, startValue:42, target:99, maxMoves:20, layout });
+  });
+  let aboveAll=true; const rowReport=[];
+  for(let row=0; row<5; row++){
+    const probe = await p.evaluate(()=>{
+      const badge=document.getElementById('bunnyScore').getBoundingClientRect();
+      const fig=document.getElementById('figure').getBoundingClientRect();
+      return { py:gameState.py, badgeCenter:(badge.top+badge.bottom)/2, badgeBottom:badge.bottom, figCenter:(fig.top+fig.bottom)/2 };
+    });
+    const above = probe.badgeCenter < probe.figCenter && probe.badgeBottom <= probe.figCenter;
+    if(!above) aboveAll=false;
+    rowReport.push(`r${probe.py}:${above?'↑':'✗'}`);
+    if(row<4) await p.evaluate(()=>window.cqTest.move('D'));
+  }
+  note(aboveAll, `score balloon stays ABOVE the bunny on every row incl. row 0 (A3.5) [${rowReport.join(' ')}]`);
+
   note(errs.length===0, `page errors: ${errs.join('; ')}`);
   await ctx.close();
 }

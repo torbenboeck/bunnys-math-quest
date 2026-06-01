@@ -39,10 +39,12 @@
   #langToggle{ display:flex; gap:6px; }
   .lang{
     background:#1c1c2a; color:var(--muted); border:1px solid #2e2e44;
-    border-radius:7px; padding:7px 11px; font-size:13px; font-weight:700;
-    cursor:pointer; letter-spacing:1px; font-family:inherit; transition:all .15s;
+    border-radius:9px; padding:8px 12px; min-width:42px; min-height:40px; font-size:13px; font-weight:800;
+    cursor:pointer; letter-spacing:1px; font-family:inherit;
+    transition:background .15s, color .15s, border-color .15s, transform .1s;   /* A5: explicit, not transition:all */
   }
   .lang:hover{ color:var(--text); }
+  .lang:active{ transform:scale(.96); }   /* A5: tactile press */
   .lang.active{ color:#1a1a1a; background:var(--accent); border-color:var(--accent); }
 
   .btn{
@@ -55,25 +57,33 @@
   /* ---------- start menu ---------- */
   #menuScreen{ width:100%; max-width:480px; display:flex; flex-direction:column; gap:14px; margin-top:6px; }
   #menuCards{ display:flex; flex-direction:column; gap:14px; }
+  /* A4: warmer, more dimensional cards — soft top-light + drop shadow, deepening on hover */
   .modeCard{
-    background:#171723; border:1px solid #2e2e44; border-radius:16px;
+    background:linear-gradient(180deg,#1c1c2c,#15151f); border:1px solid #2e2e44; border-radius:16px;
     padding:18px 20px; display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto;
-    column-gap:14px; align-items:center; cursor:pointer; transition:background .15s, border-color .15s, transform .08s;
+    column-gap:14px; align-items:center; cursor:pointer;
+    box-shadow:0 6px 16px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.04);
+    transition:background .15s, border-color .15s, box-shadow .15s, transform .1s;
   }
-  .modeCard:hover{ background:#1e1e2c; border-color:#3a3a58; }
-  .modeCard:active{ transform:scale(.99); }
-  .cardIcon{ grid-row:1 / span 2; font-size:30px; width:48px; height:48px; display:flex; align-items:center; justify-content:center;
-    background:#10101a; border-radius:12px; }
-  .cardTitle{ font-size:20px; font-weight:800; letter-spacing:.5px; }
+  .modeCard:hover{ background:linear-gradient(180deg,#22222f,#191926); border-color:#43436a;
+    box-shadow:0 10px 24px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.06); }
+  .modeCard:active{ transform:scale(.96); }   /* A5: tactile press */
+  .cardIcon{ grid-row:1 / span 2; font-size:30px; width:52px; height:52px; display:flex; align-items:center; justify-content:center;
+    background:#0f101b; border-radius:13px; box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 6px 14px rgba(0,0,0,.3); }
+  .cardTitle{ font-size:20px; font-weight:800; letter-spacing:.5px; text-wrap:balance; }
   .cardDesc{ font-size:13px; color:var(--muted); }
   #cardEndless{ grid-template-rows:auto auto auto; }
-  .diffRow{ grid-column:2; display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  /* A4: keep all three difficulties on ONE row down to 320px (equal flex, no wrap) */
+  .diffRow{ grid-column:2; display:flex; gap:8px; margin-top:10px; }
   .diffBtn{
-    background:#262636; color:var(--text); border:1px solid #3a3a52; border-radius:9px;
-    padding:8px 14px; font-size:13px; font-weight:700; letter-spacing:1px; cursor:pointer; font-family:inherit; transition:all .12s;
+    flex:1 1 0; min-width:0; min-height:40px;
+    background:#262636; color:var(--text); border:1px solid #3a3a52; border-radius:10px;
+    padding:8px 6px; font-size:clamp(11px,3vw,13px); font-weight:800; letter-spacing:.4px; cursor:pointer; font-family:inherit;
+    transition:background .12s, border-color .12s, color .12s, transform .1s;   /* A5: explicit, not transition:all */
   }
   .diffBtn:hover{ background:#32324a; }
   .diffBtn.active{ background:#3f6f4a; border-color:#56935f; color:#eafff0; }
+  .diffBtn:active{ transform:scale(.96); }   /* A5: tactile press */
   #menuFooter{ text-align:center; margin-top:4px; display:flex; flex-direction:column; gap:8px; align-items:center; }
   .linkBtn{ background:none; border:none; color:var(--muted); font-size:13px; cursor:pointer; font-family:inherit;
     text-decoration:underline; letter-spacing:.5px; }
@@ -89,13 +99,22 @@
      inside the same glance as the gameboard. The HUD now holds only the mode line + TRÆK. */
   /* TRÆK counter — lighter base, progressive warning/danger color on the value (P5) */
   #hudMoves{ font-size:clamp(14px,3.2vmin,18px); font-weight:600; color:#b8b8c4; letter-spacing:0.04em; transition:color .1s; }
-  #hudMoves .moves-value{ color:#e0e0e8; }
+  #hudMoves .moves-value{ color:#e0e0e8; font-variant-numeric:tabular-nums; }   /* A5: stable digit width */
   #hudMoves.warning .moves-value{ color:#e8b04a; }   /* < 3 moves left */
   #hudMoves.danger .moves-value{ color:#d44a4a; }    /* <= 1 move left */
   #hudMoves.flash{ color:#e0584a; }
+  /* A2: points score in the HUD — distinct from the running-total badge that floats over the bunny */
+  #hudScore{ display:flex; align-items:center; justify-content:center; gap:10px; min-height:26px; margin-bottom:6px; }
+  #hudScore .scoreLabel{ font-size:11px; letter-spacing:2px; color:var(--muted); font-weight:800; }
+  #hudScore .scoreVal{ font-size:clamp(18px,4.4vmin,24px); font-weight:900; color:var(--accent); font-variant-numeric:tabular-nums; }
+  #hudScore .streakChip{ font-size:12px; font-weight:800; color:#e8884a; letter-spacing:.04em; opacity:0; transition:opacity .2s ease; }
+  #hudScore .streakChip.on{ opacity:1; }
 
   /* ---------- board ---------- */
-  #boardWrap{ position:relative; }
+  /* A3.5: reserve top room so the always-above score balloon clears the HUD on a row-0 bunny
+     (option b). Cell-relative (--cell mirrored onto #boardWrap in buildBoard) so it scales with
+     the board; pushes board + balloon down together, leaving the HUD untouched above. */
+  #boardWrap{ position:relative; margin-top:calc(var(--cell, 80px) * 0.5); }
   #board{
     position:relative; display:grid;
     grid-template-columns:repeat(var(--n), var(--cell));
@@ -180,28 +199,30 @@
     image-rendering:pixelated;
     image-rendering:crisp-edges;   /* Firefox fallback — no filter, keeps pixels sharp */
   }
-  /* G2: floating score badge — pinned above the bunny's cell (positioned by JS in board-pixel
-     space, the SAME coords #figure uses). NO transition: it snaps with the bunny, never glides
-     (the iter-8/E1 lesson). A sibling of #figure inside #board, so the figHop bounce doesn't
-     drag it. translate(-50%,-100%): center horizontally on the cell, sit just above its top. */
+  /* A3.5/A3.6: floating score badge — a pixel-art balloon, ALWAYS above the bunny (no top-row
+     flip). Positioned by JS in board-pixel space (the SAME coords #figure uses). NO transition:
+     it snaps with the bunny, never glides (the iter-8/E1 lesson). A sibling of #figure inside
+     #board, so the figHop bounce doesn't drag it. translate(-50%,-100%): center horizontally on
+     the cell and lift the whole balloon (incl. its trailing string) above the cell's top edge. */
   .bunny-score-badge{
-    --ty:-100%;                                          /* Y anchor: -100% = above the bunny… */
+    --ty:-100%;                                          /* Y anchor: -100% = above the bunny */
     position:absolute; left:0; top:0; z-index:7;         /* above the bunny (#figure z-6), BELOW the
                                                             win/lose #overlay (z-8) so it doesn't poke
-                                                            through the modal — #board has no z-index,
-                                                            so these all share #boardWrap's context */
-    min-width:calc(var(--cell) * 0.5); height:calc(var(--cell) * 0.36);
-    padding:0 0.35em; box-sizing:border-box;
+                                                            through the modal */
+    width:calc(var(--cell) * 0.95);                      /* balloon is horizontal — wider than tall */
+    height:calc(var(--cell) * 0.65);
+    box-sizing:border-box;
+    background:url('assets/score-balloon.png') center/contain no-repeat;
+    image-rendering:pixelated;
     display:grid; place-items:center;
-    background:#e8b04a; color:#1a1a2e;                   /* brand gold on dark navy */
-    font-weight:800; font-size:clamp(14px,3.6vmin,22px); letter-spacing:0.02em; line-height:1;
-    border:2px solid #1a1a2e; border-radius:8px; box-shadow:0 2px 4px rgba(0,0,0,.4);
+    padding-bottom:calc(var(--cell) * 0.26);             /* nudge text up into the red interior (cell-relative, NOT % — % resolves against board width) */
+    color:#fff; font-weight:800; font-size:clamp(13px,3.4vmin,20px); letter-spacing:0.02em; line-height:1;
+    text-shadow:0 1px 0 #000, 0 -1px 0 #000, 1px 0 0 #000, -1px 0 0 #000;   /* legible on red */
     pointer-events:none; user-select:none; white-space:nowrap;
     transform:translate(-50%,var(--ty)); transition:none;
   }
-  .bunny-score-badge.below{ --ty:0%; }                   /* top-row bunny: flip below so it isn't clipped */
   .bunny-score-badge.wide{ font-size:clamp(11px,2.9vmin,18px); }   /* 3+ digits / negatives */
-  .bunny-score-badge.pulse{ animation:scorePulse .22s cubic-bezier(0.34,1.56,0.64,1); }
+  .bunny-score-badge.pulse{ animation:scorePulse .22s cubic-bezier(0.34,1.56,0.64,1); }   /* balloon wobble on value change */
   @keyframes scorePulse{ 0%,100%{ transform:translate(-50%,var(--ty)) scale(1); } 50%{ transform:translate(-50%,var(--ty)) scale(1.18); } }
 
   /* ---------- overlay ---------- */
@@ -221,6 +242,16 @@
   #overlayBrand{ font-size:12px; letter-spacing:2px; font-weight:800; color:var(--muted); text-transform:none; }
   #overlayText{ font-size:clamp(20px,5vw,26px); font-weight:700; letter-spacing:1px; }
   #overlayHint{ font-size:13px; color:var(--muted); letter-spacing:1px; }
+  /* A3: win-overlay reward — star band + score breakdown (win only) */
+  .overlay-stars{ font-size:26px; letter-spacing:6px; line-height:1; color:var(--accent); }
+  .overlay-stars .dim{ color:rgba(255,255,255,.18); }
+  #overlay.lose .overlay-stars{ display:none; }
+  .overlay-score{ display:none; flex-direction:column; gap:3px; width:min(220px,72vw); font-size:13px; }
+  #overlay.win .overlay-score{ display:flex; }
+  .overlay-score .row{ display:flex; justify-content:space-between; gap:16px; color:var(--muted); }
+  .overlay-score .row b{ color:var(--text); font-variant-numeric:tabular-nums; }
+  .overlay-score .row.total{ border-top:1px solid rgba(255,255,255,.16); margin-top:3px; padding-top:4px; color:var(--text); font-weight:800; }
+  .overlay-score .newbest{ color:var(--accent); font-weight:800; text-align:center; margin-top:2px; letter-spacing:.04em; }
   #overlay.win #overlayPanel{ color:#8fe0a4; border:2px solid #5a8a5a; cursor:pointer; pointer-events:auto; }
   #overlay.win #overlayPanel:hover{ transform:scale(1.02); box-shadow:0 0 26px rgba(120,210,140,.45); }
   #overlay.win #overlayPanel:focus-visible{ box-shadow:0 0 0 3px rgba(143,224,164,.6); }
@@ -235,7 +266,7 @@
     font:inherit; font-weight:800; letter-spacing:1px; cursor:pointer; border:none;
     transition:filter .15s ease, transform .1s ease;
   }
-  .btn:active{ transform:scale(.97); }
+  .btn:active{ transform:scale(.96); }   /* A5: tactile press */
   .btn:focus-visible{ outline:none; box-shadow:0 0 0 3px rgba(232,176,74,.55); }
   .btn-primary{ background:#e8b04a; color:#1a1a1a; }      /* solid gold, dark text — dominant */
   .btn-primary:hover{ filter:brightness(1.1); }
@@ -297,6 +328,8 @@
   .pcell.done{ border-color:#3f6f4a; }
   .pcell.done .pnum{ color:#8fe0a4; }
   .pcell.done::after{ content:"✓"; position:absolute; top:2px; right:5px; font-size:11px; color:#8fe0a4; }
+  /* A6: per-level medal — best-run star band along the bottom of a completed cell */
+  .pcell .pstars{ position:absolute; bottom:1px; left:0; right:0; text-align:center; font-size:9px; letter-spacing:1px; line-height:1; color:var(--accent); pointer-events:none; }
   .pcell.current{ outline:2px solid var(--accent); outline-offset:-2px; }
   .nameModal{ width:min(380px,94vw); text-align:center; }
   #nameInput{
@@ -336,13 +369,15 @@
   }
 
   @media (max-width:520px){
-    #topbar{ justify-content:space-between; }
-    #brand{ order:3; width:100%; text-align:center; margin-top:6px; }
     #pickerGrid{ grid-template-columns:repeat(5, 1fr); }
   }
+  /* A4: compact topbar on phones — brand stays INLINE (no full-width own row that wasted height);
+     swap the long wordmark for "BMQ" so name + brand + language all fit one tidy row at 320px. */
   @media (max-width:480px){
+    #topbar{ gap:8px; margin-bottom:10px; flex-wrap:nowrap; }
     #brand .brandFull{ display:none; }
-    #brand .brandShort{ display:inline; letter-spacing:2px; }
+    #brand .brandShort{ display:inline; letter-spacing:2px; font-size:13px; }
+    #playerName{ min-width:0; }
   }
 </style>
 </head>
@@ -390,6 +425,7 @@
   <div id="gameScreen" class="hidden">
     <div id="hud">
       <div id="hudTop"></div>
+      <div id="hudScore"></div>
       <div id="hudMoves"></div>
     </div>
 
@@ -424,6 +460,8 @@
         <div id="overlayPanel" role="button" tabindex="0">
           <div id="overlayBrand">Bunny's Math Quest</div>
           <div id="overlayText"></div>
+          <div id="overlayStars" class="overlay-stars"></div>
+          <div id="overlayScore" class="overlay-score"></div>
           <div id="overlayHint"></div>
           <!-- overlay CTAs (A2): win → NÆSTE primary + MENU secondary; lose → PRØV IGEN primary + MENU secondary. -->
           <div id="overlayActions" class="overlay-actions">
@@ -469,9 +507,9 @@
 
 /* ===== embedded dictionaries (content-identical with dict-*.md) ===== */
 const INLINE_DICTS = {
-  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.result":"Dit tal står på skiltet over kaninen og følger med, når du hopper. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replay":"Vis introduktion igen","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne"} },
-  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replay":"Show intro again","tutorial.replayConfirm":"Intro will show next time you start the Campaign"} },
-  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Ebenen","ui.modeDaily":"Heutige Ebene","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.result":"Deine Zahl steht auf dem Schild über dem Hasen und folgt dir beim Hüpfen. Tritt auf die gelben Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replay":"Anleitung neu zeigen","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt"} }
+  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","ui.score":"POINT","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Færre træk","ui.scoreStreakBonus":"Stime-bonus","ui.scoreTotal":"I alt","ui.newBest":"Ny rekord!","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.result":"Dit tal står på skiltet over kaninen og følger med, når du hopper. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.score":"Vind for at samle point. Færre træk og hurtige løsninger giver bonus og flere stjerner ★","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replay":"Vis introduktion igen","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne"} },
+  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","ui.score":"SCORE","ui.scoreBase":"Base","ui.scoreFewerMoves":"Fewer moves","ui.scoreStreakBonus":"Streak bonus","ui.scoreTotal":"Total","ui.newBest":"New best!","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.score":"Win to earn points. Fewer moves and quick solves earn bonuses and more stars ★","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replay":"Show intro again","tutorial.replayConfirm":"Intro will show next time you start the Campaign"} },
+  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Ebenen","ui.modeDaily":"Heutige Ebene","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","ui.score":"PUNKTE","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Weniger Züge","ui.scoreStreakBonus":"Serien-Bonus","ui.scoreTotal":"Gesamt","ui.newBest":"Neuer Rekord!","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.result":"Deine Zahl steht auf dem Schild über dem Hasen und folgt dir beim Hüpfen. Tritt auf die gelben Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.score":"Gewinne, um Punkte zu sammeln. Weniger Züge und schnelle Lösungen bringen Boni und mehr Sterne ★","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replay":"Anleitung neu zeigen","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt"} }
 };
 
 /* ===== engine: BFS solver + seeded procedural generator (shared) ===== */
@@ -730,6 +768,31 @@ function dailyParams(){ return { grid:5, nOps:4, nDecoys:2, slack:3, palette:["+
 function dateSeed(dateStr){ let h=2166136261>>>0; for(let i=0;i<dateStr.length;i++){ h^=dateStr.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
 function genDailyLevel(dateStr){ return generateCore(dailyParams(), dateSeed(dateStr)); }
 function isLevelUnlocked(n, prog){ if(n<=1) return true; const c=(prog&&prog.completedLevels)||[]; return c.indexOf(n-1)!==-1; }
+// Points score (A1): the gamification score, SEPARATE from the bunny's running total (`value`).
+// All tuning lives in these named constants so future balancing is a one-line change.
+const SCORE_BASE = 100;                 // flat award for any win
+const SCORE_EFF_PER_MOVE = 40;          // bonus for each move finished under the budget
+const SCORE_STREAK_PER_STEP = 50;       // bonus per consecutive win beyond the first
+const STAR_3_RATIO = 0.60, STAR_2_RATIO = 0.85;             // main levels: stars by moves/maxMoves
+const STAR_3_RATIO_EARLY = 0.75, STAR_2_RATIO_EARLY = 0.90; // gentler bands for tutorial levels (campaign 1-3)
+// Pure + deterministic so it is unit-testable. `streak` = consecutive wins INCLUDING this one.
+// `early` = true for campaign levels 1-3, which use the gentler star bands above.
+function scoreLevel(opts){
+  opts = opts || {};
+  const maxMoves = Math.max(1, opts.maxMoves | 0);
+  const moves = Math.max(0, opts.moves | 0);
+  const streak = Math.max(0, opts.streak | 0);
+  const early = !!opts.early;
+  const base = SCORE_BASE;
+  const efficiency = Math.max(0, maxMoves - moves) * SCORE_EFF_PER_MOVE;
+  const streakBonus = Math.max(0, streak - 1) * SCORE_STREAK_PER_STEP;   // 1st win earns no streak bonus
+  const total = base + efficiency + streakBonus;
+  const ratio = moves / maxMoves;                            // medal bands: a tighter solve earns more stars
+  const t3 = early ? STAR_3_RATIO_EARLY : STAR_3_RATIO;
+  const t2 = early ? STAR_2_RATIO_EARLY : STAR_2_RATIO;
+  const stars = ratio <= t3 ? 3 : ratio <= t2 ? 2 : 1;       // a win is always >= 1 star
+  return { base, efficiency, streak: streakBonus, total, stars };
+}
 // @@ENGINE_END@@
 
 /* ===================== game ===================== */
@@ -751,11 +814,13 @@ let progress = { campaignSalt: 1, campaignReached: 1, campaignCurrent: 1, comple
 let daily = { date: "", streak: 0 };
 let lastPlayed = null;            // { mode, n? , diff?, date? }
 const levelCache = new Map();
+let highscores = {};   // A1: scoreLevelId(ref) -> { score, stars }; persisted under HIGHSCORE_KEY (drives picker medals, A6)
 
 let screen = "menu";              // "menu" | "game"
 let pickerOpen = false, nameOpen = false;
 
 let CELL = 80, GAP = 6;
+const BUNNY_SCORE_Y_NUDGE = 0.12;   // A3.5/A3.6: dip the balloon's string this fraction of a cell into the bunny's cell (tuned visually)
 
 const gameState = {
   ref: { mode: "campaign", n: 1 },
@@ -766,7 +831,8 @@ const gameState = {
   spent: new Set(),
   status: "playing",
   facing: "R", facingDeg: 0, rotations: 0,
-  device: "pointer"
+  device: "pointer",
+  sessionScore: 0, streak: 0, lastScore: null   // A1: points score for the current run (separate from `value`)
 };
 function detectDevice(){
   try{ return (window.matchMedia && window.matchMedia("(pointer:coarse)").matches) ? "touch" : "pointer"; }
@@ -778,6 +844,7 @@ const elPlayerName = document.getElementById("playerName");
 const elMenuScreen = document.getElementById("menuScreen");
 const elGameScreen = document.getElementById("gameScreen");
 const elBoard = document.getElementById("board");
+const elBoardWrap = document.getElementById("boardWrap");
 const elFigure = document.getElementById("figure");
 const elBunnyBody = document.getElementById("bunnyBody");
 const elBunnyFlag = document.getElementById("bunnyFlag");
@@ -785,11 +852,14 @@ const elFigureNum = document.getElementById("figureNum");
 const elOverlay = document.getElementById("overlay");
 const elOverlayPanel = document.getElementById("overlayPanel");
 const elOverlayText = document.getElementById("overlayText");
+const elOverlayStars = document.getElementById("overlayStars");   // A3: win star band
+const elOverlayScore = document.getElementById("overlayScore");   // A3: win score breakdown
 const elOverlayHint = document.getElementById("overlayHint");
 const elOverlayNextBtn = document.getElementById("overlayNextBtn");
 const elOverlayRetryBtn = document.getElementById("overlayRetryBtn");
 const elOverlayMenuBtn = document.getElementById("overlayMenuBtn");
 const elHudTop = document.getElementById("hudTop");
+const elHudScore = document.getElementById("hudScore");       // A2: points-score HUD row
 const elBunnyScore = document.getElementById("bunnyScore");   // G2: floating running-total badge
 const elHudMoves = document.getElementById("hudMoves");
 const elBackIcon = document.getElementById("backIcon");
@@ -861,10 +931,40 @@ function loadAll(){
     const l = JSON.parse(localStorage.getItem(LAST_KEY));
     if(l && typeof l === "object" && l.mode) lastPlayed = l;
   }catch(e){}
+  try{
+    const h = JSON.parse(localStorage.getItem(HIGHSCORE_KEY));   // A1: per-level best { id: {score, stars} }
+    if(h && typeof h === "object") highscores = h;
+  }catch(e){}
 }
 function newSalt(){ return ((Math.random() * 4294967296) >>> 0) || 1; }
 function saveProgress(){ try{ localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); }catch(e){} }
 function saveDaily(){ try{ localStorage.setItem(DAILY_KEY, JSON.stringify(daily)); }catch(e){} }
+function saveHighscores(){ try{ localStorage.setItem(HIGHSCORE_KEY, JSON.stringify(highscores)); }catch(e){} }
+// A1: per-level best, keyed by mode. Campaign keys ("c"+n) drive the picker medals (A6).
+function scoreLevelId(ref){
+  if(!ref) return "x";
+  if(ref.mode === "campaign") return "c" + ref.n;
+  if(ref.mode === "endless") return "e" + ref.diff;
+  if(ref.mode === "daily") return "d" + ref.date;
+  return "x";
+}
+function bestScoreFor(ref){ return highscores[scoreLevelId(ref)] || null; }
+function recordBest(ref, sc){
+  if(!ref || ref.mode === "test") return false;
+  const id = scoreLevelId(ref), prev = highscores[id];
+  // a new record on EITHER axis (more points OR more stars) counts as a best — keeps the
+  // overlay's "New best!" note in sync with the medal the picker will show.
+  const isBest = !prev || sc.total > prev.score || sc.stars > (prev.stars || 0);
+  if(isBest){
+    highscores[id] = {
+      score: Math.max(sc.total, prev ? prev.score : 0),
+      stars: Math.max(sc.stars, prev ? (prev.stars || 0) : 0)
+    };
+    saveHighscores();
+  }
+  return isBest;
+}
+function resetRunScore(){ gameState.sessionScore = 0; gameState.streak = 0; gameState.lastScore = null; }
 function setLastPlayed(ref){
   if(ref.mode === "test") return;
   lastPlayed = ref.mode === "campaign" ? { mode: "campaign", n: ref.n }
@@ -1113,6 +1213,7 @@ function buildBoard(){
   elBoard.style.setProperty("--cell", CELL + "px");
   elBoard.style.setProperty("--gap", GAP + "px");
   elBoard.style.setProperty("--n", n);
+  elBoardWrap.style.setProperty("--cell", CELL + "px");   // A3.5: lets #boardWrap reserve top room for the always-above balloon
   elBoard.innerHTML = "";
   cells = [];
   for(let y = 0; y < n; y++){
@@ -1163,12 +1264,11 @@ function renderBunnyScore(){
   const s = String(gameState.value);
   elBunnyScore.textContent = s;
   elBunnyScore.classList.toggle("wide", s.length >= 3);   // shrink for "100"/"999"/"-25"…
-  // Top-row bunny has no room above the board, so flip the badge to hang just below her instead
-  // (CSS .below switches --ty 0%); otherwise it sits above the cell's top edge.
-  const below = gameState.py === 0;
-  elBunnyScore.classList.toggle("below", below);
+  // A3.5: the balloon ALWAYS floats above the bunny (no top-row flip). translate(-50%,-100%) lifts
+  // the whole balloon above the cell; the anchor dips slightly into the cell so the trailing string
+  // points at the bunny's head. Row 0 overflows above #board (which doesn't clip) — that's intended.
   elBunnyScore.style.left = (cellOrigin(gameState.px) + CELL / 2) + "px";
-  elBunnyScore.style.top = (below ? cellOrigin(gameState.py) + CELL + 2 : cellOrigin(gameState.py) + 2) + "px";
+  elBunnyScore.style.top = (cellOrigin(gameState.py) + CELL * BUNNY_SCORE_Y_NUDGE) + "px";
 }
 function updateFlagNum(){
   const s = String(gameState.value);
@@ -1192,6 +1292,9 @@ function updateGoalLockClass(){
   if(!c || !c.el) return;
   c.el.classList.toggle("unlocked", gameState.value === gameState.level.target);
 }
+// A2/A3: thin-space digit grouping (locale-neutral, pairs with tabular-nums) + star band.
+function fmtScore(n){ return String(n | 0).replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
+function starStr(n){ n = Math.max(0, Math.min(3, n | 0)); return "★".repeat(n) + '<span class="dim">' + "★".repeat(3 - n) + "</span>"; }
 function renderHud(){
   const lvl = gameState.level, ref = gameState.ref;
   const nm = playerName ? playerName.toUpperCase() : "";
@@ -1201,6 +1304,11 @@ function renderHud(){
   else if(ref.mode === "daily") line = t("ui.modeDaily") + " · " + ref.date;
   else line = t("ui.modeEndless");
   elHudTop.textContent = (nm ? nm + " · " : "") + line;
+  // A2: points score (separate from the running-total badge over the bunny). Streak chip from 2 wins up.
+  const streak = gameState.streak | 0;
+  elHudScore.innerHTML = '<span class="scoreLabel">' + t("ui.score") + '</span>' +
+    '<span class="scoreVal">' + fmtScore(gameState.sessionScore | 0) + '</span>' +
+    '<span class="streakChip' + (streak > 1 ? ' on' : '') + '">🔥 ×' + streak + '</span>';
   // G2: the running total is no longer a HUD row — it lives in the floating badge over the bunny,
   // updated in renderFigure() / pulsed in pulseScore().
   // TRÆK counter with progressive color states based on moves remaining (P5)
@@ -1224,6 +1332,7 @@ function renderOverlay(){
     else msg = t("ui.wellDone") + (playerName ? ", " + playerName : "") + "!";
     elOverlayText.textContent = msg;
     elOverlayHint.textContent = "";                   // CTA is now a button, not a hint
+    renderOverlayScore();                             // A3: star band + points breakdown
     const showNext = hasNextLevel();
     elOverlayNextBtn.hidden = !showNext;              // NÆSTE only when there is a next level
     elOverlayRetryBtn.hidden = true;
@@ -1234,6 +1343,7 @@ function renderOverlay(){
   } else if(gameState.status === "lost"){
     elOverlayText.textContent = t("ui.outOfMoves");
     elOverlayHint.textContent = "";
+    elOverlayStars.innerHTML = ""; elOverlayScore.innerHTML = "";   // A3: no reward on a loss
     elOverlayNextBtn.hidden = true;
     elOverlayRetryBtn.hidden = false;                 // PRØV IGEN primary
     elOverlayMenuBtn.hidden = false;
@@ -1245,6 +1355,18 @@ function renderOverlay(){
 function setMenuBtnPrimary(primary){
   elOverlayMenuBtn.classList.toggle("btn-primary", primary);
   elOverlayMenuBtn.classList.toggle("btn-secondary", !primary);
+}
+// A3: render the win reward — stars + a base/efficiency/streak/total breakdown (+ new-best note).
+function renderOverlayScore(){
+  const sc = gameState.lastScore;
+  if(!sc){ elOverlayStars.innerHTML = ""; elOverlayScore.innerHTML = ""; return; }
+  elOverlayStars.innerHTML = starStr(sc.stars);
+  let html = '<div class="row"><span>' + t("ui.scoreBase") + '</span><b>' + fmtScore(sc.base) + '</b></div>';
+  if(sc.efficiency > 0) html += '<div class="row"><span>' + t("ui.scoreFewerMoves") + '</span><b>+' + fmtScore(sc.efficiency) + '</b></div>';
+  if(sc.streak > 0) html += '<div class="row"><span>' + t("ui.scoreStreakBonus") + '</span><b>+' + fmtScore(sc.streak) + '</b></div>';
+  html += '<div class="row total"><span>' + t("ui.scoreTotal") + '</span><b>' + fmtScore(sc.total) + '</b></div>';
+  if(sc.isBest) html += '<div class="newbest">★ ' + t("ui.newBest") + '</div>';
+  elOverlayScore.innerHTML = html;
 }
 function advanceFromWin(){
   if(gameState.status !== "won") return;
@@ -1297,9 +1419,9 @@ function loadLevelRef(ref){
   render();
   maybeShowTutorial(ref);
 }
-function startCampaign(n){ loadLevelRef({ mode: "campaign", n: Math.max(1, Math.min(CAMPAIGN_LEN, n)) }); }
-function startEndless(diff){ progress.endlessDiff = diff; saveProgress(); loadLevelRef({ mode: "endless", diff, seed: (Math.random() * 4294967296) >>> 0 }); }
-function startDaily(){ loadLevelRef({ mode: "daily", date: todayStr() }); }
+function startCampaign(n){ resetRunScore(); loadLevelRef({ mode: "campaign", n: Math.max(1, Math.min(CAMPAIGN_LEN, n)) }); }
+function startEndless(diff){ resetRunScore(); progress.endlessDiff = diff; saveProgress(); loadLevelRef({ mode: "endless", diff, seed: (Math.random() * 4294967296) >>> 0 }); }
+function startDaily(){ resetRunScore(); loadLevelRef({ mode: "daily", date: todayStr() }); }
 function continueLast(){
   if(!lastPlayed) return;
   if(lastPlayed.mode === "campaign") startCampaign(lastPlayed.n || 1);
@@ -1318,6 +1440,10 @@ function restartCampaign(){
   progress.campaignReached = 1;
   progress.campaignCurrent = 1;
   levelCache.clear();
+  // A6: a fresh journey re-rolls every board, so old per-level campaign bests/medals no longer
+  // apply — clear them (endless/daily bests live under other keys and are kept).
+  for(const k of Object.keys(highscores)) if(k[0] === "c") delete highscores[k];
+  saveHighscores();
   saveProgress();
   renderPicker();
 }
@@ -1413,6 +1539,14 @@ function move(dx, dy){
 }
 function onWin(){
   const ref = gameState.ref;
+  // A1: points score — bump the run streak, compute the breakdown, accumulate the run total,
+  // and persist the per-level best (mark whether this win set a new best, for the overlay).
+  gameState.streak = (gameState.streak | 0) + 1;
+  const early = ref.mode === "campaign" && ref.n <= 3;   // gentler star bands for the tutorial levels
+  const sc = scoreLevel({ maxMoves: gameState.level.maxMoves, moves: gameState.moves, streak: gameState.streak, early });
+  gameState.sessionScore = (gameState.sessionScore | 0) + sc.total;
+  sc.isBest = recordBest(ref, sc);
+  gameState.lastScore = sc;
   if(ref.mode === "campaign"){
     if(progress.completedLevels.indexOf(ref.n) === -1) progress.completedLevels.push(ref.n);
     progress.campaignReached = Math.max(progress.campaignReached || 1, Math.min(ref.n + 1, CAMPAIGN_LEN));
@@ -1424,6 +1558,7 @@ function onWin(){
   cells[gameState.goal.y][gameState.goal.x].el.classList.add("win");
 }
 function onLose(){
+  gameState.streak = 0;   // A1: a loss breaks the run streak (the accumulated session score is kept)
   elHudMoves.classList.add("flash");
   setTimeout(() => elHudMoves.classList.remove("flash"), 600);
 }
@@ -1581,7 +1716,12 @@ function renderPicker(){
       b.innerHTML = '<svg class="lock" viewBox="0 0 12 12" aria-hidden="true"><rect x="3" y="5" width="6" height="5" rx="1" fill="#6a6a7a"/><path d="M4 5 V3.5 a2 2 0 0 1 4 0 V5" fill="none" stroke="#6a6a7a" stroke-width="1"/></svg>';
     } else {
       b.innerHTML = '<span class="pnum">' + n + '</span>';
-      if(done) b.classList.add("done");
+      if(done){
+        b.classList.add("done");
+        const best = bestScoreFor({ mode: "campaign", n });   // A6: medal from the stored best run
+        const stars = best ? (best.stars | 0) : 0;
+        if(stars > 0) b.insertAdjacentHTML("beforeend", '<span class="pstars" aria-hidden="true">' + "★".repeat(stars) + '</span>');
+      }
       b.addEventListener("click", () => { closePicker(); startCampaign(n); });
     }
     if(current) b.classList.add("current");
@@ -1623,14 +1763,15 @@ const elTutorBubbleText = document.getElementById("tutorBubbleText");
 const elTutorBubbleNext = document.getElementById("tutorBubbleNext");
 const elTutorBubbleSkip = document.getElementById("tutorBubbleSkip");
 const elReplayConfirm = document.getElementById("replayConfirm");
-const TUTORIAL_PANELS = 3;
+const TUTORIAL_PANELS = 4;   // A7: move → number → goal → score
 let tutorialOpen = false, tutorialStep = 0;
 function tutorialSeen(){ try{ return localStorage.getItem(TUTORIAL_KEY) === "1"; }catch(e){ return false; } }
 function markTutorialSeen(){ try{ localStorage.setItem(TUTORIAL_KEY, "1"); }catch(e){} }
 function tutorialBodyText(step){
   if(step === 0) return gameState.device === "touch" ? t("tutorial.move.touch") : t("tutorial.move.pointer");
   if(step === 1) return t("tutorial.result");
-  return t("tutorial.goal");
+  if(step === 2) return t("tutorial.goal");
+  return t("tutorial.score");   // A7: introduce the points score last, one concept at a time
 }
 // Place the bubble beside the bunny with its tail pointing at the bunny's head.
 function positionBubble(){
@@ -1763,6 +1904,12 @@ window.cqTest = {
   resetCampaign(){ restartCampaign(); },
   pickerCellLocked(n){ const c = elPickerGrid.children[n - 1]; return c ? c.classList.contains("locked") : null; },
   pickerCellDone(n){ const c = elPickerGrid.children[n - 1]; return c ? c.classList.contains("done") : null; },
+  pickerCellStars(n){ const c = elPickerGrid.children[n - 1]; if(!c) return null; const s = c.querySelector(".pstars"); return s ? s.textContent.length : 0; },   // A6: medal star count
+  sessionScore(){ return gameState.sessionScore | 0; },                  // A1: run points total
+  streak(){ return gameState.streak | 0; },                              // A1: consecutive-win streak
+  lastScore(){ return gameState.lastScore; },                            // A1/A3: last win's breakdown
+  hudScoreText(){ return elHudScore.textContent; },                      // A2: HUD points row text
+  overlayStars(){ return elOverlayStars.textContent; },                  // A3: win star band
   progress(){ return progress; },
   daily(){ return daily; }
 };

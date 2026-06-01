@@ -170,6 +170,14 @@ function bfsPath(L){
   const afterOp = await p.evaluate(()=>({ flag:cqTest.flagText(), result:cqTest.scoreText(), val:gameState.value, facing:gameState.facing, rot:gameState.rotations }));
   ok(afterOp.val===8 && afterOp.flag==='8', 'value updates to 8 after stepping on +5 (SVG fallback flag synced)');
   ok(afterOp.result==='8', 'score badge shows 8');
+  // A3.6: the score badge renders the pixel-art balloon asset (visual regression — loaded + applied)
+  const balloon = await p.evaluate(async ()=>{
+    const bg = getComputedStyle(document.getElementById('bunnyScore')).backgroundImage;
+    let loaded=false; try{ const m=bg.match(/url\("?([^"')]+)"?\)/); if(m){ const im=new Image(); im.src=m[1]; await im.decode(); loaded=im.naturalWidth>0; } }catch(e){ loaded=false; }
+    return { bg, loaded };
+  });
+  ok(/score-balloon\.png/.test(balloon.bg), 'score badge uses the balloon background image (A3.6)');
+  ok(balloon.loaded, 'score-balloon.png decodes and renders (A3.6)');
   ok(afterOp.facing==='R' && afterOp.rot===0, 'moving right (default facing) did not rotate');
   await p.keyboard.press('ArrowRight');
   const sameDir = await p.evaluate(()=>cqTest.state().rotations);
@@ -315,7 +323,10 @@ function bfsPath(L){
   ok(!/flag|Flagge/i.test(t1.body), 'bubble 2 has no flag reference (B8)');
   ok(!t1.skipVisible, 'skip link only on the first bubble');
   const t2 = await p.evaluate(()=>{ cqTest.tutorialAdvance(); return cqTest.tutorialStep(); });
-  ok(t2===2, 'Næste advances to bubble 3');
+  ok(t2===2, 'Næste advances to bubble 3 (goal)');
+  const t3 = await p.evaluate(()=>{ cqTest.tutorialAdvance(); return { step:cqTest.tutorialStep(), body:cqTest.tutorialBody() }; });
+  ok(t3.step===3, 'Næste advances to bubble 4 (score, A7)');
+  ok(/point|score|punkte|stjern|star|stern/i.test(t3.body), 'bubble 4 introduces the points score (A7)');
   const done = await p.evaluate(()=>{ cqTest.tutorialAdvance(); return { open:cqTest.tutorialOpen(), seen:localStorage.getItem('bunnys-math-quest-tutorial-seen') }; });
   ok(done.open===false && done.seen==='1', 'Færdig sets tutorial-seen and closes the bubble');
   // does not re-open on a second level-1 entry
@@ -558,6 +569,28 @@ function bfsPath(L){
   }, lvl);
   ok(parseFloat(r.transDur) === 0, `#figure has no position glide — transition-duration ${r.transDur} (E1: bunny snaps, no mid-glide straddle)`);
   ok(r.hopApplied, 'figHop bounce class is applied on move (hop feel preserved)');
+  await ctx.close();
+}
+
+/* ---------- 21. points score: HUD total, win-overlay breakdown, picker medal (A1/A2/A3/A6) ---------- */
+{
+  console.log('\n[21] points score: HUD total + win-overlay breakdown + picker medal');
+  const { ctx, p } = await fresh(()=>{ localStorage.setItem('bunnys-math-quest-name','M'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); });
+  await p.waitForTimeout(80);
+  // campaign level 1: S(0,0) +3(1,0) G(2,0), start 2 → +3 = 5 = target. Win in 2 moves (a tight early solve).
+  const win = await p.evaluate(()=>{
+    cqTest.resetCampaign(); cqTest.startCampaign(1);
+    cqTest.move('R'); cqTest.move('R');
+    return { status:gameState.status, session:cqTest.sessionScore(), last:cqTest.lastScore(),
+      hud:cqTest.hudScoreText(), stars:cqTest.overlayStars() };
+  });
+  ok(win.status==='won', 'campaign level 1 won in 2 moves');
+  ok(win.session>0 && win.last && win.last.total===win.session, `HUD run score equals the win total (${win.session})`);
+  ok(win.hud.indexOf(String(win.session))!==-1, 'HUD points row shows the score total (separate from the running-total badge)');
+  ok(win.stars.replace(/[^★]/g,'').length===3, `win overlay shows 3 stars on a tight early solve (got "${win.stars}")`);
+  ok(win.last.isBest===true, 'first clear records a new best');
+  const medal = await p.evaluate(()=>{ cqTest.openPicker(); return cqTest.pickerCellStars(1); });
+  ok(medal===3, `picker shows the 3-star medal for the best run (got ${medal})`);
   await ctx.close();
 }
 

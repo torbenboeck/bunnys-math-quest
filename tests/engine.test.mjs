@@ -7,8 +7,28 @@ const E = extractEngine();
 const {
   INLINE_DICTS, solveLevel, genLevel, genFromDSeed, difficultyParams,
   CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams,
-  genDailyLevel, isLevelUnlocked
+  genDailyLevel, isLevelUnlocked, scoreLevel
 } = E;
+
+/* ---------------- points score (A1) ---------------- */
+test('scoreLevel — deterministic base + efficiency + streak', () => {
+  // base 100 + 40*(maxMoves-moves) + 50*(streak-1)
+  assert.deepEqual(scoreLevel({ maxMoves: 6, moves: 6, streak: 1 }).total, 100);          // no efficiency, no streak
+  assert.equal(scoreLevel({ maxMoves: 6, moves: 4, streak: 1 }).efficiency, 80);           // 2 moves under * 40
+  assert.equal(scoreLevel({ maxMoves: 6, moves: 6, streak: 3 }).streak, 100);              // 50*(3-1)
+  assert.equal(scoreLevel({ maxMoves: 6, moves: 4, streak: 3 }).total, 100 + 80 + 100);    // all three
+  // pure: same inputs → same output
+  assert.deepEqual(scoreLevel({ maxMoves: 5, moves: 3, streak: 2 }), scoreLevel({ maxMoves: 5, moves: 3, streak: 2 }));
+});
+test('scoreLevel — gentler star thresholds apply ONLY to early campaign levels', () => {
+  // 3 of 4 moves used = ratio 0.75. Early (campaign 1-3): 0.75 <= 0.75 → 3 stars.
+  // Main (level 4+, endless, daily): 0.75 > 0.60 but <= 0.85 → 2 stars.
+  assert.equal(scoreLevel({ maxMoves: 4, moves: 3, streak: 1, early: true }).stars, 3, 'early: 3/4 moves = 3★');
+  assert.equal(scoreLevel({ maxMoves: 4, moves: 3, streak: 1, early: false }).stars, 2, 'main: 3/4 moves = 2★');
+  // a tight solve is 3★ in both; a loose solve is never 3★ on a main level
+  assert.equal(scoreLevel({ maxMoves: 10, moves: 5, streak: 1, early: false }).stars, 3, 'main: half the budget = 3★');
+  assert.equal(scoreLevel({ maxMoves: 4, moves: 4, streak: 1, early: true }).stars, 1, 'early: full budget = 1★');
+});
 
 /* ---------------- dictionaries ---------------- */
 test('dictionaries — no Numbers section / numbers key remains', () => {
