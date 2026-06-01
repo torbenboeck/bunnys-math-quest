@@ -43,11 +43,18 @@
 | ui.dailySolved | ✓ Klaret |
 | ui.campaignDone | Rejsen fuldført! |
 | ui.locked | Låst |
+| ui.score | POINT |
+| ui.scoreBase | Basis |
+| ui.scoreFewerMoves | Færre træk |
+| ui.scoreStreakBonus | Stime-bonus |
+| ui.scoreTotal | I alt |
+| ui.newBest | Ny rekord! |
 | tutorial.title | Sådan spiller du |
 | tutorial.move.touch | Tryk på en celle ved siden af mig for at flytte |
 | tutorial.move.pointer | Klik på en celle ved siden af mig — eller brug piletasterne |
 | tutorial.result | Dit tal står på skiltet over kaninen og følger med, når du hopper. Gå på de gule felter for at ændre det. |
 | tutorial.goal | Nå det grønne felt med det rigtige tal — så vinder du! |
+| tutorial.score | Vind for at samle point. Færre træk og hurtige løsninger giver bonus og flere stjerner ★ |
 | tutorial.next | Næste |
 | tutorial.skip | Spring over |
 | tutorial.done | Færdig |

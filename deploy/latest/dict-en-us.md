@@ -43,11 +43,18 @@
 | ui.dailySolved | ✓ Solved |
 | ui.campaignDone | Journey complete! |
 | ui.locked | Locked |
+| ui.score | SCORE |
+| ui.scoreBase | Base |
+| ui.scoreFewerMoves | Fewer moves |
+| ui.scoreStreakBonus | Streak bonus |
+| ui.scoreTotal | Total |
+| ui.newBest | New best! |
 | tutorial.title | How to play |
 | tutorial.move.touch | Tap a cell next to me to move |
 | tutorial.move.pointer | Click a cell next to me — or use the arrow keys |
 | tutorial.result | Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it. |
 | tutorial.goal | Reach the green tile with the right number — and you win! |
+| tutorial.score | Win to earn points. Fewer moves and quick solves earn bonuses and more stars ★ |
 | tutorial.next | Next |
 | tutorial.skip | Skip |
 | tutorial.done | Done |
