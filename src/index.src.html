@@ -9,6 +9,7 @@
     --bg:#0f0f1a; --board:#15151f;
     --floor:#1e1e2e; --floor-border:#2a2a3e; --wall:#0a0a14;
     --start:#3a5a7a; --goal:#5a8a5a; --op:#e8b04a; --op-used:#3a3a44;
+    --quiz:#2c5d88; --quiz-done:#3f7d5a;   /* B4: quiz cell (blue) → solved (teal-green) */
     --text:#e7e7f0; --muted:#9a9ab0; --accent:#e8c84a;
     --cell:80px; --gap:6px;
   }
@@ -157,6 +158,10 @@
   .cell.op{ background:var(--op); color:#2a2208; font-size:calc(var(--cell) * .4); }
   .cell.op.spent{ background:var(--op-used); color:#6a6a74; }
   .cell.op.spent .opsym{ text-decoration:line-through; }
+  /* B4: quiz cell — blue with a "?" while unsolved; teal-green with a "✓" once solved (distinct
+     from the muted operator-spent look). */
+  .cell.quiz{ background:var(--quiz); color:#dcefff; font-size:calc(var(--cell) * .42); font-weight:800; box-shadow:inset 0 0 0 2px rgba(120,200,255,.25); }
+  .cell.quiz.solved{ background:var(--quiz-done); color:#d6ffe6; box-shadow:inset 0 0 0 2px rgba(120,230,170,.3); }
   .cell.flash-red{ animation:flashRed .2s ease; }
   .cell.win{ animation:winPulse .7s ease infinite; }
   @keyframes flashRed{ 0%,100%{ background-color:var(--op); } 45%{ background-color:#c0392b; box-shadow:0 0 16px rgba(192,57,43,.85); } }
@@ -314,6 +319,21 @@
   .hubBtn.primary{ background:#3f6f4a; border-color:#56935f; }
   .hubBtn.primary:hover{ background:#4a8157; }
   .hubBtn:disabled{ opacity:.45; cursor:not-allowed; }
+  /* ---------- quiz modal (B4) ---------- */
+  .quizModal{ width:min(420px, 96vw); text-align:center; }
+  .quizTag{ font-size:11px; letter-spacing:3px; font-weight:800; color:var(--accent); text-transform:uppercase; margin-bottom:8px; }
+  .quizModal h2{ font-size:clamp(22px,6vw,30px); letter-spacing:1px; font-variant-numeric:tabular-nums; margin:0 0 18px; }
+  .quizOptions{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .quizOpt{
+    min-height:52px; border-radius:12px; background:#262636; color:var(--text);
+    border:1px solid #3a3a52; font:inherit; font-size:20px; font-weight:800; cursor:pointer;
+    font-variant-numeric:tabular-nums; transition:background .12s, border-color .12s, transform .1s;
+  }
+  .quizOpt:hover{ background:#32324a; }
+  .quizOpt:active{ transform:scale(.96); }
+  .quizOpt.correct{ background:#3f7d5a; border-color:#5fae7e; color:#eafff1; }
+  .quizOpt.wrong{ background:#a0463e; border-color:#cf6a5e; color:#ffe7e2; }
+  #quizCancel{ margin-top:14px; }
   #pickerToolbar{ display:flex; justify-content:flex-end; margin-bottom:14px; }
   #pickerGrid{ display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; }
   .pcell{
@@ -502,14 +522,24 @@
     </div>
   </div>
 
+  <!-- ===== quiz cell (B4) ===== -->
+  <div id="quizBack" class="modalBack">
+    <div class="modal quizModal">
+      <div id="quizTag" class="quizTag"></div>
+      <h2 id="quizPrompt"></h2>
+      <div id="quizOptions" class="quizOptions"></div>
+      <button id="quizCancel" class="linkBtn"></button>
+    </div>
+  </div>
+
 <script>
 "use strict";
 
 /* ===== embedded dictionaries (content-identical with dict-*.md) ===== */
 const INLINE_DICTS = {
-  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","ui.score":"POINT","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Færre træk","ui.scoreStreakBonus":"Stime-bonus","ui.scoreTotal":"I alt","ui.newBest":"Ny rekord!","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.result":"Dit tal står på skiltet over kaninen og følger med, når du hopper. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.score":"Vind for at samle point. Færre træk og hurtige løsninger giver bonus og flere stjerner ★","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replay":"Vis introduktion igen","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne"} },
-  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","ui.score":"SCORE","ui.scoreBase":"Base","ui.scoreFewerMoves":"Fewer moves","ui.scoreStreakBonus":"Streak bonus","ui.scoreTotal":"Total","ui.newBest":"New best!","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.score":"Win to earn points. Fewer moves and quick solves earn bonuses and more stars ★","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replay":"Show intro again","tutorial.replayConfirm":"Intro will show next time you start the Campaign"} },
-  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Ebenen","ui.modeDaily":"Heutige Ebene","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","ui.score":"PUNKTE","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Weniger Züge","ui.scoreStreakBonus":"Serien-Bonus","ui.scoreTotal":"Gesamt","ui.newBest":"Neuer Rekord!","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.result":"Deine Zahl steht auf dem Schild über dem Hasen und folgt dir beim Hüpfen. Tritt auf die gelben Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.score":"Gewinne, um Punkte zu sammeln. Weniger Züge und schnelle Lösungen bringen Boni und mehr Sterne ★","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replay":"Anleitung neu zeigen","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt"} }
+  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","ui.score":"POINT","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Færre træk","ui.scoreStreakBonus":"Stime-bonus","ui.scoreTotal":"I alt","ui.newBest":"Ny rekord!","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.result":"Dit tal står på skiltet over kaninen og følger med, når du hopper. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.score":"Vind for at samle point. Færre træk og hurtige løsninger giver bonus og flere stjerner ★","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replay":"Vis introduktion igen","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne","quiz.title":"Quiz","quiz.prompt":"Hvad er {q}?","quiz.cancel":"Luk","ui.scoreQuiz":"Quiz-bonus"} },
+  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","ui.score":"SCORE","ui.scoreBase":"Base","ui.scoreFewerMoves":"Fewer moves","ui.scoreStreakBonus":"Streak bonus","ui.scoreTotal":"Total","ui.newBest":"New best!","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.score":"Win to earn points. Fewer moves and quick solves earn bonuses and more stars ★","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replay":"Show intro again","tutorial.replayConfirm":"Intro will show next time you start the Campaign","quiz.title":"Quiz","quiz.prompt":"What is {q}?","quiz.cancel":"Close","ui.scoreQuiz":"Quiz bonus"} },
+  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Ebenen","ui.modeDaily":"Heutige Ebene","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","ui.score":"PUNKTE","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Weniger Züge","ui.scoreStreakBonus":"Serien-Bonus","ui.scoreTotal":"Gesamt","ui.newBest":"Neuer Rekord!","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.result":"Deine Zahl steht auf dem Schild über dem Hasen und folgt dir beim Hüpfen. Tritt auf die gelben Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.score":"Gewinne, um Punkte zu sammeln. Weniger Züge und schnelle Lösungen bringen Boni und mehr Sterne ★","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replay":"Anleitung neu zeigen","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt","quiz.title":"Quiz","quiz.prompt":"Was ist {q}?","quiz.cancel":"Schließen","ui.scoreQuiz":"Quiz-Bonus"} }
 };
 
 /* ===== engine: BFS solver + seeded procedural generator (shared) ===== */
@@ -538,16 +568,23 @@ function solveLevel(level, opts){
     else if(c==="G") goal={x,y};
     else if(opRe.test(c)){ opBit[x+","+y]=nbits; opInfo[x+","+y]={op:c[0], n:parseInt(c.slice(1),10)}; nbits++; }
   }
-  if(!start||!goal || nbits>24) return {solvable:false, minMoves:null, solutionCount:0};
-  const isWall=(x,y)=> x<0||y<0||x>=N||y>=N || layout[y][x]==="#";
+  // B2: required quiz cells get bits in a parallel "quiz mask" — the goal is a win only when every
+  // required quiz has been visited (the solver assumes any visited quiz can be answered correctly).
+  const quizzes = level.quizzes || {};
+  const quizBit={}; let qbits=0;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    if(isQuizTok(layout[y][x])){ const k=x+","+y; if(quizzes[k] && quizzes[k].required) quizBit[k]=qbits++; }
+  }
+  if(!start||!goal || nbits>24 || qbits>8) return {solvable:false, minMoves:null, solutionCount:0};
+  const isWall=(x,y)=> x<0||y<0||x>=N||y>=N || layout[y][x]==="#";   // "Q" is not "#" → quiz cells are passable
   const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
   const VMAX=110, VMIN=-5;  // tight band: a path to a 2..100 target never needs values far outside it
-  const MASKS = 1<<nbits;   // numeric state key: mask + MASKS*((value-VMIN) + 116*cellIndex) — far faster than strings
+  const MASKS = 1<<nbits, QMASKS = 1<<qbits, allQuiz = QMASKS-1;
+  // numeric state key: opMask + MASKS*(quizMask + QMASKS*((value-VMIN) + 116*cellIndex)) — faster than strings
   const goalC = goal.y*N + goal.x;
-  const visited=new Set([0*MASKS]);  // start key recomputed below; seed with start
-  visited.clear();
-  visited.add(((level.startValue - VMIN) + 116*(start.y*N+start.x)) * MASKS);
-  const queue=[{x:start.x,y:start.y,value:level.startValue,mask:0,moves:0}]; let head=0;
+  const visited=new Set();
+  visited.add((0 + QMASKS*((level.startValue - VMIN) + 116*(start.y*N+start.x))) * MASKS);
+  const queue=[{x:start.x,y:start.y,value:level.startValue,mask:0,quiz:0,moves:0}]; let head=0;
   let minMoves=null, solutionCount=0; const winMasks=new Set(); let nseen=0;
   while(head<queue.length){
     const s=queue[head++];
@@ -557,28 +594,30 @@ function solveLevel(level, opts){
       if(isWall(nx,ny)) continue;
       const ck=nx+","+ny;
       const bit=opBit[ck];
-      let nval=s.value, nmask=s.mask;
+      let nval=s.value, nmask=s.mask, nquiz=s.quiz;
       if(bit!==undefined && (s.mask & (1<<bit))===0){
         const op=opInfo[ck].op, n=opInfo[ck].n;
         if(op==="/" && (s.value % n !== 0)) continue;
         nval = op==="+"?s.value+n : op==="-"?s.value-n : op==="*"?s.value*n : s.value/n;
         nmask = s.mask | (1<<bit);
       }
+      const qb=quizBit[ck];
+      if(qb!==undefined) nquiz = s.quiz | (1<<qb);   // visiting a required quiz cell solves it (value unchanged)
       if(nval>VMAX || nval<VMIN) continue;
-      // goal-lock: the goal cell is impassable unless the bunny's value matches the target.
-      if(ny*N+nx===goalC && nval!==target) continue;
-      const key = nmask + MASKS*((nval - VMIN) + 116*(ny*N+nx));
+      // goal-lock: the goal is impassable unless the value matches the target AND all required quizzes are solved.
+      if(ny*N+nx===goalC && (nval!==target || nquiz!==allQuiz)) continue;
+      const key = nmask + MASKS*(nquiz + QMASKS*((nval - VMIN) + 116*(ny*N+nx)));
       if(visited.has(key)) continue;
       visited.add(key);
       const moves=s.moves+1;
-      if(ny*N+nx===goalC && nval===target){
+      if(ny*N+nx===goalC && nval===target && nquiz===allQuiz){
         if(minMoves===null) minMoves=moves;
         if(!winMasks.has(nmask)){ winMasks.add(nmask); solutionCount++; }
         if(stopFirst) return {solvable:true, minMoves, solutionCount:1};
         if(enough && solutionCount>=enough) return {solvable:true, minMoves, solutionCount};
         continue;
       }
-      queue.push({x:nx,y:ny,value:nval,mask:nmask,moves});
+      queue.push({x:nx,y:ny,value:nval,mask:nmask,quiz:nquiz,moves});
       // deterministic work cap (numeric-key BFS is fast; same level always truncates identically)
       if((++nseen & 16383)===0 && visited.size>120000) return {solvable:minMoves!==null, minMoves, solutionCount, truncated:true};
     }
@@ -664,6 +703,18 @@ function generateCore(params, seed){
     const layout=[]; for(let y=0;y<N;y++){ const r=[]; for(let x=0;x<N;x++) r.push("?"); layout.push(r); }
     for(let i=0;i<path.length;i++){ const c=path[i];
       layout[c.y][c.x] = i===0 ? "S" : i===path.length-1 ? "G" : (opAt[i]||"."); }
+    // B3: place required quiz cell(s) on the solution path (campaign only; params.nQuizzes>0). They
+    // sit on a path cell WITHOUT an operator (a quiz doesn't change the bunny's value), so the
+    // natural route already visits them — the level stays solvable with the quiz on (validated by
+    // solveLevel below). Placed before decoys/walls so those passes (which only fill "?") skip "Q".
+    const quizzes={};
+    if(params.nQuizzes>0){
+      const cand=[]; for(let i=1;i<path.length-1;i++) if(!opAt[i]) cand.push(i);
+      for(let i=cand.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); const t=cand[i]; cand[i]=cand[j]; cand[j]=t; }
+      const want=Math.min(params.nQuizzes, cand.length);
+      for(let k=0;k<want;k++){ const c=path[cand[k]]; layout[c.y][c.x]="Q"; quizzes[c.x+","+c.y]={required:true}; }
+      if(Object.keys(quizzes).length === 0) continue;   // wanted a quiz but no operator-free path cell → retry this attempt
+    }
     let placed=0, tries=0;
     while(placed<params.nDecoys && tries<300){ tries++;
       const x=Math.floor(rng()*N), y=Math.floor(rng()*N);
@@ -674,7 +725,8 @@ function generateCore(params, seed){
     for(let y=0;y<N;y++)for(let x=0;x<N;x++) if(layout[y][x]==="?") layout[y][x] = rng()<wallP ? "#" : ".";
     reachableCleanup(layout, N);
     const pathMoves=path.length-1;
-    const level={gridSize:N, layout, startValue, target, maxMoves: pathMoves+params.slack+8};
+    // quizzes + quizSeed ride on the level; runtime genQuizQuestion uses (cell, attempt, levelId, quizSeed).
+    const level={gridSize:N, layout, startValue, target, maxMoves: pathMoves+params.slack+8, quizzes, quizSeed: seed>>>0};
     const r=solveLevel(level, {stopFirst:true});
     if(!r.solvable) continue;
     if(r.minMoves < Math.max(minLen, N)) continue; // must use the board, not a trivial shortcut
@@ -697,7 +749,7 @@ function fallbackLevel(params, seed){
   const want=Math.max(1, Math.min(params.nOps, 3));
   const positions=[]; for(let i=1;i<=want;i++) positions.push(Math.floor(path.length*i/(want+1)));
   for(const pos of positions){ const c=path[pos]; if(c&&layout[c.y][c.x]==="."){ const add=2+Math.floor(rng()*4); if(val+add<=100){ layout[c.y][c.x]="+"+add; val+=add; } } }
-  const level={gridSize:N, layout, startValue, target:val, maxMoves:(path.length-1)+4};
+  const level={gridSize:N, layout, startValue, target:val, maxMoves:(path.length-1)+4, quizzes:{}, quizSeed: seed>>>0};
   const r=solveLevel(level,{stopFirst:true});
   level.maxMoves=(r.minMoves||(path.length-1))+(params.slack||3);
   return level;
@@ -735,10 +787,13 @@ function campaignParams(n){
   // multi-path is the default for campaign levels 2..30 (feasible once there are >=3 operators);
   // level 1 stays gentle single-path, and level 2 is a fixed multi-path intro (see genCampaignLevel).
   p.minSolutionPaths = ((n>=3 && n<=30) || (p.nOps>=3 && p.grid<=6)) ? 2 : 1;
+  // B3: quiz cells are sparse and Campaign-only — none on the onboarding levels 1–7, first at
+  // level 8, then ~every 4th level. Endless/daily params never set nQuizzes (no quizzes there).
+  p.nQuizzes = (n >= 8 && n % 4 === 0) ? 1 : 0;
   return p;
 }
 function campaignSeed(n, salt){ return (Math.imul(((salt>>>0) ^ Math.imul(n|0, 0x9e3779b9))>>>0, 2654435761) + (n|0)) >>> 0; }
-function cloneLevel(L){ return {gridSize:L.gridSize, startValue:L.startValue, target:L.target, maxMoves:L.maxMoves, layout:L.layout.map(r=>r.slice())}; }
+function cloneLevel(L){ return {gridSize:L.gridSize, startValue:L.startValue, target:L.target, maxMoves:L.maxMoves, layout:L.layout.map(r=>r.slice()), quizzes: L.quizzes ? Object.assign({}, L.quizzes) : {}, quizSeed: L.quizSeed}; }
 // Tutorial-friendly fixed intro levels (deterministic, salt-independent):
 //   level 1 — gentle 4x4, single + operator, solvable in 2 moves.
 //   level 2 — 4x4 multi-path: reach 4 via {+3} (one step) OR {+1,+2} (two steps).
@@ -773,6 +828,7 @@ function isLevelUnlocked(n, prog){ if(n<=1) return true; const c=(prog&&prog.com
 const SCORE_BASE = 100;                 // flat award for any win
 const SCORE_EFF_PER_MOVE = 40;          // bonus for each move finished under the budget
 const SCORE_STREAK_PER_STEP = 50;       // bonus per consecutive win beyond the first
+const SCORE_QUIZ_BONUS = 60;            // points for solving a quiz cell (B4; folds into the level total)
 const STAR_3_RATIO = 0.60, STAR_2_RATIO = 0.85;             // main levels: stars by moves/maxMoves
 const STAR_3_RATIO_EARLY = 0.75, STAR_2_RATIO_EARLY = 0.90; // gentler bands for tutorial levels (campaign 1-3)
 // Pure + deterministic so it is unit-testable. `streak` = consecutive wins INCLUDING this one.
@@ -792,6 +848,54 @@ function scoreLevel(opts){
   const t2 = early ? STAR_2_RATIO_EARLY : STAR_2_RATIO;
   const stars = ratio <= t3 ? 3 : ratio <= t2 ? 2 : 1;       // a win is always >= 1 star
   return { base, efficiency, streak: streakBonus, total, stars };
+}
+/* ---- Quiz cells (B1): generative, deterministic multiple-choice questions ----
+   A quiz cell is the token "Q" in level.layout; level.quizzes["x,y"] = { required: bool }.
+   Required quiz cells gate the win (see solveLevel's quiz bitmask). Questions are GENERATED,
+   not authored: genQuizQuestion is pure + deterministic so it is unit-testable and the wrong-
+   answer loop can produce a fresh-but-reproducible question per attempt. */
+function isQuizTok(t){ return t === "Q"; }
+// Curriculum by campaign level → {a, b, op} with an integer answer.
+function quizOperands(levelId, rng){
+  const ri = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+  const lvl = levelId | 0;
+  if(lvl <= 10){ const a = ri(1, 8); return { a, b: ri(1, Math.max(1, 10 - a)), op: "+" }; }   // addition within 1–10
+  if(lvl <= 15){ const a = ri(2, 20); return { a, b: ri(1, a - 1), op: "-" }; }                 // subtraction within 1–20
+  if(lvl <= 25){ return { a: ri(2, 5), b: ri(2, 9), op: "*" }; }                                // ×tables 2–5
+  if(lvl <= 50){                                                                                 // mixed +/− up to 50
+    if(rng() < 0.5){ const a = ri(5, 45); return { a, b: ri(1, 50 - a), op: "+" }; }
+    const a = ri(5, 50); return { a, b: ri(1, a - 1), op: "-" };
+  }
+  const r = rng();                                                                               // 51–100: ×6–10, ÷, mixed
+  if(r < 0.4){ return { a: ri(6, 10), b: ri(2, 9), op: "*" }; }
+  if(r < 0.7){ const b = ri(2, 9), q = ri(2, 9); return { a: b * q, b, op: "/" }; }              // clean division
+  if(rng() < 0.5){ const a = ri(10, 40); return { a, b: ri(5, 40), op: "+" }; }
+  const a = ri(20, 50); return { a, b: ri(1, a - 1), op: "-" };
+}
+function quizAnswer(a, b, op){ return op === "+" ? a + b : op === "-" ? a - b : op === "*" ? a * b : a / b; }
+function quizSym(op){ return op === "*" ? "×" : op === "/" ? "÷" : op; }
+function genQuizQuestion(cellId, attemptNumber, levelId, rngSeed){
+  // deterministic seed from (rngSeed, cellId, attemptNumber, levelId) — FNV-ish mix into makeRng
+  let h = (rngSeed >>> 0) ^ 0x9e3779b9;
+  const s = String(cellId);
+  for(let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+  h = Math.imul(h ^ ((attemptNumber | 0) + 1), 16777619) >>> 0;
+  h = Math.imul(h ^ ((levelId | 0) + 1), 16777619) >>> 0;
+  const rng = makeRng(h >>> 0);
+  const { a, b, op } = quizOperands(levelId, rng);
+  const ans = quizAnswer(a, b, op);
+  // plausible distractors: off-by-one/two, operation confusion, neighbour tables (never absurd)
+  const pool = [ans + 1, ans - 1, ans + 2, ans - 2];
+  if(op === "+") pool.push(Math.abs(a - b), a + b + 1);
+  else if(op === "-") pool.push(a + b, Math.abs(a - b) + 1);
+  else if(op === "*") pool.push(a * (b + 1), a * (b - 1), a * b + a, a * b + b);
+  else pool.push(a / b + 1, a / b - 1, b, a - b);
+  for(let i = pool.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+  const opts = [ans];
+  for(const d of pool){ if(opts.length >= 4) break; if(d >= 0 && opts.indexOf(d) === -1) opts.push(d); }
+  for(let pad = ans + 3; opts.length < 4; pad++) if(pad >= 0 && opts.indexOf(pad) === -1) opts.push(pad);
+  for(let i = opts.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); const t = opts[i]; opts[i] = opts[j]; opts[j] = t; }
+  return { text: a + " " + quizSym(op) + " " + b, options: opts, correctIndex: opts.indexOf(ans) };
 }
 // @@ENGINE_END@@
 
@@ -832,7 +936,9 @@ const gameState = {
   status: "playing",
   facing: "R", facingDeg: 0, rotations: 0,
   device: "pointer",
-  sessionScore: 0, streak: 0, lastScore: null   // A1: points score for the current run (separate from `value`)
+  sessionScore: 0, streak: 0, lastScore: null,   // A1: points score for the current run (separate from `value`)
+  // B4: quiz-cell interaction state
+  quizSolved: new Set(), quizBonus: 0, quizOpen: false, quizCell: null, quizPending: null, quizAttempt: 0, quizQuestion: null, quizTimer: null
 };
 function detectDevice(){
   try{ return (window.matchMedia && window.matchMedia("(pointer:coarse)").matches) ? "touch" : "pointer"; }
@@ -882,6 +988,12 @@ const elNameBack = document.getElementById("nameBack");
 const elNamePrompt = document.getElementById("namePrompt");
 const elNameInput = document.getElementById("nameInput");
 const elNameOk = document.getElementById("nameOk");
+// quiz modal (B4)
+const elQuizBack = document.getElementById("quizBack");
+const elQuizTag = document.getElementById("quizTag");
+const elQuizPrompt = document.getElementById("quizPrompt");
+const elQuizOptions = document.getElementById("quizOptions");
+const elQuizCancel = document.getElementById("quizCancel");
 
 let cells = [];
 
@@ -1227,6 +1339,7 @@ function buildBoard(){
       else if(tok === "S") type = "start";
       else if(tok === "G") type = "goal";
       else if(isOpTok(tok)){ type = "op"; op = parseOp(tok); }
+      else if(isQuizTok(tok)) type = "quiz";
       if(type === "floor") c.classList.add("floor");
       else if(type === "wall") c.classList.add("wall");
       else if(type === "start"){ c.classList.add("start"); const l = document.createElement("span"); l.className = "lbl"; c.appendChild(l); }
@@ -1235,6 +1348,7 @@ function buildBoard(){
         const g = document.createElement("span"); g.className = "goalNum"; g.textContent = String(lvl.target); c.appendChild(g);
       }
       else if(type === "op"){ c.classList.add("op"); const s = document.createElement("span"); s.className = "opsym"; s.textContent = op.display; c.appendChild(s); }
+      else if(type === "quiz"){ c.classList.add("quiz"); const s = document.createElement("span"); s.className = "quizMark"; s.textContent = "?"; c.appendChild(s); }   // B4
       row.push({ el: c, type, op, x, y });
       elBoard.appendChild(c);
     }
@@ -1281,6 +1395,7 @@ function renderCells(){
       const c = cells[y][x];
       if(c.type === "start") c.el.querySelector(".lbl").textContent = t("ui.startCell");
       else if(c.type === "op") c.el.classList.toggle("spent", gameState.spent.has(x + "," + y));
+      else if(c.type === "quiz"){ const solved = gameState.quizSolved.has(x + "," + y); c.el.classList.toggle("solved", solved); c.el.querySelector(".quizMark").textContent = solved ? "✓" : "?"; }   // B4
     }
 }
 // Goal-lock visual state (P3): vibrant green + pulse when the running value matches the
@@ -1364,6 +1479,7 @@ function renderOverlayScore(){
   let html = '<div class="row"><span>' + t("ui.scoreBase") + '</span><b>' + fmtScore(sc.base) + '</b></div>';
   if(sc.efficiency > 0) html += '<div class="row"><span>' + t("ui.scoreFewerMoves") + '</span><b>+' + fmtScore(sc.efficiency) + '</b></div>';
   if(sc.streak > 0) html += '<div class="row"><span>' + t("ui.scoreStreakBonus") + '</span><b>+' + fmtScore(sc.streak) + '</b></div>';
+  if(sc.quiz > 0) html += '<div class="row"><span>' + t("ui.scoreQuiz") + '</span><b>+' + fmtScore(sc.quiz) + '</b></div>';   // B4
   html += '<div class="row total"><span>' + t("ui.scoreTotal") + '</span><b>' + fmtScore(sc.total) + '</b></div>';
   if(sc.isBest) html += '<div class="newbest">★ ' + t("ui.newBest") + '</div>';
   elOverlayScore.innerHTML = html;
@@ -1399,6 +1515,11 @@ function loadLevelRef(ref){
   gameState.value = lvl.startValue;
   gameState.moves = 0;
   gameState.spent = new Set();
+  // B4: reset quiz state for the new level (clear any pending answer-flash timer first)
+  if(gameState.quizTimer){ clearTimeout(gameState.quizTimer); gameState.quizTimer = null; }
+  gameState.quizSolved = new Set(); gameState.quizBonus = 0;
+  gameState.quizOpen = false; gameState.quizCell = null; gameState.quizPending = null; gameState.quizAttempt = 0; gameState.quizQuestion = null;
+  hideQuiz();
   gameState.status = "playing";
   gameState.facing = "R"; gameState.facingDeg = 0; gameState.rotations = 0;
   let start = { x: 0, y: 0 }, goal = { x: 0, y: 0 };
@@ -1496,13 +1617,25 @@ function applyFacing(dir, force){
 // A cell is blocked for movement if it is a wall, or the goal while the bunny's
 // value doesn't yet match the target (goal-lock). Division-by-non-divisor is handled
 // separately in move() so it can flash the operator red.
+// B4: quiz helpers — a required, not-yet-solved quiz cell must be answered before the bunny enters.
+function requiredQuizAt(gs, x, y){
+  const lvl = gs.level; if(!lvl || lvl.layout[y][x] !== "Q") return false;
+  const q = lvl.quizzes && lvl.quizzes[x + "," + y]; return !!(q && q.required);
+}
+function quizUnsolved(gs, x, y){ return requiredQuizAt(gs, x, y) && !gs.quizSolved.has(x + "," + y); }
+function allRequiredQuizzesSolved(gs){
+  const qz = (gs.level && gs.level.quizzes) || {};
+  for(const k in qz){ if(qz[k].required && !gs.quizSolved.has(k)) return false; }
+  return true;
+}
 function isMoveBlocked(tok, gs){
   if(tok === "#") return true;
-  if(tok === "G" && gs.value !== gs.level.target) return true;
+  // goal-lock: impassable unless the running total matches the target AND all required quizzes are solved.
+  if(tok === "G" && (gs.value !== gs.level.target || !allRequiredQuizzesSolved(gs))) return true;
   return false;
 }
 function move(dx, dy){
-  if(tutorialOpen) return;                                   // bubbles teach controls; block play until dismissed
+  if(tutorialOpen || gameState.quizOpen) return;             // bubbles/quiz modal block play until dismissed
   if(gameState.status !== "playing" || screen !== "game") return;
   const n = gameState.level.gridSize;
   const nx = gameState.px + dx, ny = gameState.py + dy;
@@ -1510,6 +1643,9 @@ function move(dx, dy){
   if(nx < 0 || ny < 0 || nx >= n || ny >= n){ shake(); return; }
   const tok = gameState.level.layout[ny][nx];
   if(isMoveBlocked(tok, gameState)){ shake(); return; }
+  // B4: stepping toward an unsolved required quiz opens the modal and DEFERS the move — the bunny
+  // stays put, no move is consumed, no streak change. She enters only after a correct answer.
+  if(quizUnsolved(gameState, nx, ny)){ applyFacing(dir); render(); openQuiz(nx, ny, { dx, dy }); return; }
   const key = nx + "," + ny;
   const activeOp = isOpTok(tok) && !gameState.spent.has(key);
   if(activeOp){
@@ -1544,6 +1680,8 @@ function onWin(){
   gameState.streak = (gameState.streak | 0) + 1;
   const early = ref.mode === "campaign" && ref.n <= 3;   // gentler star bands for the tutorial levels
   const sc = scoreLevel({ maxMoves: gameState.level.maxMoves, moves: gameState.moves, streak: gameState.streak, early });
+  sc.quiz = gameState.quizBonus | 0;     // B4: quiz bonuses earned this level fold into the win total
+  sc.total += sc.quiz;
   gameState.sessionScore = (gameState.sessionScore | 0) + sc.total;
   sc.isBest = recordBest(ref, sc);
   gameState.lastScore = sc;
@@ -1572,8 +1710,77 @@ function markDailySolved(){
 }
 function dailySolvedToday(){ return daily.date === todayStr(); }
 
+/* ---- quiz cell interaction (B4) ---- */
+function openQuiz(x, y, pending){
+  gameState.quizOpen = true;
+  gameState.quizCell = { x, y };
+  gameState.quizPending = pending;
+  gameState.quizAttempt = 0;
+  renderQuiz();
+  elQuizBack.classList.add("show");
+}
+function renderQuiz(){
+  gameState.quizTimer = null;
+  if(!gameState.quizOpen || !gameState.quizCell) return;   // dismissed / level-changed during the flash window
+  const { x, y } = gameState.quizCell;
+  const levelId = gameState.ref.mode === "campaign" ? gameState.ref.n : 0;
+  const seed = (gameState.level.quizSeed >>> 0) || 0;
+  const q = genQuizQuestion(x + "," + y, gameState.quizAttempt, levelId, seed);
+  gameState.quizQuestion = q;
+  elQuizTag.textContent = t("quiz.title");
+  elQuizPrompt.textContent = t("quiz.prompt").replace("{q}", q.text);
+  elQuizCancel.textContent = t("quiz.cancel");
+  elQuizOptions.innerHTML = "";
+  q.options.forEach((opt, i) => {
+    const b = document.createElement("button");
+    b.className = "quizOpt"; b.type = "button"; b.textContent = String(opt);
+    b.addEventListener("click", () => answerQuiz(i));
+    elQuizOptions.appendChild(b);
+  });
+}
+function answerQuiz(idx){
+  if(!gameState.quizOpen || gameState.quizQuestion == null) return;   // null question = a flash is in progress → locked
+  const q = gameState.quizQuestion;
+  gameState.quizQuestion = null;             // LOCK input for both branches until the flash resolves
+  clearTimeout(gameState.quizTimer);
+  const btn = elQuizOptions.children[idx];
+  if(idx === q.correctIndex){
+    if(btn) btn.classList.add("correct");
+    gameState.quizTimer = setTimeout(completeQuiz, 240);
+  } else {
+    if(btn) btn.classList.add("wrong");      // wrong = no move, no streak change; a fresh question follows
+    gameState.quizAttempt += 1;
+    gameState.quizTimer = setTimeout(renderQuiz, 320);   // renderQuiz repopulates quizQuestion → re-enables input
+  }
+}
+function completeQuiz(){
+  gameState.quizTimer = null;
+  if(!gameState.quizCell) return;            // level changed during the flash → nothing to complete
+  const { x, y } = gameState.quizCell, key = x + "," + y;
+  if(!gameState.quizSolved.has(key)){        // idempotent: award the bonus once per cell
+    gameState.quizSolved.add(key);
+    gameState.quizBonus = (gameState.quizBonus | 0) + SCORE_QUIZ_BONUS;   // folds into the level total at onWin
+  }
+  const pending = gameState.quizPending;
+  closeQuiz();
+  if(pending) move(pending.dx, pending.dy);   // now the bunny enters the (solved) quiz cell
+}
+function cancelQuiz(){ closeQuiz(); render(); }   // bunny stays put, quiz unsolved + revisitable, no penalty
+function closeQuiz(){
+  if(gameState.quizTimer){ clearTimeout(gameState.quizTimer); gameState.quizTimer = null; }
+  gameState.quizOpen = false; gameState.quizCell = null; gameState.quizPending = null;
+  gameState.quizAttempt = 0; gameState.quizQuestion = null;
+  hideQuiz();
+}
+function hideQuiz(){ if(elQuizBack) elQuizBack.classList.remove("show"); }
+
 document.addEventListener("keydown", (e) => {
   if(nameOpen) return;
+  if(gameState.quizOpen){   // B4: Esc cancels (no penalty); number keys 1–4 pick an option
+    if(e.key === "Escape"){ e.preventDefault(); cancelQuiz(); }
+    else if(/^[1-4]$/.test(e.key)){ e.preventDefault(); answerQuiz(parseInt(e.key, 10) - 1); }
+    return;
+  }
   if(tutorialOpen){ if(e.key === "Enter" || e.key === " "){ e.preventDefault(); tutorialAdvance(); } return; }
   if(e.key === "Escape"){
     if(pickerOpen) closePicker();
@@ -1588,6 +1795,7 @@ document.addEventListener("keydown", (e) => {
   e.preventDefault();
   move(DIRS[dir][0], DIRS[dir][1]);
 });
+elQuizCancel.addEventListener("click", cancelQuiz);   // B4: dismiss quiz, no penalty
 /* tap/click an adjacent cell (Manhattan distance 1) to move there; ignore non-adjacent */
 elBoard.addEventListener("click", (e) => {
   if(screen !== "game" || gameState.status !== "playing") return;
@@ -1910,6 +2118,20 @@ window.cqTest = {
   lastScore(){ return gameState.lastScore; },                            // A1/A3: last win's breakdown
   hudScoreText(){ return elHudScore.textContent; },                      // A2: HUD points row text
   overlayStars(){ return elOverlayStars.textContent; },                  // A3: win star band
+  // B4: quiz cell hooks
+  quizOpen(){ return gameState.quizOpen; },
+  quizText(){ return gameState.quizQuestion ? gameState.quizQuestion.text : null; },
+  quizPromptText(){ return elQuizPrompt.textContent; },
+  quizOptionCount(){ return elQuizOptions.children.length; },
+  quizCorrectIndex(){ return gameState.quizQuestion ? gameState.quizQuestion.correctIndex : -1; },
+  quizPick(idx){ answerQuiz(idx); },
+  quizPickCorrect(){ const q = gameState.quizQuestion; if(q) answerQuiz(q.correctIndex); },
+  quizPickWrong(){ const q = gameState.quizQuestion; if(q) answerQuiz((q.correctIndex + 1) % q.options.length); },
+  quizCancel(){ cancelQuiz(); },
+  quizSolvedCount(){ return gameState.quizSolved.size; },
+  quizCellSolved(x, y){ return gameState.quizSolved.has(x + "," + y); },
+  quizBonus(){ return gameState.quizBonus | 0; },
+  quizAttempt(){ return gameState.quizAttempt | 0; },
   progress(){ return progress; },
   daily(){ return daily; }
 };

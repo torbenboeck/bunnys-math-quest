@@ -55,11 +55,22 @@ for(const ph of phones){
   note(m.scrollW <= m.innerW + 1, `no horizontal overflow: scrollW ${m.scrollW} vs innerW ${m.innerW}`);
   note(m.icon.width >= 44 && m.icon.height >= 44, `corner icon is a >=44px touch target (${m.icon.width.toFixed(0)}x${m.icon.height.toFixed(0)})`);
 
-  // 3) play a level via TAP-TO-MOVE on adjacent cells
+  // 3) play a level via TAP-TO-MOVE on adjacent cells (n=8 is a quiz level — also covers touch quiz)
   const L1 = await p.evaluate(()=>{ const r={mode:'campaign',n:8}; const lv=getLevel(r); loadLevelRef(r); return lv; });
-  for(const mc of bfsPath(L1)) await tapDir(p, mc);
+  let sawQuiz=false;
+  for(const mc of bfsPath(L1)){
+    await tapDir(p, mc);
+    let guard=0;
+    while(await p.evaluate(()=>window.cqTest.quizOpen()) && guard++<8){
+      sawQuiz=true;
+      const ci = await p.evaluate(()=>window.cqTest.quizCorrectIndex());
+      await p.locator('#quizOptions .quizOpt').nth(ci).tap();   // real touch on the correct option
+      await p.waitForTimeout(300);
+    }
+  }
   const r1 = await p.evaluate(()=>({cls:document.getElementById('overlay').className, fig:+document.getElementById('figureNum').textContent}));
   note(r1.cls.includes('win') && r1.fig===L1.target, `tap-to-move playthrough won (fig ${r1.fig}/${L1.target})`);
+  note(sawQuiz, 'quiz modal appeared and was solved by tapping an option on touch (B4)');
 
   // 4) non-adjacent tap is ignored (no path-finding)
   const ignored = await p.evaluate(()=>{

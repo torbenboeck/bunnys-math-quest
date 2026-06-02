@@ -60,3 +60,7 @@
 | tutorial.done | Fertig |
 | tutorial.replay | Anleitung neu zeigen |
 | tutorial.replayConfirm | Anleitung wird beim nächsten Start der Kampagne gezeigt |
+| quiz.title | Quiz |
+| quiz.prompt | Was ist {q}? |
+| quiz.cancel | Schließen |
+| ui.scoreQuiz | Quiz-Bonus |

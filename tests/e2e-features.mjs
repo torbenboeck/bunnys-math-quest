@@ -594,6 +594,93 @@ function bfsPath(L){
   await ctx.close();
 }
 
+/* ---------- 22. quiz cells: path-gate, forgiving, generative (B1–B4) ---------- */
+{
+  console.log('\n[22] quiz cells: open/defer, forgiving-wrong, correct-enter, goal-lock, cancel');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  const L = { gridSize:4, startValue:2, target:5, maxMoves:12, quizSeed:123,
+    layout:[['S','Q','+3','G'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']],
+    quizzes:{ '1,0':{ required:true } } };
+  const load = ()=>p.evaluate(L=>cqTest.loadLevel(L), L);
+
+  await load();
+  await p.evaluate(()=>cqTest.move('R'));   // step toward the quiz cell
+  const open = await p.evaluate(()=>({ open:cqTest.quizOpen(), px:gameState.px, moves:gameState.moves, opts:cqTest.quizOptionCount(), prompt:cqTest.quizPromptText() }));
+  ok(open.open===true, 'stepping toward a quiz opens the modal');
+  ok(open.px===0 && open.moves===0, 'bunny does not move and no move is consumed while the quiz is open');
+  ok(open.opts>=3 && open.opts<=4 && /\d/.test(open.prompt), 'modal shows the question with 3–4 options');
+
+  await p.evaluate(()=>cqTest.quizPickWrong());
+  await p.waitForTimeout(420);
+  const wrong = await p.evaluate(()=>({ open:cqTest.quizOpen(), attempt:cqTest.quizAttempt(), px:gameState.px, moves:gameState.moves }));
+  ok(wrong.open===true && wrong.attempt===1, 'a wrong answer keeps the modal open and regenerates (attempt+1)');
+  ok(wrong.px===0 && wrong.moves===0, 'a wrong answer costs no move and no streak (forgiving)');
+
+  await p.evaluate(()=>cqTest.quizPickCorrect());
+  await p.waitForTimeout(340);
+  const correct = await p.evaluate(()=>({ open:cqTest.quizOpen(), px:gameState.px, solved:cqTest.quizCellSolved(1,0), bonus:cqTest.quizBonus(), moves:gameState.moves }));
+  ok(correct.open===false && correct.px===1 && correct.solved===true, 'a correct answer enters the cell and marks the quiz solved');
+  ok(correct.bonus>0 && correct.moves===1, 'solving awards a quiz bonus; entering the cell counts as one move');
+
+  await p.evaluate(()=>{ cqTest.move('R'); cqTest.move('R'); });   // +3 → value 5, then G
+  const won = await p.evaluate(()=>({ status:gameState.status, quiz:cqTest.lastScore() && cqTest.lastScore().quiz }));
+  ok(won.status==='won' && won.quiz>0, 'level won with the quiz solved; quiz bonus folds into the win total');
+
+  // goal-lock: route to +3 (value 5) WITHOUT solving the quiz, then try the goal → blocked
+  await load();
+  await p.evaluate(()=>{ ['D','R','R','U'].forEach(d=>cqTest.move(d)); });
+  const atOp = await p.evaluate(()=>({ val:gameState.value, solved:cqTest.quizSolvedCount(), px:gameState.px }));
+  await p.evaluate(()=>cqTest.move('R'));
+  const blocked = await p.evaluate(()=>({ status:gameState.status, px:gameState.px }));
+  ok(atOp.val===5 && atOp.solved===0, 'routed to value 5 without solving the required quiz');
+  ok(blocked.status==='playing' && blocked.px===2, 'goal is locked while a required quiz is unsolved');
+
+  // cancel: open the quiz then dismiss → bunny stays, quiz unsolved, no penalty
+  await load();
+  await p.evaluate(()=>cqTest.move('R'));
+  await p.evaluate(()=>cqTest.quizCancel());
+  const cancelled = await p.evaluate(()=>({ open:cqTest.quizOpen(), px:gameState.px, solved:cqTest.quizCellSolved(1,0) }));
+  ok(cancelled.open===false && cancelled.px===0 && cancelled.solved===false, 'cancel leaves the bunny put with the quiz unsolved');
+  await ctx.close();
+}
+
+/* ---------- 23. quiz timing/race safety (/review fixes) ---------- */
+{
+  console.log('\n[23] quiz timing safety: no double-bonus, cancel + level-change during the answer flash');
+  const { ctx, p, errs } = await fresh(named);
+  await p.waitForTimeout(80);
+  const L = { gridSize:4, startValue:2, target:5, maxMoves:12, quizSeed:7,
+    layout:[['S','Q','+3','G'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']], quizzes:{ '1,0':{ required:true } } };
+  const load = ()=>p.evaluate(L=>cqTest.loadLevel(L), L);
+
+  // (a) spamming the correct option locks after the first → the bonus is counted exactly once
+  await load();
+  await p.evaluate(()=>cqTest.move('R'));
+  await p.evaluate(()=>{ cqTest.quizPickCorrect(); cqTest.quizPickCorrect(); cqTest.quizPickCorrect(); });
+  await p.waitForTimeout(340);
+  const dbl = await p.evaluate(()=>({ bonus:cqTest.quizBonus(), solved:cqTest.quizSolvedCount() }));
+  ok(dbl.bonus===60 && dbl.solved===1, `quiz bonus counted exactly once despite a triple-tap (bonus=${dbl.bonus})`);
+
+  // (b) cancel during the wrong-answer flash window → no stray re-render, quiz unsolved + closed
+  await load();
+  await p.evaluate(()=>cqTest.move('R'));
+  await p.evaluate(()=>{ cqTest.quizPickWrong(); cqTest.quizCancel(); });
+  await p.waitForTimeout(360);
+  const canc = await p.evaluate(()=>({ open:cqTest.quizOpen(), solved:cqTest.quizCellSolved(1,0) }));
+  ok(canc.open===false && canc.solved===false, 'cancel during the wrong-answer flash leaves the quiz unsolved + closed');
+
+  // (c) a level change during the correct-answer flash clears the pending timer → no stray state/throw
+  await load();
+  await p.evaluate(()=>cqTest.move('R'));
+  await p.evaluate(()=>{ cqTest.quizPickCorrect(); cqTest.loadLevel({ gridSize:4, startValue:1, target:1, maxMoves:6, layout:[['S','G','.','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']], quizzes:{} }); });
+  await p.waitForTimeout(340);
+  const lvlchg = await p.evaluate(()=>({ open:cqTest.quizOpen(), bonus:cqTest.quizBonus() }));
+  ok(lvlchg.open===false && lvlchg.bonus===0, 'a level change during the answer flash clears quiz state (no stray bonus/modal)');
+  ok(errs.length===0, `no page errors during the quiz timing races (${errs.join('; ')})`);
+  await ctx.close();
+}
+
 await b.close();
 console.log(`\nFEATURE PROBLEMS: ${problems}`);
 process.exit(problems>0?1:0);

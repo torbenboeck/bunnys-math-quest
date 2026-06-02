@@ -60,3 +60,7 @@
 | tutorial.done | Done |
 | tutorial.replay | Show intro again |
 | tutorial.replayConfirm | Intro will show next time you start the Campaign |
+| quiz.title | Quiz |
+| quiz.prompt | What is {q}? |
+| quiz.cancel | Close |
+| ui.scoreQuiz | Quiz bonus |

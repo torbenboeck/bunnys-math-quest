@@ -7,7 +7,7 @@ const E = extractEngine();
 const {
   INLINE_DICTS, solveLevel, genLevel, genFromDSeed, difficultyParams,
   CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams,
-  genDailyLevel, isLevelUnlocked, scoreLevel
+  genDailyLevel, isLevelUnlocked, scoreLevel, genQuizQuestion, quizAnswer
 } = E;
 
 /* ---------------- points score (A1) ---------------- */
@@ -28,6 +28,69 @@ test('scoreLevel — gentler star thresholds apply ONLY to early campaign levels
   // a tight solve is 3★ in both; a loose solve is never 3★ on a main level
   assert.equal(scoreLevel({ maxMoves: 10, moves: 5, streak: 1, early: false }).stars, 3, 'main: half the budget = 3★');
   assert.equal(scoreLevel({ maxMoves: 4, moves: 4, streak: 1, early: true }).stars, 1, 'early: full budget = 1★');
+});
+
+/* ---------------- quiz cells (B1) ---------------- */
+test('genQuizQuestion — deterministic and well-formed', () => {
+  const q = genQuizQuestion('2,3', 0, 9, 12345);
+  assert.deepEqual(genQuizQuestion('2,3', 0, 9, 12345), q, 'same inputs → same question');
+  assert.ok(q.options.length >= 3 && q.options.length <= 4, '3–4 options');
+  assert.ok(q.correctIndex >= 0 && q.correctIndex < q.options.length, 'correctIndex in range');
+  assert.equal(new Set(q.options).size, q.options.length, 'options are distinct');
+  assert.ok(q.options.every(o => Number.isInteger(o) && o >= 0), 'options are non-negative integers');
+  const [a, sym, b] = q.text.split(' ');
+  const op = sym === '×' ? '*' : sym === '÷' ? '/' : sym;
+  assert.equal(q.options[q.correctIndex], quizAnswer(+a, +b, op), 'correct option = computed answer');
+});
+test('genQuizQuestion — retries regenerate a fresh question', () => {
+  const qs = [0, 1, 2, 3].map(att => genQuizQuestion('1,1', att, 30, 999).text);
+  assert.ok(new Set(qs).size >= 2, 'not all attempts produce the identical question');
+});
+test('genQuizQuestion — curriculum category by level', () => {
+  const symOf = (lvl) => genQuizQuestion('0,0', 0, lvl, 7).text.split(' ')[1];
+  assert.equal(symOf(9), '+', 'levels 8–10: addition');
+  assert.equal(symOf(13), '-', 'levels 11–15: subtraction');
+  assert.equal(symOf(20), '×', 'levels 16–25: multiplication');
+  assert.ok(['×', '÷', '+', '-'].includes(symOf(60)), 'levels 51–100: mixed ops');
+});
+test('solveLevel — required quiz gates the win (path-gate); optional does not', () => {
+  const base = { gridSize:4, startValue:3, target:3, maxMoves:10, layout:[
+    ['S','G','.','.'],
+    ['.','.','.','.'],
+    ['#','#','#','#'],
+    ['Q','.','.','.']] };   // Q(0,3) is sealed off by the wall row → unreachable
+  assert.equal(solveLevel({ ...base, quizzes:{ '0,3':{ required:true } } }).solvable, false,
+    'a required but unreachable quiz makes the level unwinnable');
+  assert.equal(solveLevel({ ...base, quizzes:{ '0,3':{ required:false } } }).solvable, true,
+    'an optional quiz does not gate the win');
+  assert.equal(solveLevel(base).solvable, true, 'no quizzes map → win unaffected');
+});
+test('solveLevel — required quiz forces a detour; skipping it is not a valid win', () => {
+  const L = { gridSize:4, startValue:3, target:3, maxMoves:10, layout:[
+    ['S','.','G','.'],
+    ['Q','.','.','.'],
+    ['.','.','.','.'],
+    ['.','.','.','.']], quizzes:{ '0,1':{ required:true } } };
+  const r = solveLevel(L, {});
+  assert.equal(r.solvable, true, 'a reachable required quiz keeps the level winnable');
+  // S(0,0)->(1,0)->(2,0)=G is a 2-move direct win but is BLOCKED until the quiz is solved; the win
+  // must detour through Q(0,1) — minimal 4 moves. If the solver ignored the quiz, minMoves would be 2.
+  assert.equal(r.minMoves, 4, 'win requires the quiz detour (the 2-move quiz-skipping route is rejected)');
+});
+test('generator — quiz cells: none on levels 1–7, present from level 8, campaign-only', () => {
+  const salt = 12345;
+  const qCount = (L) => Object.keys(L.quizzes || {}).length;
+  const hasQ = (L) => L.layout.some(row => row.includes('Q'));
+  for(let n = 1; n <= 7; n++){ const L = genCampaignLevel(n, salt); assert.equal(qCount(L), 0, `level ${n}: no quiz metadata`); assert.equal(hasQ(L), false, `level ${n}: no Q token`); }
+  let any = false;
+  for(let n = 8; n <= 20; n++){ const L = genCampaignLevel(n, salt); if(qCount(L) > 0){ any = true; assert.ok(hasQ(L), `level ${n}: Q token present`); assert.ok(L.quizzes[Object.keys(L.quizzes)[0]].required, `level ${n}: quiz is required`); } }
+  assert.ok(any, 'at least one campaign level in 8..20 has a quiz');
+  for(const diff of ['easy','medium','hard']) assert.equal(qCount(genEndlessLevel(diff, 999)), 0, `endless ${diff}: no quiz`);
+  assert.equal(qCount(genDailyLevel('2026-06-01')), 0, 'daily: no quiz');
+});
+test('generator — quiz levels remain solvable with the required quiz on', () => {
+  const salt = 777;
+  for(let n = 8; n <= 40; n++){ const L = genCampaignLevel(n, salt); if(Object.keys(L.quizzes || {}).length) assert.ok(solveLevel(L, {stopFirst:true}).solvable, `quiz level ${n} is solvable`); }
 });
 
 /* ---------------- dictionaries ---------------- */

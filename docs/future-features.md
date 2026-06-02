@@ -164,3 +164,10 @@ genQuizQuestion(cellId, attemptNumber, levelId, rngSeed) → {
 4. **B4 — quiz UI:** modal (reuse the bubble/card styling), correct/wrong flashes, completed-cell
    visual, points bonus, Cancel/Esc.
 5. **B5 — tests + dict sync + build/deploy.**
+
+## CI: skip e2e for docs-only PRs via path-filters (backlog)
+
+Docs-only PRs (e.g. `*.md`-only changes) currently still run the full build + unit + e2e CI job,
+which is wasteful. Add GitHub Actions `paths`/`paths-ignore` filters (or a changed-files guard) so
+the heavy `Build, unit tests, e2e` job is skipped when a PR touches only docs/markdown. Not urgent —
+filed here so we remember it; do not action without a task.

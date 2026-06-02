@@ -60,3 +60,7 @@
 | tutorial.done | Færdig |
 | tutorial.replay | Vis introduktion igen |
 | tutorial.replayConfirm | Introduktion vises næste gang du starter Kampagne |
+| quiz.title | Quiz |
+| quiz.prompt | Hvad er {q}? |
+| quiz.cancel | Luk |
+| ui.scoreQuiz | Quiz-bonus |
