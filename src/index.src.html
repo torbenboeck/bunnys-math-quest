@@ -155,6 +155,24 @@
     0%,100%{ box-shadow:0 0 0 rgba(124,216,124,0); }
     50%{ box-shadow:0 0 18px rgba(124,216,124,.7); }
   }
+  /* hidden-target reveal: a short fade-in on the target digits + an "ah-ha" sparkle when the quiz
+     is solved (the "?" flips to the number). */
+  .cell.goal.revealing .goalNum{ animation:goalReveal .55s ease-out; }
+  @keyframes goalReveal{
+    0%{ opacity:0; transform:scale(.5); }
+    60%{ opacity:1; transform:scale(1.25); }
+    100%{ opacity:1; transform:scale(1); }
+  }
+  .cell.goal .goalSparkle{
+    position:absolute; z-index:3; inset:0; display:grid; place-items:center;
+    font-size:clamp(22px,6vmin,40px); pointer-events:none;
+    animation:goalSparkle .9s ease-out forwards;
+  }
+  @keyframes goalSparkle{
+    0%{ opacity:0; transform:scale(.4) rotate(-15deg); }
+    35%{ opacity:1; transform:scale(1.2) rotate(8deg); }
+    100%{ opacity:0; transform:scale(1.6) rotate(20deg); }
+  }
   .cell.op{ background:var(--op); color:#2a2208; font-size:calc(var(--cell) * .4); }
   .cell.op.spent{ background:var(--op-used); color:#6a6a74; }
   .cell.op.spent .opsym{ text-decoration:line-through; }
@@ -568,23 +586,19 @@ function solveLevel(level, opts){
     else if(c==="G") goal={x,y};
     else if(opRe.test(c)){ opBit[x+","+y]=nbits; opInfo[x+","+y]={op:c[0], n:parseInt(c.slice(1),10)}; nbits++; }
   }
-  // B2: required quiz cells get bits in a parallel "quiz mask" — the goal is a win only when every
-  // required quiz has been visited (the solver assumes any visited quiz can be answered correctly).
-  const quizzes = level.quizzes || {};
-  const quizBit={}; let qbits=0;
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
-    if(isQuizTok(layout[y][x])){ const k=x+","+y; if(quizzes[k] && quizzes[k].required) quizBit[k]=qbits++; }
-  }
-  if(!start||!goal || nbits>24 || qbits>8) return {solvable:false, minMoves:null, solutionCount:0};
+  // Hidden-target model: a quiz cell is a passable, value-neutral floor cell. It reveals the level's
+  // target at runtime but never gates the solve, so solveLevel is quiz-agnostic — the win condition is
+  // a plain value === target. (No quiz bitmask: the BFS state is just (cellIndex, value, opMask).)
+  if(!start||!goal || nbits>24) return {solvable:false, minMoves:null, solutionCount:0};
   const isWall=(x,y)=> x<0||y<0||x>=N||y>=N || layout[y][x]==="#";   // "Q" is not "#" → quiz cells are passable
   const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
   const VMAX=110, VMIN=-5;  // tight band: a path to a 2..100 target never needs values far outside it
-  const MASKS = 1<<nbits, QMASKS = 1<<qbits, allQuiz = QMASKS-1;
-  // numeric state key: opMask + MASKS*(quizMask + QMASKS*((value-VMIN) + 116*cellIndex)) — faster than strings
+  const MASKS = 1<<nbits;
+  // numeric state key: opMask + MASKS*((value-VMIN) + 116*cellIndex) — faster than strings
   const goalC = goal.y*N + goal.x;
   const visited=new Set();
-  visited.add((0 + QMASKS*((level.startValue - VMIN) + 116*(start.y*N+start.x))) * MASKS);
-  const queue=[{x:start.x,y:start.y,value:level.startValue,mask:0,quiz:0,moves:0}]; let head=0;
+  visited.add(MASKS*((level.startValue - VMIN) + 116*(start.y*N+start.x)));
+  const queue=[{x:start.x,y:start.y,value:level.startValue,mask:0,moves:0}]; let head=0;
   let minMoves=null, solutionCount=0; const winMasks=new Set(); let nseen=0;
   while(head<queue.length){
     const s=queue[head++];
@@ -594,30 +608,28 @@ function solveLevel(level, opts){
       if(isWall(nx,ny)) continue;
       const ck=nx+","+ny;
       const bit=opBit[ck];
-      let nval=s.value, nmask=s.mask, nquiz=s.quiz;
+      let nval=s.value, nmask=s.mask;
       if(bit!==undefined && (s.mask & (1<<bit))===0){
         const op=opInfo[ck].op, n=opInfo[ck].n;
         if(op==="/" && (s.value % n !== 0)) continue;
         nval = op==="+"?s.value+n : op==="-"?s.value-n : op==="*"?s.value*n : s.value/n;
         nmask = s.mask | (1<<bit);
       }
-      const qb=quizBit[ck];
-      if(qb!==undefined) nquiz = s.quiz | (1<<qb);   // visiting a required quiz cell solves it (value unchanged)
       if(nval>VMAX || nval<VMIN) continue;
-      // goal-lock: the goal is impassable unless the value matches the target AND all required quizzes are solved.
-      if(ny*N+nx===goalC && (nval!==target || nquiz!==allQuiz)) continue;
-      const key = nmask + MASKS*(nquiz + QMASKS*((nval - VMIN) + 116*(ny*N+nx)));
+      // goal-lock: the goal is impassable unless the running value matches the target (value-only).
+      if(ny*N+nx===goalC && nval!==target) continue;
+      const key = nmask + MASKS*((nval - VMIN) + 116*(ny*N+nx));
       if(visited.has(key)) continue;
       visited.add(key);
       const moves=s.moves+1;
-      if(ny*N+nx===goalC && nval===target && nquiz===allQuiz){
+      if(ny*N+nx===goalC && nval===target){
         if(minMoves===null) minMoves=moves;
         if(!winMasks.has(nmask)){ winMasks.add(nmask); solutionCount++; }
         if(stopFirst) return {solvable:true, minMoves, solutionCount:1};
         if(enough && solutionCount>=enough) return {solvable:true, minMoves, solutionCount};
         continue;
       }
-      queue.push({x:nx,y:ny,value:nval,mask:nmask,quiz:nquiz,moves});
+      queue.push({x:nx,y:ny,value:nval,mask:nmask,moves});
       // deterministic work cap (numeric-key BFS is fast; same level always truncates identically)
       if((++nseen & 16383)===0 && visited.size>120000) return {solvable:minMoves!==null, minMoves, solutionCount, truncated:true};
     }
@@ -703,10 +715,11 @@ function generateCore(params, seed){
     const layout=[]; for(let y=0;y<N;y++){ const r=[]; for(let x=0;x<N;x++) r.push("?"); layout.push(r); }
     for(let i=0;i<path.length;i++){ const c=path[i];
       layout[c.y][c.x] = i===0 ? "S" : i===path.length-1 ? "G" : (opAt[i]||"."); }
-    // B3: place required quiz cell(s) on the solution path (campaign only; params.nQuizzes>0). They
-    // sit on a path cell WITHOUT an operator (a quiz doesn't change the bunny's value), so the
-    // natural route already visits them — the level stays solvable with the quiz on (validated by
-    // solveLevel below). Placed before decoys/walls so those passes (which only fill "?") skip "Q".
+    // Place quiz cell(s) on the solution path (campaign only; params.nQuizzes>0) so the player
+    // naturally encounters the reveal hint on the way to the goal. They sit on a path cell WITHOUT
+    // an operator (value-neutral). Under the hidden-target model a quiz NEVER gates the solve
+    // (solveLevel is quiz-agnostic), so placement is purely about where the hint appears — not a
+    // solvability constraint. Placed before decoys/walls so those passes (which only fill "?") skip "Q".
     const quizzes={};
     if(params.nQuizzes>0){
       const cand=[]; for(let i=1;i<path.length-1;i++) if(!opAt[i]) cand.push(i);
@@ -849,32 +862,53 @@ function scoreLevel(opts){
   const stars = ratio <= t3 ? 3 : ratio <= t2 ? 2 : 1;       // a win is always >= 1 star
   return { base, efficiency, streak: streakBonus, total, stars };
 }
-/* ---- Quiz cells (B1): generative, deterministic multiple-choice questions ----
-   A quiz cell is the token "Q" in level.layout; level.quizzes["x,y"] = { required: bool }.
-   Required quiz cells gate the win (see solveLevel's quiz bitmask). Questions are GENERATED,
-   not authored: genQuizQuestion is pure + deterministic so it is unit-testable and the wrong-
-   answer loop can produce a fresh-but-reproducible question per attempt. */
+/* ---- Quiz cells: hidden-target, generative, deterministic multiple-choice questions ----
+   A quiz cell is the token "Q" in level.layout; level.quizzes["x,y"] = { required: bool } (the
+   `required` flag is no longer load-bearing — it just marks the cell as a quiz for the renderer).
+   The quiz REVEALS the level's target: its correct answer is PINNED to `level.target`. Questions are
+   GENERATED, not authored — genQuizQuestion is pure + deterministic so it is unit-testable and the
+   wrong-answer loop can produce a fresh-but-reproducible question (still answering `target`) per
+   attempt. The returned object carries `.fallback` (true when the curriculum band couldn't express
+   `target` and addition was used instead) for the coverage instrumentation. */
 function isQuizTok(t){ return t === "Q"; }
-// Curriculum by campaign level → {a, b, op} with an integer answer.
-function quizOperands(levelId, rng){
+// Curriculum by campaign level, with operands derived BACKWARD so the result === target. Returns
+// {a, b, op, fallback}. Addition (a + b = target) is always exact for target >= 2 and is both a
+// native band AND the universal fallback when a band can't express the target.
+function quizOperands(levelId, target, rng){
   const ri = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
-  const lvl = levelId | 0;
-  if(lvl <= 10){ const a = ri(1, 8); return { a, b: ri(1, Math.max(1, 10 - a)), op: "+" }; }   // addition within 1–10
-  if(lvl <= 15){ const a = ri(2, 20); return { a, b: ri(1, a - 1), op: "-" }; }                 // subtraction within 1–20
-  if(lvl <= 25){ return { a: ri(2, 5), b: ri(2, 9), op: "*" }; }                                // ×tables 2–5
-  if(lvl <= 50){                                                                                 // mixed +/− up to 50
-    if(rng() < 0.5){ const a = ri(5, 45); return { a, b: ri(1, 50 - a), op: "+" }; }
-    const a = ri(5, 50); return { a, b: ri(1, a - 1), op: "-" };
+  const T = target | 0, lvl = levelId | 0;
+  const addExact = (flagged) => { const a = ri(1, Math.max(1, T - 1)); return { a, b: T - a, op: "+", fallback: !!flagged }; };
+  if(T < 2) return { a: T, b: 0, op: "+", fallback: true };                                      // degenerate guard (targets are >=2)
+  if(lvl <= 10){                                                                                 // addition within 1–10
+    const lo = Math.max(1, T - 9), hi = Math.min(9, T - 1);
+    if(hi >= lo){ const a = ri(lo, hi); return { a, b: T - a, op: "+", fallback: false }; }
+    return addExact(true);
   }
-  const r = rng();                                                                               // 51–100: ×6–10, ÷, mixed
-  if(r < 0.4){ return { a: ri(6, 10), b: ri(2, 9), op: "*" }; }
-  if(r < 0.7){ const b = ri(2, 9), q = ri(2, 9); return { a: b * q, b, op: "/" }; }              // clean division
-  if(rng() < 0.5){ const a = ri(10, 40); return { a, b: ri(5, 40), op: "+" }; }
-  const a = ri(20, 50); return { a, b: ri(1, a - 1), op: "-" };
+  if(lvl <= 15){                                                                                 // subtraction within 1–20
+    const bhi = 20 - T;
+    if(bhi >= 1){ const b = ri(1, bhi); return { a: T + b, b, op: "-", fallback: false }; }
+    return addExact(true);
+  }
+  if(lvl <= 25){                                                                                 // ×tables 2–5
+    const pairs = []; for(let a = 2; a <= 5; a++){ if(T % a === 0){ const b = T / a; if(b >= 2 && b <= 10) pairs.push([a, b]); } }
+    if(pairs.length){ const p = pairs[ri(0, pairs.length - 1)]; return { a: p[0], b: p[1], op: "*", fallback: false }; }
+    return addExact(true);
+  }
+  if(lvl <= 50){                                                                                 // mixed +/− up to 50
+    if(rng() < 0.5){ const lo = Math.max(1, T - 50), hi = T - 1; if(hi >= lo){ const a = ri(lo, hi); return { a, b: T - a, op: "+", fallback: false }; } }
+    const bhi = 50 - T; if(bhi >= 1){ const b = ri(1, bhi); return { a: T + b, b, op: "-", fallback: false }; }
+    return addExact(true);
+  }
+  const mul = []; for(let a = 6; a <= 10; a++){ if(T % a === 0){ const b = T / a; if(b >= 2 && b <= 10) mul.push([a, b]); } }   // 51–100: ×6–10, ÷, mixed
+  const r = rng();
+  if(r < 0.5 && mul.length){ const p = mul[ri(0, mul.length - 1)]; return { a: p[0], b: p[1], op: "*", fallback: false }; }
+  if(r < 0.8){ const bhi = Math.min(9, Math.floor(100 / T)); if(bhi >= 2){ const b = ri(2, bhi); return { a: T * b, b, op: "/", fallback: false }; } }   // clean division a÷b=T
+  const lo = Math.max(1, T - 90), hi = T - 1; if(hi >= lo){ const a = ri(lo, hi); return { a, b: T - a, op: "+", fallback: false }; }
+  return addExact(true);
 }
 function quizAnswer(a, b, op){ return op === "+" ? a + b : op === "-" ? a - b : op === "*" ? a * b : a / b; }
 function quizSym(op){ return op === "*" ? "×" : op === "/" ? "÷" : op; }
-function genQuizQuestion(cellId, attemptNumber, levelId, rngSeed){
+function genQuizQuestion(cellId, attemptNumber, levelId, target, rngSeed){
   // deterministic seed from (rngSeed, cellId, attemptNumber, levelId) — FNV-ish mix into makeRng
   let h = (rngSeed >>> 0) ^ 0x9e3779b9;
   const s = String(cellId);
@@ -882,8 +916,9 @@ function genQuizQuestion(cellId, attemptNumber, levelId, rngSeed){
   h = Math.imul(h ^ ((attemptNumber | 0) + 1), 16777619) >>> 0;
   h = Math.imul(h ^ ((levelId | 0) + 1), 16777619) >>> 0;
   const rng = makeRng(h >>> 0);
-  const { a, b, op } = quizOperands(levelId, rng);
-  const ans = quizAnswer(a, b, op);
+  const T = target | 0;
+  const { a, b, op, fallback } = quizOperands(levelId, T, rng);
+  const ans = quizAnswer(a, b, op);   // === target by construction
   // plausible distractors: off-by-one/two, operation confusion, neighbour tables (never absurd)
   const pool = [ans + 1, ans - 1, ans + 2, ans - 2];
   if(op === "+") pool.push(Math.abs(a - b), a + b + 1);
@@ -895,7 +930,7 @@ function genQuizQuestion(cellId, attemptNumber, levelId, rngSeed){
   for(const d of pool){ if(opts.length >= 4) break; if(d >= 0 && opts.indexOf(d) === -1) opts.push(d); }
   for(let pad = ans + 3; opts.length < 4; pad++) if(pad >= 0 && opts.indexOf(pad) === -1) opts.push(pad);
   for(let i = opts.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); const t = opts[i]; opts[i] = opts[j]; opts[j] = t; }
-  return { text: a + " " + quizSym(op) + " " + b, options: opts, correctIndex: opts.indexOf(ans) };
+  return { text: a + " " + quizSym(op) + " " + b, options: opts, correctIndex: opts.indexOf(ans), fallback: !!fallback };
 }
 // @@ENGINE_END@@
 
@@ -937,8 +972,9 @@ const gameState = {
   facing: "R", facingDeg: 0, rotations: 0,
   device: "pointer",
   sessionScore: 0, streak: 0, lastScore: null,   // A1: points score for the current run (separate from `value`)
-  // B4: quiz-cell interaction state
-  quizSolved: new Set(), quizBonus: 0, quizOpen: false, quizCell: null, quizPending: null, quizAttempt: 0, quizQuestion: null, quizTimer: null
+  // quiz-cell interaction state (hidden-target model): targetRevealed gates the goal-cell "?" → number
+  // reveal; there is no per-cell solved set and no win-gating quiz state.
+  targetRevealed: false, quizBonus: 0, quizOpen: false, quizCell: null, quizPending: null, quizAttempt: 0, quizQuestion: null, quizTimer: null, sparkleTimer: null
 };
 function detectDevice(){
   try{ return (window.matchMedia && window.matchMedia("(pointer:coarse)").matches) ? "touch" : "pointer"; }
@@ -1345,7 +1381,8 @@ function buildBoard(){
       else if(type === "start"){ c.classList.add("start"); const l = document.createElement("span"); l.className = "lbl"; c.appendChild(l); }
       else if(type === "goal"){
         c.classList.add("goal");
-        const g = document.createElement("span"); g.className = "goalNum"; g.textContent = String(lvl.target); c.appendChild(g);
+        // hidden-target: the goal shows "?" until the quiz reveals the target (updateGoalLockClass keeps it in sync).
+        const g = document.createElement("span"); g.className = "goalNum"; g.textContent = goalDisplayText(); c.appendChild(g);
       }
       else if(type === "op"){ c.classList.add("op"); const s = document.createElement("span"); s.className = "opsym"; s.textContent = op.display; c.appendChild(s); }
       else if(type === "quiz"){ c.classList.add("quiz"); const s = document.createElement("span"); s.className = "quizMark"; s.textContent = "?"; c.appendChild(s); }   // B4
@@ -1395,17 +1432,44 @@ function renderCells(){
       const c = cells[y][x];
       if(c.type === "start") c.el.querySelector(".lbl").textContent = t("ui.startCell");
       else if(c.type === "op") c.el.classList.toggle("spent", gameState.spent.has(x + "," + y));
-      else if(c.type === "quiz"){ const solved = gameState.quizSolved.has(x + "," + y); c.el.classList.toggle("solved", solved); c.el.querySelector(".quizMark").textContent = solved ? "✓" : "?"; }   // B4
+      else if(c.type === "quiz"){ const solved = gameState.targetRevealed; c.el.classList.toggle("solved", solved); c.el.querySelector(".quizMark").textContent = solved ? "✓" : "?"; }   // hidden-target: ✓ once the target is revealed
     }
 }
+// Hidden-target: the goal shows "?" until the target is revealed by solving the quiz, then the digits.
+function levelHasQuiz(lvl){ return !!(lvl && lvl.quizzes && Object.keys(lvl.quizzes).length); }
+function goalDisplayText(){
+  if(!gameState.level) return "";
+  return gameState.targetRevealed ? String(gameState.level.target) : "?";
+}
 // Goal-lock visual state (P3): vibrant green + pulse when the running value matches the
-// target, muted green otherwise. Called from render() so it tracks every value change.
+// target, muted green otherwise. Called from render() so it tracks every value change. The goal
+// number text is kept in sync here too (it flips from "?" to the target on reveal). Per spec the
+// .unlocked pulse is purely value-driven (value === target) — no quiz term — even while hidden.
 function updateGoalLockClass(){
   if(!gameState.level) return;
   const g = gameState.goal;
   const c = cells[g.y] && cells[g.y][g.x];
   if(!c || !c.el) return;
+  const num = c.el.querySelector(".goalNum");
+  if(num) num.textContent = goalDisplayText();
   c.el.classList.toggle("unlocked", gameState.value === gameState.level.target);
+}
+// Reveal animation: one-shot fade-in + "ah-ha" sparkle when the quiz reveals the target.
+function revealTarget(){
+  if(!gameState.level) return;
+  const g = gameState.goal;
+  const c = cells[g.y] && cells[g.y][g.x];
+  if(!c || !c.el) return;
+  updateGoalLockClass();                 // flip "?" → target immediately
+  c.el.classList.remove("revealing");
+  void c.el.offsetWidth;                  // restart the animation if it was already applied
+  c.el.classList.add("revealing");
+  const sp = document.createElement("span");
+  sp.className = "goalSparkle"; sp.textContent = "✨";
+  c.el.appendChild(sp);
+  // track the cleanup timer (like quizTimer) so a level change within the 900ms window can cancel it.
+  if(gameState.sparkleTimer) clearTimeout(gameState.sparkleTimer);
+  gameState.sparkleTimer = setTimeout(() => { gameState.sparkleTimer = null; if(sp.parentNode) sp.parentNode.removeChild(sp); c.el.classList.remove("revealing"); }, 900);
 }
 // A2/A3: thin-space digit grouping (locale-neutral, pairs with tabular-nums) + star band.
 function fmtScore(n){ return String(n | 0).replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
@@ -1515,9 +1579,12 @@ function loadLevelRef(ref){
   gameState.value = lvl.startValue;
   gameState.moves = 0;
   gameState.spent = new Set();
-  // B4: reset quiz state for the new level (clear any pending answer-flash timer first)
+  // reset quiz state for the new level (clear any pending answer-flash timer first). targetRevealed
+  // starts false ONLY when the level has a quiz cell; otherwise it is effectively "revealed" so the
+  // goal shows its value normally (Endless / Daily / quiz-free campaign levels).
   if(gameState.quizTimer){ clearTimeout(gameState.quizTimer); gameState.quizTimer = null; }
-  gameState.quizSolved = new Set(); gameState.quizBonus = 0;
+  if(gameState.sparkleTimer){ clearTimeout(gameState.sparkleTimer); gameState.sparkleTimer = null; }
+  gameState.targetRevealed = !levelHasQuiz(lvl); gameState.quizBonus = 0;
   gameState.quizOpen = false; gameState.quizCell = null; gameState.quizPending = null; gameState.quizAttempt = 0; gameState.quizQuestion = null;
   hideQuiz();
   gameState.status = "playing";
@@ -1617,21 +1684,18 @@ function applyFacing(dir, force){
 // A cell is blocked for movement if it is a wall, or the goal while the bunny's
 // value doesn't yet match the target (goal-lock). Division-by-non-divisor is handled
 // separately in move() so it can flash the operator red.
-// B4: quiz helpers — a required, not-yet-solved quiz cell must be answered before the bunny enters.
-function requiredQuizAt(gs, x, y){
+// Quiz helpers (hidden-target model): stepping onto a quiz cell opens the modal ONLY while the target
+// is still hidden. Once revealed, the quiz cell is an ordinary passable floor cell. The quiz NEVER
+// gates the goal — it only reveals the target — so isMoveBlocked is value-only.
+function quizAt(gs, x, y){
   const lvl = gs.level; if(!lvl || lvl.layout[y][x] !== "Q") return false;
-  const q = lvl.quizzes && lvl.quizzes[x + "," + y]; return !!(q && q.required);
+  return !!(lvl.quizzes && lvl.quizzes[x + "," + y]);
 }
-function quizUnsolved(gs, x, y){ return requiredQuizAt(gs, x, y) && !gs.quizSolved.has(x + "," + y); }
-function allRequiredQuizzesSolved(gs){
-  const qz = (gs.level && gs.level.quizzes) || {};
-  for(const k in qz){ if(qz[k].required && !gs.quizSolved.has(k)) return false; }
-  return true;
-}
+function quizPendingAt(gs, x, y){ return quizAt(gs, x, y) && !gs.targetRevealed; }
 function isMoveBlocked(tok, gs){
   if(tok === "#") return true;
-  // goal-lock: impassable unless the running total matches the target AND all required quizzes are solved.
-  if(tok === "G" && (gs.value !== gs.level.target || !allRequiredQuizzesSolved(gs))) return true;
+  // goal-lock: impassable unless the running total matches the target (value-only — no quiz term).
+  if(tok === "G" && gs.value !== gs.level.target) return true;
   return false;
 }
 function move(dx, dy){
@@ -1643,9 +1707,10 @@ function move(dx, dy){
   if(nx < 0 || ny < 0 || nx >= n || ny >= n){ shake(); return; }
   const tok = gameState.level.layout[ny][nx];
   if(isMoveBlocked(tok, gameState)){ shake(); return; }
-  // B4: stepping toward an unsolved required quiz opens the modal and DEFERS the move — the bunny
-  // stays put, no move is consumed, no streak change. She enters only after a correct answer.
-  if(quizUnsolved(gameState, nx, ny)){ applyFacing(dir); render(); openQuiz(nx, ny, { dx, dy }); return; }
+  // hidden-target: stepping toward a quiz cell while the target is still hidden opens the modal and
+  // DEFERS the move — the bunny stays put, no move is consumed, no streak change. She enters only
+  // after a correct answer reveals the target; afterwards the cell is freely passable.
+  if(quizPendingAt(gameState, nx, ny)){ applyFacing(dir); render(); openQuiz(nx, ny, { dx, dy }); return; }
   const key = nx + "," + ny;
   const activeOp = isOpTok(tok) && !gameState.spent.has(key);
   if(activeOp){
@@ -1725,7 +1790,8 @@ function renderQuiz(){
   const { x, y } = gameState.quizCell;
   const levelId = gameState.ref.mode === "campaign" ? gameState.ref.n : 0;
   const seed = (gameState.level.quizSeed >>> 0) || 0;
-  const q = genQuizQuestion(x + "," + y, gameState.quizAttempt, levelId, seed);
+  // hidden-target: the answer is pinned to the level's target (the quiz reveals that exact number).
+  const q = genQuizQuestion(x + "," + y, gameState.quizAttempt, levelId, gameState.level.target, seed);
   gameState.quizQuestion = q;
   elQuizTag.textContent = t("quiz.title");
   elQuizPrompt.textContent = t("quiz.prompt").replace("{q}", q.text);
@@ -1756,14 +1822,14 @@ function answerQuiz(idx){
 function completeQuiz(){
   gameState.quizTimer = null;
   if(!gameState.quizCell) return;            // level changed during the flash → nothing to complete
-  const { x, y } = gameState.quizCell, key = x + "," + y;
-  if(!gameState.quizSolved.has(key)){        // idempotent: award the bonus once per cell
-    gameState.quizSolved.add(key);
+  if(!gameState.targetRevealed){             // idempotent: reveal + award the bonus once per level
+    gameState.targetRevealed = true;
     gameState.quizBonus = (gameState.quizBonus | 0) + SCORE_QUIZ_BONUS;   // folds into the level total at onWin
+    revealTarget();                          // goal "?" → target, with the fade-in + sparkle
   }
   const pending = gameState.quizPending;
   closeQuiz();
-  if(pending) move(pending.dx, pending.dy);   // now the bunny enters the (solved) quiz cell
+  if(pending) move(pending.dx, pending.dy);   // now the bunny enters the (now-passable) quiz cell
 }
 function cancelQuiz(){ closeQuiz(); render(); }   // bunny stays put, quiz unsolved + revisitable, no penalty
 function closeQuiz(){
@@ -2128,8 +2194,8 @@ window.cqTest = {
   quizPickCorrect(){ const q = gameState.quizQuestion; if(q) answerQuiz(q.correctIndex); },
   quizPickWrong(){ const q = gameState.quizQuestion; if(q) answerQuiz((q.correctIndex + 1) % q.options.length); },
   quizCancel(){ cancelQuiz(); },
-  quizSolvedCount(){ return gameState.quizSolved.size; },
-  quizCellSolved(x, y){ return gameState.quizSolved.has(x + "," + y); },
+  targetRevealed(){ return !!gameState.targetRevealed; },
+  goalText(){ const g = gameState.goal; const c = cells[g.y] && cells[g.y][g.x]; const n = c && c.el && c.el.querySelector(".goalNum"); return n ? n.textContent : null; },
   quizBonus(){ return gameState.quizBonus | 0; },
   quizAttempt(){ return gameState.quizAttempt | 0; },
   progress(){ return progress; },

@@ -594,9 +594,9 @@ function bfsPath(L){
   await ctx.close();
 }
 
-/* ---------- 22. quiz cells: path-gate, forgiving, generative (B1–B4) ---------- */
+/* ---------- 22. quiz cells: hidden-target reveal, forgiving, generative ---------- */
 {
-  console.log('\n[22] quiz cells: open/defer, forgiving-wrong, correct-enter, goal-lock, cancel');
+  console.log('\n[22] quiz cells: goal "?" until reveal, open/defer, forgiving-wrong, correct-reveals, optional, cancel');
   const { ctx, p } = await fresh(named);
   await p.waitForTimeout(80);
   const L = { gridSize:4, startValue:2, target:5, maxMoves:12, quizSeed:123,
@@ -605,6 +605,9 @@ function bfsPath(L){
   const load = ()=>p.evaluate(L=>cqTest.loadLevel(L), L);
 
   await load();
+  const initGoal = await p.evaluate(()=>({ goal:cqTest.goalText(), revealed:cqTest.targetRevealed() }));
+  ok(initGoal.goal==='?' && initGoal.revealed===false, 'goal shows "?" and the target is hidden on load');
+
   await p.evaluate(()=>cqTest.move('R'));   // step toward the quiz cell
   const open = await p.evaluate(()=>({ open:cqTest.quizOpen(), px:gameState.px, moves:gameState.moves, opts:cqTest.quizOptionCount(), prompt:cqTest.quizPromptText() }));
   ok(open.open===true, 'stepping toward a quiz opens the modal');
@@ -613,35 +616,34 @@ function bfsPath(L){
 
   await p.evaluate(()=>cqTest.quizPickWrong());
   await p.waitForTimeout(420);
-  const wrong = await p.evaluate(()=>({ open:cqTest.quizOpen(), attempt:cqTest.quizAttempt(), px:gameState.px, moves:gameState.moves }));
+  const wrong = await p.evaluate(()=>({ open:cqTest.quizOpen(), attempt:cqTest.quizAttempt(), px:gameState.px, moves:gameState.moves, revealed:cqTest.targetRevealed(), goal:cqTest.goalText() }));
   ok(wrong.open===true && wrong.attempt===1, 'a wrong answer keeps the modal open and regenerates (attempt+1)');
   ok(wrong.px===0 && wrong.moves===0, 'a wrong answer costs no move and no streak (forgiving)');
+  ok(wrong.revealed===false && wrong.goal==='?', 'a wrong answer does NOT reveal the target');
 
   await p.evaluate(()=>cqTest.quizPickCorrect());
   await p.waitForTimeout(340);
-  const correct = await p.evaluate(()=>({ open:cqTest.quizOpen(), px:gameState.px, solved:cqTest.quizCellSolved(1,0), bonus:cqTest.quizBonus(), moves:gameState.moves }));
-  ok(correct.open===false && correct.px===1 && correct.solved===true, 'a correct answer enters the cell and marks the quiz solved');
-  ok(correct.bonus>0 && correct.moves===1, 'solving awards a quiz bonus; entering the cell counts as one move');
+  const correct = await p.evaluate(()=>({ open:cqTest.quizOpen(), px:gameState.px, revealed:cqTest.targetRevealed(), goal:cqTest.goalText(), bonus:cqTest.quizBonus(), moves:gameState.moves }));
+  ok(correct.open===false && correct.px===1, 'a correct answer dismisses the modal and the bunny enters the cell');
+  ok(correct.revealed===true && correct.goal==='5', 'a correct answer reveals the target on the goal cell ("?" → 5)');
+  ok(correct.bonus>0 && correct.moves===1, 'solving awards a reveal bonus; entering the cell counts as one move');
 
   await p.evaluate(()=>{ cqTest.move('R'); cqTest.move('R'); });   // +3 → value 5, then G
   const won = await p.evaluate(()=>({ status:gameState.status, quiz:cqTest.lastScore() && cqTest.lastScore().quiz }));
-  ok(won.status==='won' && won.quiz>0, 'level won with the quiz solved; quiz bonus folds into the win total');
+  ok(won.status==='won' && won.quiz>0, 'level won after revealing; reveal bonus folds into the win total');
 
-  // goal-lock: route to +3 (value 5) WITHOUT solving the quiz, then try the goal → blocked
+  // hidden-target is a HINT, not a hard gate: reaching the goal with the right value WITHOUT solving still wins
   await load();
-  await p.evaluate(()=>{ ['D','R','R','U'].forEach(d=>cqTest.move(d)); });
-  const atOp = await p.evaluate(()=>({ val:gameState.value, solved:cqTest.quizSolvedCount(), px:gameState.px }));
-  await p.evaluate(()=>cqTest.move('R'));
-  const blocked = await p.evaluate(()=>({ status:gameState.status, px:gameState.px }));
-  ok(atOp.val===5 && atOp.solved===0, 'routed to value 5 without solving the required quiz');
-  ok(blocked.status==='playing' && blocked.px===2, 'goal is locked while a required quiz is unsolved');
+  await p.evaluate(()=>{ ['D','R','R','U','R'].forEach(d=>cqTest.move(d)); });   // detour around the quiz to +3, then G
+  const optional = await p.evaluate(()=>({ status:gameState.status, revealed:cqTest.targetRevealed() }));
+  ok(optional.status==='won' && optional.revealed===false, 'reaching the goal with value===target wins even without solving the quiz (no hard gate)');
 
-  // cancel: open the quiz then dismiss → bunny stays, quiz unsolved, no penalty
+  // cancel: open the quiz then dismiss → bunny stays, target still hidden, no penalty
   await load();
   await p.evaluate(()=>cqTest.move('R'));
   await p.evaluate(()=>cqTest.quizCancel());
-  const cancelled = await p.evaluate(()=>({ open:cqTest.quizOpen(), px:gameState.px, solved:cqTest.quizCellSolved(1,0) }));
-  ok(cancelled.open===false && cancelled.px===0 && cancelled.solved===false, 'cancel leaves the bunny put with the quiz unsolved');
+  const cancelled = await p.evaluate(()=>({ open:cqTest.quizOpen(), px:gameState.px, revealed:cqTest.targetRevealed(), goal:cqTest.goalText() }));
+  ok(cancelled.open===false && cancelled.px===0 && cancelled.revealed===false && cancelled.goal==='?', 'cancel leaves the bunny put with the target still hidden');
   await ctx.close();
 }
 
@@ -659,16 +661,16 @@ function bfsPath(L){
   await p.evaluate(()=>cqTest.move('R'));
   await p.evaluate(()=>{ cqTest.quizPickCorrect(); cqTest.quizPickCorrect(); cqTest.quizPickCorrect(); });
   await p.waitForTimeout(340);
-  const dbl = await p.evaluate(()=>({ bonus:cqTest.quizBonus(), solved:cqTest.quizSolvedCount() }));
-  ok(dbl.bonus===60 && dbl.solved===1, `quiz bonus counted exactly once despite a triple-tap (bonus=${dbl.bonus})`);
+  const dbl = await p.evaluate(()=>({ bonus:cqTest.quizBonus(), revealed:cqTest.targetRevealed() }));
+  ok(dbl.bonus===60 && dbl.revealed===true, `reveal bonus counted exactly once despite a triple-tap (bonus=${dbl.bonus})`);
 
-  // (b) cancel during the wrong-answer flash window → no stray re-render, quiz unsolved + closed
+  // (b) cancel during the wrong-answer flash window → no stray re-render, target still hidden + closed
   await load();
   await p.evaluate(()=>cqTest.move('R'));
   await p.evaluate(()=>{ cqTest.quizPickWrong(); cqTest.quizCancel(); });
   await p.waitForTimeout(360);
-  const canc = await p.evaluate(()=>({ open:cqTest.quizOpen(), solved:cqTest.quizCellSolved(1,0) }));
-  ok(canc.open===false && canc.solved===false, 'cancel during the wrong-answer flash leaves the quiz unsolved + closed');
+  const canc = await p.evaluate(()=>({ open:cqTest.quizOpen(), revealed:cqTest.targetRevealed() }));
+  ok(canc.open===false && canc.revealed===false, 'cancel during the wrong-answer flash leaves the target hidden + modal closed');
 
   // (c) a level change during the correct-answer flash clears the pending timer → no stray state/throw
   await load();

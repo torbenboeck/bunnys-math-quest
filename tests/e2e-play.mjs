@@ -2,27 +2,26 @@ import { chromium } from 'playwright-core';
 import { URL } from './helpers.mjs';
 const KEY = { U:'ArrowUp', D:'ArrowDown', L:'ArrowLeft', R:'ArrowRight' };
 
-// path-returning BFS mirroring the shipped move() rules (operator bitmask + value band + quiz bitmask)
+// path-returning BFS mirroring the shipped move() rules (operator bitmask + value band). Hidden-target
+// model: quiz cells are passable, value-neutral, and never gate the goal — so the BFS is quiz-agnostic
+// and the goal-lock is value-only. (If the shortest path happens to cross a quiz cell, play() answers
+// the modal so the bunny enters.)
 function bfsPath(L){
   const N=L.gridSize, lay=L.layout, target=L.target, maxMoves=L.maxMoves;
-  const quizzes=L.quizzes||{};
-  const opRe=/^[+\-*/]\d+$/; let st,gl,nb=0,nq=0; const bit={},inf={},qbit={};
+  const opRe=/^[+\-*/]\d+$/; let st,gl,nb=0; const bit={},inf={};
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=lay[y][x];
     if(c==='S')st={x,y};else if(c==='G')gl={x,y};
-    else if(opRe.test(c)){bit[x+','+y]=nb;inf[x+','+y]={o:c[0],n:+c.slice(1)};nb++;}
-    else if(c==='Q'){const k=x+','+y;if(quizzes[k]&&quizzes[k].required)qbit[k]=nq++;}}
-  const allQ=(1<<nq)-1;
+    else if(opRe.test(c)){bit[x+','+y]=nb;inf[x+','+y]={o:c[0],n:+c.slice(1)};nb++;}}
   const dirs=[['R',1,0],['L',-1,0],['U',0,-1],['D',0,1]];
-  const seen=new Set([st.x+','+st.y+','+L.startValue+',0,0']);
-  const q=[{x:st.x,y:st.y,v:L.startValue,m:0,qm:0,mv:0,par:null,mc:null}];let h=0;
+  const seen=new Set([st.x+','+st.y+','+L.startValue+',0']);
+  const q=[{x:st.x,y:st.y,v:L.startValue,m:0,mv:0,par:null,mc:null}];let h=0;
   while(h<q.length){const s=q[h++];if(s.mv>=maxMoves)continue;
     for(const[mc,dx,dy]of dirs){const nx=s.x+dx,ny=s.y+dy;if(nx<0||ny<0||nx>=N||ny>=N||lay[ny][nx]==='#')continue;
-      const ck=nx+','+ny;const b=bit[ck];let nv=s.v,nm=s.m,nqm=s.qm;
+      const ck=nx+','+ny;const b=bit[ck];let nv=s.v,nm=s.m;
       if(b!==undefined&&(s.m&(1<<b))===0){const o=inf[ck].o,n=inf[ck].n;if(o==='/'&&s.v%n!==0)continue;nv=o==='+'?s.v+n:o==='-'?s.v-n:o==='*'?s.v*n:s.v/n;nm=s.m|(1<<b);}
-      const qb=qbit[ck];if(qb!==undefined)nqm=s.qm|(1<<qb);
-      if(nv>110||nv<-5)continue;if(nx===gl.x&&ny===gl.y&&(nv!==target||nqm!==allQ))continue;const key=nx+','+ny+','+nv+','+nm+','+nqm;if(seen.has(key))continue;seen.add(key);
-      const nd={x:nx,y:ny,v:nv,m:nm,qm:nqm,mv:s.mv+1,par:s,mc};
-      if(nx===gl.x&&ny===gl.y&&nv===target&&nqm===allQ){const seq=[];let p=nd;while(p.mc){seq.push(p.mc);p=p.par;}return seq.reverse();}
+      if(nv>110||nv<-5)continue;if(nx===gl.x&&ny===gl.y&&nv!==target)continue;const key=nx+','+ny+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
+      const nd={x:nx,y:ny,v:nv,m:nm,mv:s.mv+1,par:s,mc};
+      if(nx===gl.x&&ny===gl.y&&nv===target){const seq=[];let p=nd;while(p.mc){seq.push(p.mc);p=p.par;}return seq.reverse();}
       q.push(nd);}}
   return null;
 }

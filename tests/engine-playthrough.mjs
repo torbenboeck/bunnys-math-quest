@@ -17,7 +17,7 @@
 import { extractEngine, bfsPath, replay, strandedOps } from './helpers.mjs';
 
 const E = extractEngine();
-const { solveLevel, CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams } = E;
+const { solveLevel, CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams, genQuizQuestion } = E;
 
 const EXHAUSTIVE = process.env.BMQ_EXHAUSTIVE === '1';
 const seedArg = (process.argv.find(a => a.startsWith('--seed=')) || '').split('=')[1];
@@ -101,6 +101,38 @@ for(const { key, diff } of DIFFS){
   for(let seed = 1; seed <= ENDLESS_SEEDS; seed++){
     endlessTotal[key]++;
     if(run(`Endless ${key} seed ${seed}`, genEndlessLevel(diff, seed), endlessParams(diff))) endlessOk[key]++;
+  }
+}
+
+// ---- quiz curriculum coverage (instrumentation A) ----
+// For every campaign quiz cell, the hidden-target generator pins the answer to level.target by
+// deriving operands BACKWARD from the curriculum band; when a band can't express the target it
+// falls back to addition. This sweep reports how often that fallback fires. Threshold: <=15% is a
+// data point for future tuning, NOT a merge gate (see docs/future-features.md).
+function quizCoverage(salt){
+  // Samples attempt 0 — the FIRST question each quiz cell shows. Mixed bands (26–50, 51–100) branch
+  // on rng so a later retry could pick a different op, but attempt 0 is the canonical "what the player
+  // first sees" measure and is what the fallback threshold is judged against.
+  let native = 0, fallback = 0;
+  for(let n = 1; n <= CAMPAIGN_LEN; n++){
+    const L = genCampaignLevel(n, salt);
+    for(const k of Object.keys(L.quizzes || {})){
+      const q = genQuizQuestion(k, 0, n, L.target, L.quizSeed);
+      if(q.fallback) fallback++; else native++;
+    }
+  }
+  return { native, fallback, total: native + fallback };
+}
+{
+  const cov = quizCoverage(DEFAULT_SALT);
+  if(cov.total > 0){
+    const fbPct = Math.round((cov.fallback / cov.total) * 100);
+    const nativePct = 100 - fbPct;
+    console.log(`quiz curriculum coverage: ${nativePct}% native (in-band), ${fbPct}% fallback` +
+      `  [${cov.native}/${cov.total} native, ${cov.fallback}/${cov.total} fallback over ${CAMPAIGN_LEN} campaign levels]`);
+    if(fbPct > 15) console.log(`  note: fallback ${fbPct}% > 15% threshold — file a follow-up chore to constrain generator targets (not a merge gate).`);
+  } else {
+    console.log('quiz curriculum coverage: no quiz cells found in the campaign sweep');
   }
 }
 

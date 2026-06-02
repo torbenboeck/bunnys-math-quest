@@ -55,14 +55,14 @@ for(const ph of phones){
   note(m.scrollW <= m.innerW + 1, `no horizontal overflow: scrollW ${m.scrollW} vs innerW ${m.innerW}`);
   note(m.icon.width >= 44 && m.icon.height >= 44, `corner icon is a >=44px touch target (${m.icon.width.toFixed(0)}x${m.icon.height.toFixed(0)})`);
 
-  // 3) play a level via TAP-TO-MOVE on adjacent cells (n=8 is a quiz level — also covers touch quiz)
+  // 3) play campaign level 8 via TAP-TO-MOVE on adjacent cells (touch-movement coverage). The
+  //     value-only shortest path may or may not cross the quiz cell (the quiz no longer gates the
+  //     win); if it does, solve it by tapping the correct option so play continues.
   const L1 = await p.evaluate(()=>{ const r={mode:'campaign',n:8}; const lv=getLevel(r); loadLevelRef(r); return lv; });
-  let sawQuiz=false;
   for(const mc of bfsPath(L1)){
     await tapDir(p, mc);
     let guard=0;
     while(await p.evaluate(()=>window.cqTest.quizOpen()) && guard++<8){
-      sawQuiz=true;
       const ci = await p.evaluate(()=>window.cqTest.quizCorrectIndex());
       await p.locator('#quizOptions .quizOpt').nth(ci).tap();   // real touch on the correct option
       await p.waitForTimeout(300);
@@ -70,7 +70,24 @@ for(const ph of phones){
   }
   const r1 = await p.evaluate(()=>({cls:document.getElementById('overlay').className, fig:+document.getElementById('figureNum').textContent}));
   note(r1.cls.includes('win') && r1.fig===L1.target, `tap-to-move playthrough won (fig ${r1.fig}/${L1.target})`);
-  note(sawQuiz, 'quiz modal appeared and was solved by tapping an option on touch (B4)');
+
+  // 3b) touch quiz coverage (deterministic): a synthetic hidden-target quiz level. Tap into the quiz
+  //     cell to open the modal, solve it by tapping the correct option, and confirm the target is
+  //     revealed (the goal cell flips from "?" to the number).
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:2, target:5, maxMoves:12, quizSeed:123,
+    layout:[['S','Q','+3','G'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']], quizzes:{ '1,0':{ required:true } } }));
+  const goalBefore = await p.evaluate(()=>cqTest.goalText());
+  await tapDir(p, 'R');   // tap toward the quiz cell → modal opens on touch
+  const quizOpened = await p.evaluate(()=>window.cqTest.quizOpen());
+  let qguard=0;
+  while(await p.evaluate(()=>window.cqTest.quizOpen()) && qguard++<8){
+    const ci = await p.evaluate(()=>window.cqTest.quizCorrectIndex());
+    await p.locator('#quizOptions .quizOpt').nth(ci).tap();
+    await p.waitForTimeout(300);
+  }
+  const afterQuiz = await p.evaluate(()=>({ revealed:window.cqTest.targetRevealed(), goal:window.cqTest.goalText() }));
+  note(quizOpened && afterQuiz.revealed===true && goalBefore==='?' && afterQuiz.goal==='5',
+    'quiz modal opened + solved by tapping an option on touch; target revealed ("?" → 5)');
 
   // 4) non-adjacent tap is ignored (no path-finding)
   const ignored = await p.evaluate(()=>{
