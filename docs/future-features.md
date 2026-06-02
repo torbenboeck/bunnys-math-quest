@@ -37,133 +37,183 @@ walk-and-discover.
 - Distractor difficulty curve — how far from the correct answer should wrong choices sit?
 - Accessibility: keyboard mapping for the choice-bar (1–4 number keys).
 
-## Quiz cells (path-gate, forgiving, generative)
+## Quiz cells (hidden-target, forgiving, generative)
 
-The **authoritative spec** for the quiz-cell / special-cell feature (iteration 10, PR-B). This
-section is the contract: implement B1–B5 against it. It **supersedes** any earlier quiz wording
-(the deprecated "bounce-back + 1-move penalty" model from iteration-9 context is **not** used).
-Distinct from *Ekspert-mode* above: Ekspert hides operators on existing `op` cells; quiz cells are
-a **new cell type** that pauses movement to ask a standalone arithmetic question and gates the win.
+The **authoritative spec** for the quiz-cell feature (iteration 10, PR-B). This section is the
+contract. It **supersedes the earlier path-gate / solver-bitmask design** (implemented in PR #10
+and now being refactored away) and every older quiz wording. Why the change: the path-gate quiz
+felt *disconnected* from the puzzle — an unrelated arithmetic test bolted on as a progression gate,
+and the `.unlocked` goal-visual bug exposed the seam (the goal could read "unlocked" while still
+blocked by an unsolved quiz). The **hidden-target** model ties the quiz directly to the core
+mechanic instead.
 
-Design pillars: **path-gate** (a required quiz must be solved to win), **forgiving** (wrong answers
-never punish the player), **generative** (questions are produced by a deterministic seeded function,
-not authored per level).
+Design pillars: **hidden-target** (the quiz *reveals* the level's target number), **forgiving**
+(wrong answers never punish the player), **generative** (questions are produced by a deterministic
+seeded function, not authored per level).
 
-### Enforcement model
+### Hidden-target model
 
-- **New cell type.** Quiz cells are encoded in `level.layout` with their own token, alongside a
-  parallel `level.quizzes` map keyed by `"x,y"` carrying `{ required: bool }` (and any per-cell
-  generation hints). `required` cells gate the win; optional cells do not.
-- **The bunny is a number; a quiz cell does not change her value** — it is a gate, not an operator.
-- **Solver bitmask (mirrors the operator-spent mask).** Each *required* quiz cell is assigned a bit.
-  `solveLevel()` carries a `quizMask` in its BFS state exactly like the existing operator mask: the
-  goal is a winning state **only when every required-quiz bit is set**. A path that reaches the goal
-  cell with the correct running total but an **incomplete** required-quiz mask is **not** a valid
-  solution. The solver assumes a required quiz, once *visited*, can always be answered correctly
-  (questions are always solvable), so **visiting a required quiz cell sets its bit** — this keeps
-  solvability decidable without simulating question text.
-- **Optional quiz cells** get no bit and never affect the win condition; solving them is purely for
-  points.
-- **Runtime win check** mirrors the solver: `onWin`/move-time win detection requires the goal, the
-  matching running total, **and** all required-quiz cells solved.
-- Generation must guarantee the level stays solvable with the required quiz on (or reachable from) a
-  real solution path — the generator/solver/test layer is quiz-aware so a level can never silently
-  require a quiz that no path can satisfy.
+- The **goal cell shows "?"** instead of the target digits until the quiz is solved.
+- A quiz cell's correct answer **exactly equals `level.target`**. Solving the quiz **reveals** the
+  target on the goal cell (small fade-in + an "ah-ha" sparkle).
+- Once revealed, the goal behaves **exactly as classic**: step onto it with **value === target → win**.
+- The quiz is *implicitly* mandatory — a player can't sensibly win without knowing the target — but
+  there is **no explicit gatekeeping**: no quiz bitmask, no AND-clause in the goal-lock, no
+  "required-quiz" tracking. The gating is the reveal mechanic itself.
+- **The solver is UNCHANGED.** `solveLevel` already knows the target from engine state, so its win
+  condition stays a plain `value === target`. Only *rendering* differs (goal shows "?" until
+  revealed). Engine-playthrough behaviour is therefore identical to a quiz-free level.
+
+### Engine simplification (refactor away the path-gate machinery)
+
+- **Drop** the quiz bitmask from `solveLevel`'s BFS state and the numeric state key — the visited
+  key reverts to **`(cellIndex/position, value, opMask)`** (drop the `quizMask` dimension entirely).
+  **Revert** the goal-lock to value-only: in **`isMoveBlocked`** the goal (`"G"`) branch drops its
+  `|| !allRequiredQuizzesSolved(gs)` clause, leaving the single check `gs.value === gs.level.target`.
+  Revert the `bfsPath`/`replay` test helpers likewise. (Note: the `.unlocked` goal-cell *render*
+  class is **already** value-only — `gameState.value === gameState.level.target`; it is the gate,
+  not the visual, that still carries the stale quiz term today.)
+- **Drop** `gameState.quizSolved` (the per-cell solved set) and `allRequiredQuizzesSolved`; the goal
+  no longer consults quiz state.
+- **Replace** all of it with a single boolean **`gameState.targetRevealed`** (reset per level;
+  starts `false` only when the level has a quiz cell, otherwise effectively `true`/not-shown).
+- **Goal cell render:** show **"?"** when a quiz exists and `!targetRevealed`; show the target value
+  once `targetRevealed` (and keep the existing `value === target` pulse/`.unlocked` styling, now
+  driven purely by the value check — no quiz term).
+- `level.quizzes` stays a map keyed by `"x,y"`, but `required` is no longer load-bearing for the win
+  (every quiz reveals the target); keep the map so the renderer/UI know which cell is a quiz.
 
 ### Question generation
 
-Pure, deterministic function (unit-testable):
+Pure, deterministic function (unit-testable). The answer is **pinned to `level.target`**:
 
 ```
-genQuizQuestion(cellId, attemptNumber, levelId, rngSeed) → {
-  text:         string,                 // e.g. "What is 3 × 2?"
-  options:      [int, int, int(, int)], // 3–4 choices
-  correctIndex: int                     // index of the correct option in `options`
+genQuizQuestion(cellId, attemptNumber, levelId, target, rngSeed) → {
+  text:         string,                 // the bare expression, e.g. "3 × 2" (UI wraps with t("quiz.prompt"))
+  options:      [int, int, int, int],   // 3–4 choices; the correct one EQUALS `target`
+  correctIndex: int                     // index of `target` in `options`
 }
 ```
 
-- **Deterministic** given its inputs. **Reuse the engine's existing `makeRng`** (already a
-  mulberry32-style seeded PRNG) — do not add a new RNG. Derive the per-question seed from
-  `(rngSeed, cellId, attemptNumber)` so each retry yields a *fresh but reproducible* question.
-- **Curriculum by `levelId`** (campaign level number):
-  | Levels | Category |
-  |---|---|
-  | 8–10 | addition within 1–10 |
-  | 11–15 | subtraction within 1–20 |
-  | 16–25 | multiplication tables 2–5 |
-  | 26–50 | mixed +/− with numbers up to 50 |
-  | 51–100 | multiplication 6–10, division, mixed operations |
-- **Distractors:** the correct answer plus 2–3 *plausible* wrong options — off-by-one, sign-flip, or
-  close-but-wrong-times-table. Avoid absurd options; wrong choices should make the player **think**,
-  not be trivially dismissable. Options are shuffled deterministically and `correctIndex` points at
-  the correct one. No duplicate option values.
+- **Pick the target first** (the generator already does — `level.target` is fixed when the level is
+  built), then build a question whose **result equals that target**. This is the one extra
+  constraint vs the old design.
+- **Curriculum by `levelId`** chooses the *operation*, then operands are derived so the result is
+  `target`:
+  | Levels | Category | How operands hit the target |
+  |---|---|---|
+  | 8–10 | addition within 1–10 | `a + b = target` (pick `a`, `b = target − a`) |
+  | 11–15 | subtraction within 1–20 | `a − b = target` (pick `b ≥ 1`, `a = target + b`) |
+  | 16–25 | multiplication tables 2–5 | `a × b = target` when `target` factors into the table range |
+  | 26–50 | mixed +/− up to 50 | as addition/subtraction above |
+  | 51–100 | ×6–10, division, mixed | `a × b` / `a ÷ b = target` when expressible |
+- **Fallback when the category can't express `target`** (e.g. multiplication when `target` is prime
+  or out of table range): fall back to **addition** (`a + b = target`), which always works for
+  `target ≥ 2`. Document this so the curriculum is "best-effort, answer-exact". Deterministic.
+- **Reuse the engine's `makeRng`**; seed from `(rngSeed, cellId, attemptNumber, levelId)` so each
+  retry yields a fresh-but-reproducible question whose answer is still `target`.
+- **Distractors:** `target` plus 2–3 plausible wrong options (off-by-one/two, operation confusion,
+  neighbour tables), all distinct, non-negative, and **≠ target**. `correctIndex` points at `target`.
+
+### Curriculum coverage instrumentation
+
+The addition-fallback fires whenever a curriculum band can't express `level.target` (e.g. a prime
+target in a multiplication band). The refactor PR **must instrument** the 100-level Campaign sweep
+in `engine-playthrough` to log how often the fallback triggers, in exactly this format:
+
+```
+quiz curriculum coverage: 87% native (in-band), 13% fallback
+```
+
+- **Acceptable threshold: ≤ 15 % fallback.** This is a **data point for future tuning, not a merge
+  gate** — do **not** block the refactor merge on it.
+- If the sweep reports **> 15 % fallback**, file a follow-up **chore** in this file
+  (`docs/future-features.md`) to constrain generator targets so they are curriculum-expressible
+  (e.g. bias multiplication-band targets toward in-range products).
 
 ### Interaction flow
 
-1. The player steps toward an **unsolved** quiz cell → the quiz modal opens. **The bunny does NOT
-   enter the cell** — she waits on her previous cell.
-2. The player selects an option.
-3. **Correct:** the chosen option flashes green briefly, the modal dismisses, the bunny **enters**
-   the cell, its required-quiz bit flips to *solved*, the cell transitions to a **"completed"**
-   visual state (distinct from the operator-spent look), and a **points bonus** is awarded (per the
-   A1 scoring rules / a quiz-bonus constant).
-4. **Wrong:** the chosen option flashes red, the **modal stays open**, and a **new** question is
-   generated via `genQuizQuestion(cellId, attempt+1, …)`. The bunny does **not** move, **no move is
-   consumed**, and **the streak is not affected**.
-5. The player may **dismiss** the modal at any time (Esc / a Cancel button): the bunny stays on her
-   previous cell, no penalty, and the quiz remains unsolved and revisitable.
-6. Once solved, a quiz cell is solved for the **rest of the level** — the bunny walks through it
-   freely on later steps.
+1. Player enters the level. The **goal cell shows "?"**. The player can explore freely, walk
+   operators, and build intuition about the value **before** knowing the target.
+2. Player walks into a quiz cell → the **quiz modal** opens with the math question.
+3. **Correct answer** (== target): the option flashes green, the modal dismisses, and the **target
+   is revealed** on the goal cell (fade-in + sparkle). `gameState.targetRevealed = true`.
+4. **Wrong answer:** the option flashes red, the modal stays open, and a **new** question is
+   generated (same curriculum category, **answer still = target**). No move, no streak change.
+5. The player may **dismiss** the modal (Esc / Cancel) any time: no penalty, target stays hidden,
+   the quiz remains revisitable.
+6. After reveal, the player navigates as usual; reaching the goal with `value === target` wins.
+
+Keep the PR #10 **quiz modal UI, dict keys, generator placement, and the entering-the-quiz-cell
+interaction** — reuse them. (The bunny may still simply enter the quiz cell on a correct answer, as
+today; the only behavioural change is that solving reveals the target instead of flipping a gate
+bit.)
 
 ### Budget & streak (no penalties)
 
-- **`maxMoves`:** quiz levels use the **same** `maxMoves` formula as quiz-free levels. Because
-  retries cost no moves, the generator does **not** budget extra moves for quizzes. (This reverts the
-  earlier "+2–3 moves per quiz" idea.)
-- **Streak:** entirely **unaffected** by quiz attempts. The streak only resets when the player
-  **fails the level** (runs out of moves).
-- **Modes:** **Campaign only.** By default there are **no quizzes in Endless or Daily** — those modes
-  are "a fresh random level every time", where a gating quiz would feel arbitrary. (Revisit only on
-  an explicit future decision.)
+- **`maxMoves`:** quiz levels use the **same** formula as quiz-free levels (retries are free).
+- **Streak:** unaffected by quiz attempts; only resets when the player fails the level (out of moves).
+- **Modes:** **Campaign only**, level **8+** (none on 1–7). No quizzes in Endless or Daily.
 
 ### Edge cases
 
-- **Cancel mid-attempt** → the bunny stays put, the quiz is still required, and there is **no state
-  change** (bit unchanged, no move, no points, no streak effect).
-- **Reach the goal with unsolved required-quiz cells** → the level is **NOT won** (enforced by both
-  the solver's quiz bitmask and the runtime win check). The goal behaves as locked until the running
-  total matches *and* all required quizzes are solved.
-- **Optional (non-required) quiz cell** → identical UX, but it does **not** count toward the win
-  condition; solving it may still award points.
-- **Endless mode** → **no quizzes** (default).
-- **Daily mode** → **no quizzes** (default).
+- **Cancel mid-attempt** → target stays hidden ("?"), no move, no points, no streak change; the quiz
+  is revisitable. (A player who never solves the quiz simply never learns the target — a soft,
+  self-imposed wall, not an engine lock.)
+- **Reach the goal before solving the quiz** → with the target hidden the player doesn't know the
+  required value, but the engine rule is just `value === target`; if they happen to arrive with the
+  correct value they still win (the quiz is a *hint/reveal*, not a hard gate). This is acceptable and
+  intentional under the hidden-target model — no special-case code.
+- **`target` not expressible in the curriculum category** → addition fallback (always exact).
+- **Endless / Daily** → no quizzes; goal shows its value normally.
 
 ### Testing strategy
 
-- **Unit — `genQuizQuestion`:** deterministic for fixed inputs; exactly one correct option;
-  `correctIndex` valid and points at the correct value; options are distinct; the question's category
-  matches the `levelId` curriculum band; `attempt+1` yields a *different* question than `attempt`.
-- **Unit — solver:** a level with a required quiz cell is **rejected** as a win along any path that
-  reaches the goal without visiting that cell (bit unset), and **accepted** along a path that visits
-  it; deliberately construct a goal-reaching path that skips a required quiz and assert it is not a
-  valid solution. Optional quiz cells do **not** affect solvability.
-- **Unit — generation:** generated quiz levels stay solvable with required quizzes on; no quizzes on
-  campaign levels 1–3; quizzes first appear at level 8+; quizzes never generated for Endless/Daily;
-  deterministic per `(levelId, salt)`.
-- **e2e:** stepping into a quiz cell opens the modal with the bunny still on the previous cell; a
-  correct answer enters the cell, marks it completed, and awards points; a wrong answer re-asks with
-  **no** move consumed and **no** streak change; Cancel/Esc leaves all state unchanged; reaching the
-  goal with an unsolved required quiz does **not** win; works on touch/mobile.
+- **Unit — `genQuizQuestion`:** deterministic for fixed inputs; the correct option **equals the
+  passed `target`**; `correctIndex` points at it; options distinct, non-negative, no duplicates;
+  `attempt+1` regenerates; the addition-fallback still yields `target` for a prime/large target in a
+  multiplication band.
+- **Unit — solver/generator:** `solveLevel` is **unchanged** — a level with a quiz cell is solvable
+  exactly as the same level without one (the quiz never affects solvability or `minMoves`). Quiz
+  levels: Campaign-only, none on 1–7, present from 8+, deterministic per `(levelId, salt)`, and the
+  placed quiz cell's generated question answers to `level.target`.
+- **e2e:** on a quiz level the **goal shows "?"**; stepping into the quiz opens the modal; a correct
+  answer **reveals the target** on the goal (goal now shows the number) and dismisses; a wrong answer
+  re-asks with the same answer and no penalty; Cancel/Esc keeps the target hidden; reaching the goal
+  with `value === target` wins. Works on touch/mobile.
 
-### Implementation order (B1–B5)
+### Reuse manifest (keep vs remove)
 
-1. **B1 — data model:** quiz-cell token + `level.quizzes` map + `required` flag; `genQuizQuestion`.
-2. **B2 — solver awareness:** quiz bitmask in `solveLevel()` + runtime win check.
-3. **B3 — generator placement:** required quiz on the natural solution path (multi-path levels may
-   keep costlier alternates that skip it); campaign-only; none on 1–3; first at 8+; curriculum bands.
-4. **B4 — quiz UI:** modal (reuse the bubble/card styling), correct/wrong flashes, completed-cell
-   visual, points bonus, Cancel/Esc.
-5. **B5 — tests + dict sync + build/deploy.**
+At-a-glance index of what survives the refactor vs what the path-gate PR (#10, now merged on
+`main`) removes. The prose above is authoritative; identifiers in parentheses are the **actual
+symbols on `main`** (some review shorthand maps onto them: "quizBitmask" → the `solveLevel`
+bitmask + `gameState.quizSolved`; "requiredQuizMask" → `level.quizzes[k].required`;
+"goalIsUnlocked AND-clause" → the `isMoveBlocked` goal-branch term).
+
+| Item | Disposition |
+|---|---|
+| Quiz modal UI (markup, styles, open/close) — on `main` from #10 | **KEPT** |
+| Quiz dict keys × 3 locales (da-DK / en-US / de-DE + `INLINE_DICTS`) | **KEPT** |
+| Generator quiz-placement logic (Campaign 8+) | **KEPT, modified** — placed quiz's answer must `== level.target` |
+| `genQuizQuestion` | **KEPT, modified** — gains a `target` param + addition-fallback |
+| Quiz bitmask machinery (`solveLevel` `quizBit`/`quizMask`/`qbits`; `gameState.quizSolved`; `allRequiredQuizzesSolved`; `requiredQuizAt`/`quizUnsolved`) — on `main` from #10 | **REMOVED** |
+| Goal-lock AND-clause (`isMoveBlocked` goal branch's `\|\| !allRequiredQuizzesSolved`) | **REVERTED** to value-only |
+| Replay / `bfsPath` quiz-awareness | **REMOVED** (no longer needed) |
+
+### Refactor plan (approach B — keep the UI, simplify the engine)
+
+Land as a **new PR against `main`** (`refactor(quiz): hidden-target model replaces path-gate bitmask
+design`) — PR #10's path-gate impl is already merged, so the refactor edits `main`, not a branch:
+
+1. **Engine:** remove the quiz bitmask from `solveLevel` + state key; revert goal-lock to value-only;
+   revert `bfsPath`/`replay` to the pre-quiz versions. Update `genQuizQuestion` to take `target` and
+   pin the answer to it (operands derived backward, addition fallback).
+2. **State/render:** replace `quizSolved`/gating with `gameState.targetRevealed`; goal cell renders
+   "?" until revealed; add the reveal animation. Solving a quiz sets `targetRevealed = true`.
+3. **Generator:** keep Campaign 8+ placement; ensure the generated quiz answers to `level.target`.
+4. **Tests:** drop the path-gate solver-gating tests; add hidden-target tests (answer == target,
+   solver-unchanged, goal "?" → reveal). Keep/adjust the quiz UI + timing-race e2e.
+5. **Dict + build/deploy.**
 
 ## CI: skip e2e for docs-only PRs via path-filters (backlog)
 
