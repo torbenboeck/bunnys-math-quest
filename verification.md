@@ -277,4 +277,31 @@ Unit 23/23; engine-playthrough 100 campaign + 300 endless + 400 invariants ✅; 
 Deploy: 3.5.0 → deploy/3.5.0/
 PR: feature/iter-9-score-follows-bunny-and-split-fix → main
 
+## Iteration 12 — goal-cell quiz + mechanical specials + tutorial (2026-06-03)
+
+**Lesson — a green test can certify the wrong invariant.** The independent Codex review of PR #15
+chained five findings; the sharpest was F4→F5. The "BONUS-not-required" test passed while only
+proving BONUS cells were *value-neutral* — it deleted the special's metadata, leaving the coordinate
+as floor, then checked solvability — instead of proving a BONUS-*avoiding* route exists. Strengthening
+it to wall off every BONUS coordinate (the real invariant: *a goal route within `base_maxMoves` that
+never steps on a BONUS cell*) immediately failed the exhaustive sweep and exposed a latent generator
+bug: ~0.2% of campaign levels (e.g. campaign 47 / salt 3) placed a mystery cell flagged `offPath` that
+nonetheless sat on the only within-budget route, forcing the player through its quiz. Fix: a
+`bonusAvoidable()` guard in `generateCore` re-rolls those candidates. Restated: **when a test is
+green, confirm it asserts the property you actually mean — a weaker assertion gives false confidence,
+and the gap it hides can be a real shipped bug.**
+
+**Lesson — when deliberate code and a formal spec disagree, fix whichever is actually wrong.** Two
+findings (F1 budget formula, F2 teleport-required) were spec-vs-code contradictions resolved by
+amending the **spec**, not the code: the implementation encoded real pre-existing constraints the spec
+had overlooked — the `minSolutionPaths` multi-path invariant (so `maxMoves` must scale with
+`minMoves`, not a flat `+GENERATOR_SLACK`), and teleport as a structural ROUTE element that may be
+required. As always, the call was made with a **runtime probe**, not the reviewer's prose: F2's "~2.5%
+of teleport levels required, boards wall-connected" and F5's "campaign 47 routes through the hint cell"
+were both probe-confirmed before any fix.
+
+Deploy: 3.7.0 → 3.8.0 (deploy/3.8.0/)
+PR: claude/iter-12-specials-refactor → main (#15, squash-merged, Codex VERDICT PASS after 4 rounds);
+release deploy/3.8.0 → main (#16)
+
 DONE

@@ -58,9 +58,15 @@
 | tutorial.next | Next |
 | tutorial.skip | Skip |
 | tutorial.done | Done |
-| tutorial.replay | Show intro again |
 | tutorial.replayConfirm | Intro will show next time you start the Campaign |
 | quiz.title | Quiz |
 | quiz.prompt | What is {q}? |
 | quiz.cancel | Close |
 | ui.scoreQuiz | Quiz bonus |
+| tutorial.hintsOn | Hide intro |
+| tutorial.hintsOff | Show intro next time |
+| intro.mystery.title | Mystery cells |
+| intro.mystery.body | Cells with a ? hide a bonus. Tap to open — but you must answer a math question first. |
+| intro.teleport.title | Teleporter |
+| intro.teleport.body | The teleporter sends you to its pair — sometimes that's the fastest route to the right number! You still have to answer a math question first. |
+| intro.dismiss | OK |

@@ -58,9 +58,15 @@
 | tutorial.next | Weiter |
 | tutorial.skip | Überspringen |
 | tutorial.done | Fertig |
-| tutorial.replay | Anleitung neu zeigen |
 | tutorial.replayConfirm | Anleitung wird beim nächsten Start der Kampagne gezeigt |
 | quiz.title | Quiz |
 | quiz.prompt | Was ist {q}? |
 | quiz.cancel | Schließen |
 | ui.scoreQuiz | Quiz-Bonus |
+| tutorial.hintsOn | Anleitung ausblenden |
+| tutorial.hintsOff | Anleitung nächstes Mal zeigen |
+| intro.mystery.title | Geheime Felder |
+| intro.mystery.body | Felder mit ? verbergen einen Bonus. Tippe zum Öffnen — aber du musst zuerst eine Matheaufgabe lösen. |
+| intro.teleport.title | Teleporter |
+| intro.teleport.body | Der Teleporter versetzt dich zu seinem Paar — manchmal ist das der schnellste Weg zur richtigen Zahl! Du musst trotzdem zuerst eine Matheaufgabe lösen. |
+| intro.dismiss | OK |
