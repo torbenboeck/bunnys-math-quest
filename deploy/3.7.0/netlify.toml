@@ -1,0 +1,10 @@
+# Cipher Quest is a single committed, pre-built static file (index.html).
+# No build step is required on the host — just publish the repo root.
+[build]
+  publish = "."
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Content-Type = "text/html; charset=utf-8"
+    Cache-Control = "public, max-age=0, must-revalidate"
