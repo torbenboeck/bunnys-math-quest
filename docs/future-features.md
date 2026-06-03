@@ -39,6 +39,12 @@ walk-and-discover.
 
 ## Quiz cells (hidden-target, forgiving, generative)
 
+> **⚠️ SUPERSEDED by [Iteration 12 — goal-cell quiz + mechanical specials](#iteration-12--goal-cell-quiz--mechanical-specials--background-flavor--tutorial-hints).**
+> The hidden-target model shipped in **v3.7.0** and is the *current* `main` behaviour, but iter 12
+> replaces it: the target becomes visible again (no `"?"`, no `gameState.targetRevealed`), and the
+> quiz triggers on **goal-cell entry** instead of revealing the target. Kept here as the historical
+> record of the v3.7.0 behaviour the iter-12 refactor migrates *from*.
+
 The **authoritative spec** for the quiz-cell feature (iteration 10, PR-B). This section is the
 contract. It **supersedes the earlier path-gate / solver-bitmask design** (implemented in PR #10
 and now being refactored away) and every older quiz wording. Why the change: the path-gate quiz
@@ -214,6 +220,226 @@ design`) — PR #10's path-gate impl is already merged, so the refactor edits `m
 4. **Tests:** drop the path-gate solver-gating tests; add hidden-target tests (answer == target,
    solver-unchanged, goal "?" → reveal). Keep/adjust the quiz UI + timing-race e2e.
 5. **Dict + build/deploy.**
+
+## Iteration 12 — goal-cell quiz + mechanical specials + background flavor + tutorial hints
+
+The **authoritative spec** for iteration 12. This section is the contract; it **supersedes the
+hidden-target model** shipped in v3.7.0 (above). Implemented docs-first (this PR), then a refactor PR
+against `main`, then a deploy PR (single version jump). Iteration 13 is explicitly out of scope (see
+**Deferred to iter 13** at the end).
+
+Why the change: the hidden-target `"?"` placeholder made the target a *puzzle to uncover* rather than
+a *goal to reach*; playtest wanted the target visible (clearer objective) with the quiz as a
+**gate-on-arrival** at the goal — you do the mental math to *claim* the win. The same iteration adds
+the first **mechanical special cells** (bonus/hint/teleport/flavor) and a real **tutorial/hints**
+system.
+
+Design pillars (unchanged from the quiz line): **forgiving** (wrong answers never punish),
+**generative** (questions from a deterministic seeded function), **bonus-not-required** (no special's
+points or *activation* gate the win or the star tier — though teleport is *path-required* by layout;
+see §B for the path-requirement vs star-tier distinction).
+
+### A. Goal-cell quiz model (replaces hidden-target)
+
+- **Target is visible from level start.** Revert the `"?"` placeholder; **drop
+  `gameState.targetRevealed`** and the reveal animation. The goal cell shows its digits as it did
+  pre-3.7.0; the `.unlocked` value-match pulse stays.
+- **Quiz triggers on goal-cell entry with the correct value.** When the player steps onto the goal
+  while `value === target`, the quiz modal opens *before* the win is awarded. A correct answer →
+  **win**. The goal is otherwise impassable when `value !== target` (unchanged value-lock).
+- **Question category is derived from the level's own operators** (the math the level teaches):
+  - a level whose operators are `+`/`-` → an addition/subtraction quiz;
+  - a level whose operators include `×3` → a multiplication-by-3 quiz; etc.
+  - **Random within that category on every attempt** (each wrong answer re-rolls a fresh question of
+    the same category).
+- **Active from Campaign level 4+** (levels **1–3** are quiz-free onboarding). **Active in Endless
+  and Daily** (unlike the 3.7.0 model, which was campaign-only). Endless/Daily category derives from
+  that generated level's operators the same way.
+- **Difficulty is sourced per mode** (operand magnitude / category richness). **Campaign** takes it
+  from the level number directly; **Endless** and **Daily** have no campaign level number, so they map
+  to a fixed curriculum band — see **Quiz-difficulty source by mode** below.
+- **Forgiving:** a wrong answer applies **no penalty** — it generates a new random question (same
+  category); **Esc / Cancel** closes the modal with no move consumed and no streak change. The bunny
+  stays adjacent / on the goal approach exactly as before the attempt.
+
+**Quiz-difficulty source by mode** (resolves the "no level number" ambiguity for Endless/Daily — the
+*category* still comes from the generated level's own operators; this table fixes only the
+*difficulty / operand-magnitude* input that Campaign would otherwise read from the level number):
+
+| Mode | Difficulty source | Curriculum band |
+|---|---|---|
+| **Campaign** | the level number directly | existing bands, levels **4–100** |
+| **Endless — Let** | difficulty tier | ≈ campaign **L4–10** (addition 1–10) |
+| **Endless — Mellem** | difficulty tier | ≈ campaign **L20–30** (mixed +/−/× small) |
+| **Endless — Svær** | difficulty tier | ≈ campaign **L60–80** (mixed advanced) |
+| **Daily** | fixed | ≈ campaign **L25** (mid-level — accessible, not trivial) |
+
+### B. Non-standard (special) cells — 4 types this iteration
+
+All specials are **gated by a quiz on entry** (same modal + category rules as the goal quiz). A level
+has **1–2 specials**.
+
+**Move-budget formula (formalized).** Let `solverPath.length` be the optimal specials-free solve
+length and `GENERATOR_SLACK` a small constant (≈ 3):
+
+```
+base_maxMoves = solverPath.length + GENERATOR_SLACK
+```
+
+`base_maxMoves` is computed for the **specials-free optimal solve**, so **every level is always
+winnable while ignoring every special** — specials are never needed to finish within budget.
+
+**Detour-bonus.** Activating an **off-path** special grants **+2 `maxMoves`** at activation time.
+Reaching a special **D** cells off the solver path and rejoining it costs **2D** moves (out and
+back), so the **net** move cost of activating it is **2D − 2**:
+
+| D (cells off path) | detour moves (2D) | activation bonus | net cost (2D − 2) |
+|---|---|---|---|
+| 1 | 2 | +2 | **0** (free) |
+| 2 | 4 | +2 | 2 |
+| 3 | 6 | +2 | 4 |
+| 4 | 8 | +2 | 6 |
+
+**Only D = 1 is free (net 0); every off-path special at distance D ≥ 2 costs the player (2D − 2) net
+moves to activate, growing with depth. This is intentional** (design decision — strategic trade-off):
+the player chooses whether the reward (points, hint, flavor) is worth the move cost; a deeper special
+is a bigger gamble against both the move budget and the (moves-only) star tier. Teleport is **on-path** (D = 0), so it carries no detour cost. The
+generator funds detours **only** via this per-activation +2 — it does **not** inflate `base_maxMoves`
+to pre-cover specials, which is what keeps the specials-free solve the binding solvability guarantee.
+
+| # | Type | Marker / placement | Reward on activation |
+|---|---|---|---|
+| 1 | **Point bonus** | mystery `"?"`, **off-path** | **+50–150** random points |
+| 2 | **Hint reveal** | mystery `"?"`, **off-path** | optimal path **glows 3 s** + **30** pts |
+| 3 | **Teleport** | **visible icon**, **ON** the solver path | pair-jump to its partner + **20** pts. **Path-required** (on the solver path — the player passes through it). Quiz-gated on entry like all specials. **Does NOT affect star tier.** |
+| 4 | **Background flavor** | mystery `"?"`, **off-path** | swap a **CSS theme class** for the rest of the level + **25** pts (variants: **forest**, **meadow**, **twilight**) |
+
+- **Mystery cells** (`"?"`) hide their type until activated; **teleport** shows a visible icon (it is
+  on the path, so it is not a surprise).
+- **Two independent concepts — do not conflate them:**
+  - **Path-requirement** = must the player walk *through* the cell to complete the level? **Teleport
+    is path-required** (it sits on the solver path — the player passes through it). **Mystery cells
+    are NOT path-required** (they are off-path; the level is completable without ever visiting them).
+  - **Star-tier impact** = does the cell affect the 3★/2★/1★ thresholds? **NO special cell affects
+    star tier — for *every* cell type, including teleport, the star tier is computed from moves used
+    only.**
+- **Star-tier rule:** the star tier (3★/2★/1★) is computed from **moves used only** — **no special
+  cell affects it, including teleport.** Teleport may be *path-required* to complete the level, but
+  its activation is **not required for any star tier**. ("Bonus-not-required" = star-tier-irrelevant
+  + points-only, true of all specials; "path-required" is a separate, layout-level property that only
+  teleport has.)
+
+### C. Progression bands (revised — flavor introduced from level 10)
+
+| Level-band | Adds |
+|---|---|
+| **1–3** | Pure onboarding (no quiz, no specials) |
+| **4–9** | Goal-cell quiz |
+| **10–15** | + Background flavor (sparse, small intro) |
+| **16–25** | + Point bonus + Teleport |
+| **26–40** | + Hint reveal |
+| **41–100** | Density gradually increases (more specials per level toward the cap of 2) |
+
+### D. Tutorial / hints system (NEW)
+
+Two **independent** mechanisms.
+
+**D1 — General hints on "Ny rejse" (new-journey only):**
+- localStorage key **`bunnys-math-quest-hints-enabled`** (boolean, **default `true`**).
+- On **"Ny rejse"** (new journey) start: if `hints-enabled`, show the existing **iter-3.1 F4 tutorial
+  bubble sequence**; if `false`, skip it.
+- On **"Fortsæt rejsen" / "Fortsæt din rejse"** (continue): **NEVER** show the tutorial.
+- The menu link **"Vis introduktion igen"** becomes a **TOGGLE** of `hints-enabled`, with a
+  **dynamic label**: shows **"Vis introduktion næste gang"** when hints are **off**, and **"Skjul
+  introduktion"** when **on**. All three locales updated (strings in **§E**).
+- **Migration (idempotent, runs once):** on first load with the new version, if the user already has
+  **`bunnys-math-quest-tutorial-seen`** set (from iter 3.1), set **`hints-enabled = false`** — they
+  have already seen the intro; don't bug them.
+
+**D2 — First-time mechanic intros (per-mechanic, fire REGARDLESS of the D1 hints toggle):**
+- The **first** time the player encounters a special type, show a brief **intro modal** explaining
+  its mechanic (info-only — no question), then mark it seen. These are *independent* of
+  `hints-enabled`.
+- Keys: **`bunnys-math-quest-intro-mystery-seen`** (set after the first mystery-cell intro dismissed)
+  and **`bunnys-math-quest-intro-teleport-seen`** (set after the first teleport intro dismissed).
+- The intro modal reuses the quiz-modal infrastructure in a new **"intro" mode** (see §F).
+
+### E. New dictionary keys (3-locale sync mandatory)
+
+Per the standing rule, every key below lands in all three `.md` dicts **and** `INLINE_DICTS`, with
+real translations (not placeholders), enforced structurally by the dict-sync unit test.
+
+| key | da-DK | en-US | de-DE |
+|---|---|---|---|
+| `tutorial.hintsOn` (toggle label when hints ON) | Skjul introduktion | Hide intro | Anleitung ausblenden |
+| `tutorial.hintsOff` (toggle label when hints OFF) | Vis introduktion næste gang | Show intro next time | Anleitung nächstes Mal zeigen |
+| `intro.mystery.title` | Hemmelige felter | Mystery cells | Geheime Felder |
+| `intro.mystery.body` | Felter med ? gemmer en bonus. Tryk for at åbne — du skal svare på et matematik-spørgsmål først. | Cells with a ? hide a bonus. Tap to open — but you must answer a math question first. | Felder mit ? verbergen einen Bonus. Tippe zum Öffnen — aber du musst zuerst eine Matheaufgabe lösen. |
+| `intro.teleport.title` | Teleporter | Teleporter | Teleporter |
+| `intro.teleport.body` | Træd på teleporter-feltet — du bliver flyttet til dets parring. Du skal stadig svare på et matematik-spørgsmål først. | Step on the teleporter — you'll be moved to its pair. You still have to answer a math question first. | Betritt das Teleporter-Feld — du wirst zu seinem Paar versetzt. Du musst trotzdem zuerst eine Matheaufgabe lösen. |
+| `intro.dismiss` (intro-modal button) | OK | OK | OK |
+
+(The existing `quiz.*` keys are kept; the menu uses `tutorial.hintsOn`/`tutorial.hintsOff` in place
+of the old static `tutorial.replay` label — keep `tutorial.replay`'s confirm string or repurpose it;
+the implementer reconciles, keeping the key set identical across locales.)
+
+### F. Engine / state changes
+
+- **`gameState.specials`** — array of `{ id, type, x, y, completed: bool }` (runtime activation
+  state for the current level).
+- **`level.specials`** — configured at generation time per the progression band (type, coordinates,
+  teleport pairing, off-path distance).
+- **Generator** places specials and **ensures the `maxMoves` budget covers the worst-case detours**
+  (base = specials-free optimal solve; the per-activation +2 detour-bonus is granted at runtime, but
+  generation must still keep the level winnable without ever touching a special).
+- **`isMoveBlocked`** — entry onto a special cell triggers a quiz **like the goal quiz** (defer the
+  entry/activation until a correct answer; Esc cancels with no move).
+- **Remove** `gameState.targetRevealed` and the `"?"` goal-placeholder rendering; the goal renders
+  its digits from level start.
+- **Quiz modal extended with an "intro" mode** — no question, just title + body + a single dismiss
+  button (§D2). Reuses the existing modal DOM/CSS; distinct from "quiz" mode (a small mode flag on
+  the modal state). This is the only structural change to the modal.
+- **Generative question function KEPT, modified** to take a **category param derived from the level's
+  operators** (instead of the campaign-level curriculum band alone) and to roll a **random** question
+  within that category per attempt. Keep the addition fallback + curriculum-coverage instrumentation.
+
+### G. Reuse manifest (keep / remove / add)
+
+| Item | Disposition |
+|---|---|
+| Quiz modal UI (markup, styles, open/close, timing-race guards) | **KEPT, extended** for "intro" mode |
+| Quiz dict keys × 3 locales (`quiz.*`) | **KEPT**; new `intro.*` + `tutorial.hints*` keys **ADDED** (§E) |
+| Generative question fn (`genQuizQuestion` / `quizOperands`) | **KEPT, modified** — category derived from level operators; random-within-category per attempt |
+| Curriculum-coverage instrumentation (engine-playthrough) | **KEPT** — keep logging % native vs fallback |
+| Forgiving wrong-answer loop (no penalty, re-roll, Esc/Cancel) | **KEPT** |
+| `gameState.targetRevealed` | **REMOVED** — target visible from start |
+| Goal `"?"` placeholder rendering + reveal animation (`revealTarget`, sparkle, `goalDisplayText`) | **REMOVED** |
+| Hidden-target trigger logic (`quizPendingAt` on quiz-cell entry; quiz reveals target) | **REMOVED / REPLACED** — quiz now triggers on **goal/special entry**, gating the win/activation |
+| `gameState.specials` / `level.specials` + special-cell placement + detour budget | **ADDED** |
+| Tutorial bubble sequence (iter-3.1 F4) | **KEPT, re-gated** behind `hints-enabled` (new-journey only) |
+
+### H. Testing strategy
+
+- **Unit:** quiz **category derivation** from level operators; **special-cell placement** per band
+  (counts, on/off-path, teleport pairing); **detour budget** (`maxMoves` covers worst-case, level
+  still winnable ignoring all specials); **point-bonus rolls** (deterministic, within 50–150);
+  **hints-enabled migration** (tutorial-seen → hints-enabled=false, idempotent); **intro-seen
+  idempotency** (each intro fires once, key persists).
+- **e2e:** goal-quiz on Campaign 4+ (and in Endless/Daily); each special type activation; **teleport
+  pair-jump**; **background-flavor** CSS class application persists for the level; **intro modals
+  fire once + persist** across reloads; **hints toggle** behaviour in the menu (dynamic label, skip
+  on continue, show on new journey when enabled).
+- **engine-playthrough:** extend to verify **400+ levels solvable with specials present**, the
+  **worst-case `maxMoves` holds**, and the **quiz-trigger rate is logged**. Keep the curriculum-
+  coverage line (% native vs fallback).
+- Run the **multi-agent `/review`** before opening the refactor PR (the dimensions → adversarial-
+  verify process that caught the setTimeout race in the original quiz PR).
+
+### I. Deferred to iter 13 (NOT this iteration)
+
+- **Skinning** flavor cells (need alt-color bunny sprite assets).
+- **Characters** flavor cells (need NPC sprite assets).
+- **Per-flavor first-time intros** (same pattern as the mystery + teleport intros in §D2).
 
 ## CI: skip e2e for docs-only PRs via path-filters (backlog)
 
