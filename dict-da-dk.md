@@ -58,9 +58,15 @@
 | tutorial.next | Næste |
 | tutorial.skip | Spring over |
 | tutorial.done | Færdig |
-| tutorial.replay | Vis introduktion igen |
 | tutorial.replayConfirm | Introduktion vises næste gang du starter Kampagne |
 | quiz.title | Quiz |
 | quiz.prompt | Hvad er {q}? |
 | quiz.cancel | Luk |
 | ui.scoreQuiz | Quiz-bonus |
+| tutorial.hintsOn | Skjul introduktion |
+| tutorial.hintsOff | Vis introduktion næste gang |
+| intro.mystery.title | Hemmelige felter |
+| intro.mystery.body | Felter med ? gemmer en bonus. Tryk for at åbne — du skal svare på et matematik-spørgsmål først. |
+| intro.teleport.title | Teleporter |
+| intro.teleport.body | Teleporteren flytter dig over til sin parring — nogle gange er det den hurtigste vej til det rigtige tal! Du skal stadig svare på et matematik-spørgsmål først. |
+| intro.dismiss | OK |

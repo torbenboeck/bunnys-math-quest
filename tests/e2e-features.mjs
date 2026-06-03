@@ -23,9 +23,10 @@ async function fresh(initScript){
 // last-tutorial-version pinned to 3.1.0 so the one-time auto-reset doesn't clear tutorial-seen.
 function named(){ localStorage.setItem('bunnys-math-quest-name','Bo'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }
 
-// solver for crafted/random levels (mirrors engine incl. goal-lock)
+// solver for crafted/random levels (mirrors engine incl. goal-lock + teleport jump)
 function bfsPath(L){
   const N=L.gridSize, lay=L.layout, target=L.target, maxMoves=L.maxMoves;
+  const tele={}; for(const sp of (L.specials||[])){ if(sp.type==='teleport'){ tele[sp.x+','+sp.y]=[sp.x2,sp.y2]; tele[sp.x2+','+sp.y2]=[sp.x,sp.y]; } }
   const opRe=/^[+\-*/]\d+$/; let st,gl,nb=0; const bit={},inf={};
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=lay[y][x];if(c==='S')st={x,y};else if(c==='G')gl={x,y};else if(opRe.test(c)){bit[x+','+y]=nb;inf[x+','+y]={o:c[0],n:+c.slice(1)};nb++;}}
   const dirs=[['R',1,0],['L',-1,0],['U',0,-1],['D',0,1]];
@@ -35,9 +36,11 @@ function bfsPath(L){
     for(const[mc,dx,dy]of dirs){const nx=s.x+dx,ny=s.y+dy;if(nx<0||ny<0||nx>=N||ny>=N||lay[ny][nx]==='#')continue;
       const ck=nx+','+ny;const bb=bit[ck];let nv=s.v,nm=s.m;
       if(bb!==undefined&&(s.m&(1<<bb))===0){const o=inf[ck].o,n=inf[ck].n;if(o==='/'&&s.v%n!==0)continue;nv=o==='+'?s.v+n:o==='-'?s.v-n:o==='*'?s.v*n:s.v/n;nm=s.m|(1<<bb);}
-      if(nv>110||nv<-5)continue;if(nx===gl.x&&ny===gl.y&&nv!==target)continue;const key=nx+','+ny+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
-      const nd={x:nx,y:ny,v:nv,m:nm,mv:s.mv+1,par:s,mc};
-      if(nx===gl.x&&ny===gl.y&&nv===target){const seq=[];let p=nd;while(p.mc){seq.push(p.mc);p=p.par;}return seq.reverse();}
+      if(nv>110||nv<-5)continue;
+      let fx=nx,fy=ny; const tp=tele[ck]; if(tp){fx=tp[0];fy=tp[1];}
+      if(fx===gl.x&&fy===gl.y&&nv!==target)continue;const key=fx+','+fy+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
+      const nd={x:fx,y:fy,v:nv,m:nm,mv:s.mv+1,par:s,mc};
+      if(fx===gl.x&&fy===gl.y&&nv===target){const seq=[];let p=nd;while(p.mc){seq.push(p.mc);p=p.par;}return seq.reverse();}
       q.push(nd);}}
   return null;
 }
@@ -327,21 +330,31 @@ function bfsPath(L){
   const t3 = await p.evaluate(()=>{ cqTest.tutorialAdvance(); return { step:cqTest.tutorialStep(), body:cqTest.tutorialBody() }; });
   ok(t3.step===3, 'Næste advances to bubble 4 (score, A7)');
   ok(/point|score|punkte|stjern|star|stern/i.test(t3.body), 'bubble 4 introduces the points score (A7)');
-  const done = await p.evaluate(()=>{ cqTest.tutorialAdvance(); return { open:cqTest.tutorialOpen(), seen:localStorage.getItem('bunnys-math-quest-tutorial-seen') }; });
-  ok(done.open===false && done.seen==='1', 'Færdig sets tutorial-seen and closes the bubble');
-  // does not re-open on a second level-1 entry
+  const done = await p.evaluate(()=>{ cqTest.tutorialAdvance(); return { open:cqTest.tutorialOpen() }; });
+  ok(done.open===false, 'Færdig closes the bubble');
+  // D1: with hints still ON, a NEW journey re-shows the tutorial (the menu toggle is the off switch).
   const again = await p.evaluate(()=>{ cqTest.startCampaign(1); return cqTest.tutorialOpen(); });
-  ok(again===false, 'tutorial does not re-open once seen (idempotent)');
-  // F5: replay link clears the key + shows confirmation, does NOT immediately reopen
-  const replay = await p.evaluate(()=>{ document.getElementById('replayTutorialLink').click(); return {
-    open:cqTest.tutorialOpen(), seen:localStorage.getItem('bunnys-math-quest-tutorial-seen'),
-    confirm:document.getElementById('replayConfirm').textContent,
+  ok(again===true, 'with hints enabled, a new journey re-shows the tutorial');
+  await p.evaluate(()=>cqTest.tutorialSkipAll());
+  // menu link toggles hints OFF → a new journey no longer shows the tutorial; confirm hides
+  const off = await p.evaluate(()=>{ document.getElementById('replayTutorialLink').click(); return {
+    enabled:cqTest.hintsEnabled(), confirmHidden:document.getElementById('replayConfirm').classList.contains('hidden') }; });
+  ok(off.enabled===false, 'menu link toggles hints OFF');
+  ok(off.confirmHidden===true, 'turning hints off hides the confirmation');
+  const noShow = await p.evaluate(()=>{ cqTest.startCampaign(1); return cqTest.tutorialOpen(); });
+  ok(noShow===false, 'with hints OFF a new journey does not show the tutorial');
+  // toggle back ON → confirmation shows; a new journey shows the tutorial again
+  const on = await p.evaluate(()=>{ document.getElementById('replayTutorialLink').click(); return {
+    enabled:cqTest.hintsEnabled(), confirm:document.getElementById('replayConfirm').textContent,
     confirmHidden:document.getElementById('replayConfirm').classList.contains('hidden') }; });
-  ok(replay.seen===null, 'replay link clears tutorial-seen (removeItem)');
-  ok(replay.confirm.length>0 && !replay.confirmHidden, 'replay shows a confirmation message');
-  ok(replay.open===false, 'replay does not reopen immediately (shows next Kampagne start)');
+  ok(on.enabled===true, 'menu link toggles hints back ON');
+  ok(on.confirm.length>0 && !on.confirmHidden, 'turning hints on shows the confirmation message');
   const reShow = await p.evaluate(()=>{ cqTest.startCampaign(1); return cqTest.tutorialOpen(); });
-  ok(reShow===true, 'tutorial shows again on next Kampagne level 1 after replay');
+  ok(reShow===true, 'tutorial shows again on a new journey once hints are back ON');
+  // Continue (fresh=false) never shows the tutorial, even with hints ON
+  await p.evaluate(()=>cqTest.tutorialSkipAll());
+  const cont = await p.evaluate(()=>{ loadLevelRef({mode:'campaign', n:1}, false); return cqTest.tutorialOpen(); });
+  ok(cont===false, 'Continue (non-fresh) never shows the tutorial');
   ok(errs.length===0, 'no page errors');
   await ctx.close();
 }
@@ -594,92 +607,165 @@ function bfsPath(L){
   await ctx.close();
 }
 
-/* ---------- 22. quiz cells: hidden-target reveal, forgiving, generative ---------- */
+/* ---------- 22. goal-cell quiz: target visible, value-locked, forgiving, wins on correct ---------- */
 {
-  console.log('\n[22] quiz cells: goal "?" until reveal, open/defer, forgiving-wrong, correct-reveals, optional, cancel');
+  console.log('\n[22] goal-cell quiz: target visible, value-lock, forgiving wrong, correct wins');
   const { ctx, p } = await fresh(named);
   await p.waitForTimeout(80);
-  const L = { gridSize:4, startValue:2, target:5, maxMoves:12, quizSeed:123,
-    layout:[['S','Q','+3','G'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']],
-    quizzes:{ '1,0':{ required:true } } };
+  const L = { gridSize:4, startValue:2, target:5, maxMoves:12, quizSeed:123, specials:[],
+    layout:[['S','+3','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']] };
   const load = ()=>p.evaluate(L=>cqTest.loadLevel(L), L);
 
   await load();
-  const initGoal = await p.evaluate(()=>({ goal:cqTest.goalText(), revealed:cqTest.targetRevealed() }));
-  ok(initGoal.goal==='?' && initGoal.revealed===false, 'goal shows "?" and the target is hidden on load');
+  ok(await p.evaluate(()=>cqTest.goalText())==='5', 'target is visible on the goal from the start (no "?")');
 
-  await p.evaluate(()=>cqTest.move('R'));   // step toward the quiz cell
-  const open = await p.evaluate(()=>({ open:cqTest.quizOpen(), px:gameState.px, moves:gameState.moves, opts:cqTest.quizOptionCount(), prompt:cqTest.quizPromptText() }));
-  ok(open.open===true, 'stepping toward a quiz opens the modal');
-  ok(open.px===0 && open.moves===0, 'bunny does not move and no move is consumed while the quiz is open');
-  ok(open.opts>=3 && open.opts<=4 && /\d/.test(open.prompt), 'modal shows the question with 3–4 options');
+  await p.evaluate(()=>cqTest.move('R'));   // S→+3 (value 5); operator cells never open a quiz
+  const atOp = await p.evaluate(()=>({ val:gameState.value, px:gameState.px, open:cqTest.quizOpen() }));
+  ok(atOp.val===5 && atOp.px===1 && atOp.open===false, 'operator cell applies normally (no quiz)');
+
+  await p.evaluate(()=>cqTest.move('R'));   // entering the goal with value===target opens the goal quiz
+  const open = await p.evaluate(()=>({ open:cqTest.quizOpen(), mode:cqTest.quizMode(), px:gameState.px, moves:gameState.moves, opts:cqTest.quizOptionCount() }));
+  ok(open.open===true && open.mode==='quiz', 'entering the goal with the correct value opens the goal quiz');
+  ok(open.px===1 && open.moves===1, 'the win is deferred — the bunny has not entered the goal yet');
+  ok(open.opts>=3 && open.opts<=4, 'modal shows 3–4 options');
 
   await p.evaluate(()=>cqTest.quizPickWrong());
   await p.waitForTimeout(420);
-  const wrong = await p.evaluate(()=>({ open:cqTest.quizOpen(), attempt:cqTest.quizAttempt(), px:gameState.px, moves:gameState.moves, revealed:cqTest.targetRevealed(), goal:cqTest.goalText() }));
-  ok(wrong.open===true && wrong.attempt===1, 'a wrong answer keeps the modal open and regenerates (attempt+1)');
-  ok(wrong.px===0 && wrong.moves===0, 'a wrong answer costs no move and no streak (forgiving)');
-  ok(wrong.revealed===false && wrong.goal==='?', 'a wrong answer does NOT reveal the target');
+  const wrong = await p.evaluate(()=>({ open:cqTest.quizOpen(), attempt:cqTest.quizAttempt(), status:gameState.status }));
+  ok(wrong.open===true && wrong.attempt===1, 'a wrong answer keeps the modal open and re-rolls (attempt+1)');
+  ok(wrong.status==='playing', 'a wrong answer does not win or penalise (forgiving)');
 
   await p.evaluate(()=>cqTest.quizPickCorrect());
   await p.waitForTimeout(340);
-  const correct = await p.evaluate(()=>({ open:cqTest.quizOpen(), px:gameState.px, revealed:cqTest.targetRevealed(), goal:cqTest.goalText(), bonus:cqTest.quizBonus(), moves:gameState.moves }));
-  ok(correct.open===false && correct.px===1, 'a correct answer dismisses the modal and the bunny enters the cell');
-  ok(correct.revealed===true && correct.goal==='5', 'a correct answer reveals the target on the goal cell ("?" → 5)');
-  ok(correct.bonus>0 && correct.moves===1, 'solving awards a reveal bonus; entering the cell counts as one move');
+  const wonq = await p.evaluate(()=>({ open:cqTest.quizOpen(), status:gameState.status }));
+  ok(wonq.open===false && wonq.status==='won', 'a correct answer wins the level');
 
-  await p.evaluate(()=>{ cqTest.move('R'); cqTest.move('R'); });   // +3 → value 5, then G
-  const won = await p.evaluate(()=>({ status:gameState.status, quiz:cqTest.lastScore() && cqTest.lastScore().quiz }));
-  ok(won.status==='won' && won.quiz>0, 'level won after revealing; reveal bonus folds into the win total');
-
-  // hidden-target is a HINT, not a hard gate: reaching the goal with the right value WITHOUT solving still wins
+  // value-lock: reaching the goal with the WRONG value is blocked and opens no quiz
   await load();
-  await p.evaluate(()=>{ ['D','R','R','U','R'].forEach(d=>cqTest.move(d)); });   // detour around the quiz to +3, then G
-  const optional = await p.evaluate(()=>({ status:gameState.status, revealed:cqTest.targetRevealed() }));
-  ok(optional.status==='won' && optional.revealed===false, 'reaching the goal with value===target wins even without solving the quiz (no hard gate)');
-
-  // cancel: open the quiz then dismiss → bunny stays, target still hidden, no penalty
-  await load();
-  await p.evaluate(()=>cqTest.move('R'));
-  await p.evaluate(()=>cqTest.quizCancel());
-  const cancelled = await p.evaluate(()=>({ open:cqTest.quizOpen(), px:gameState.px, revealed:cqTest.targetRevealed(), goal:cqTest.goalText() }));
-  ok(cancelled.open===false && cancelled.px===0 && cancelled.revealed===false && cancelled.goal==='?', 'cancel leaves the bunny put with the target still hidden');
+  await p.evaluate(()=>{ ['D','R','R'].forEach(d=>cqTest.move(d)); });   // to (2,1) value 2 (never hit +3)
+  await p.evaluate(()=>cqTest.move('U'));                                 // try goal (2,0) with value 2
+  const locked = await p.evaluate(()=>({ status:gameState.status, open:cqTest.quizOpen(), py:gameState.py }));
+  ok(locked.status==='playing' && locked.open===false && locked.py===1, 'goal is value-locked: wrong value blocked, no quiz');
   await ctx.close();
 }
 
-/* ---------- 23. quiz timing/race safety (/review fixes) ---------- */
+/* ---------- 23. special cells: bonus / teleport / flavor / hint + off-path budget + no double-award ---------- */
 {
-  console.log('\n[23] quiz timing safety: no double-bonus, cancel + level-change during the answer flash');
-  const { ctx, p, errs } = await fresh(named);
+  console.log('\n[23] specials: bonus points, teleport jump, flavor theme, hint glow, +2 off-path, no double-award');
+  const { ctx, p } = await fresh(named);
   await p.waitForTimeout(80);
-  const L = { gridSize:4, startValue:2, target:5, maxMoves:12, quizSeed:7,
-    layout:[['S','Q','+3','G'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']], quizzes:{ '1,0':{ required:true } } };
-  const load = ()=>p.evaluate(L=>cqTest.loadLevel(L), L);
+  async function solve(){ let g=0; while(await p.evaluate(()=>cqTest.quizOpen()) && g++<6){ if(await p.evaluate(()=>cqTest.quizMode())==='intro') await p.evaluate(()=>cqTest.introDismiss()); else await p.evaluate(()=>cqTest.quizPickCorrect()); await p.waitForTimeout(280); } }
 
-  // (a) spamming the correct option locks after the first → the bonus is counted exactly once
-  await load();
-  await p.evaluate(()=>cqTest.move('R'));
-  await p.evaluate(()=>{ cqTest.quizPickCorrect(); cqTest.quizPickCorrect(); cqTest.quizPickCorrect(); });
-  await p.waitForTimeout(340);
-  const dbl = await p.evaluate(()=>({ bonus:cqTest.quizBonus(), revealed:cqTest.targetRevealed() }));
-  ok(dbl.bonus===60 && dbl.revealed===true, `reveal bonus counted exactly once despite a triple-tap (bonus=${dbl.bonus})`);
+  // bonus (off-path): awards points AND +2 maxMoves on activation
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:2, target:5, maxMoves:10, quizSeed:9, specials:[{ id:0, type:'bonus', x:0, y:1, offPath:true, dist:1, pts:100 }],
+    layout:[['S','+3','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']] }));
+  const mm0 = await p.evaluate(()=>cqTest.maxMoves());
+  await p.evaluate(()=>cqTest.move('D'));
+  await solve();
+  const bonus = await p.evaluate(()=>({ pts:cqTest.quizBonus(), mm:cqTest.maxMoves(), done:cqTest.specialCompletedAt(0,1), px:gameState.px, py:gameState.py }));
+  ok(bonus.pts===100, 'point-bonus awards its points (into the win total)');
+  ok(bonus.mm===mm0+2, 'an off-path activation grants +2 maxMoves');
+  ok(bonus.done===true && bonus.px===0 && bonus.py===1, 'bonus marked done; bunny entered the cell');
 
-  // (b) cancel during the wrong-answer flash window → no stray re-render, target still hidden + closed
-  await load();
-  await p.evaluate(()=>cqTest.move('R'));
-  await p.evaluate(()=>{ cqTest.quizPickWrong(); cqTest.quizCancel(); });
-  await p.waitForTimeout(360);
-  const canc = await p.evaluate(()=>({ open:cqTest.quizOpen(), revealed:cqTest.targetRevealed() }));
-  ok(canc.open===false && canc.revealed===false, 'cancel during the wrong-answer flash leaves the target hidden + modal closed');
+  // teleport (on-path): correct answer jumps to the pair (+20); a revisit jumps WITHOUT re-awarding
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:5, target:5, maxMoves:14, quizSeed:3, specials:[{ id:0, type:'teleport', x:1, y:0, x2:3, y2:0, offPath:false, pts:20 }],
+    layout:[['S','.','.','.'],['.','.','.','.'],['.','.','.','G'],['.','.','.','.']] }));
+  await p.evaluate(()=>cqTest.move('R'));   // onto teleport (1,0)
+  await solve();
+  const tel = await p.evaluate(()=>({ px:gameState.px, py:gameState.py, pts:cqTest.quizBonus() }));
+  ok(tel.px===3 && tel.py===0 && tel.pts===20, 'teleport jumps to its pair and awards points');
+  await p.evaluate(()=>{ cqTest.move('L'); cqTest.move('L'); });   // (3,0)→(2,0)→(1,0): step back onto the completed teleport
+  const tel2 = await p.evaluate(()=>({ px:gameState.px, py:gameState.py, pts:cqTest.quizBonus(), open:cqTest.quizOpen() }));
+  ok(tel2.open===false && tel2.px===3 && tel2.py===0, 'revisiting a completed teleport jumps again with no quiz');
+  ok(tel2.pts===20, 'a teleport revisit does not re-award points');
 
-  // (c) a level change during the correct-answer flash clears the pending timer → no stray state/throw
-  await load();
-  await p.evaluate(()=>cqTest.move('R'));
-  await p.evaluate(()=>{ cqTest.quizPickCorrect(); cqTest.loadLevel({ gridSize:4, startValue:1, target:1, maxMoves:6, layout:[['S','G','.','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']], quizzes:{} }); });
-  await p.waitForTimeout(340);
-  const lvlchg = await p.evaluate(()=>({ open:cqTest.quizOpen(), bonus:cqTest.quizBonus() }));
-  ok(lvlchg.open===false && lvlchg.bonus===0, 'a level change during the answer flash clears quiz state (no stray bonus/modal)');
-  ok(errs.length===0, `no page errors during the quiz timing races (${errs.join('; ')})`);
+  // flavor (off-path): swaps the board theme class
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:5, target:5, maxMoves:10, quizSeed:1, specials:[{ id:0, type:'flavor', x:0, y:1, offPath:true, dist:1, pts:25, variant:'forest' }],
+    layout:[['S','.','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']] }));
+  await p.evaluate(()=>cqTest.move('D')); await solve();
+  const fl = await p.evaluate(()=>({ theme:cqTest.boardTheme(), pts:cqTest.quizBonus() }));
+  ok(fl.theme==='forest' && fl.pts===25, 'flavor activation applies the CSS theme and awards points');
+
+  // hint (off-path): glows the optimal path
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:5, target:5, maxMoves:10, quizSeed:1, specials:[{ id:0, type:'hint', x:0, y:1, offPath:true, dist:1, pts:30 }],
+    layout:[['S','.','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']] }));
+  await p.evaluate(()=>cqTest.move('D')); await solve();
+  const hi = await p.evaluate(()=>({ glow:cqTest.hintGlowCount(), pts:cqTest.quizBonus() }));
+  ok(hi.glow>0 && hi.pts===30, 'hint activation glows the optimal path and awards points');
+  await ctx.close();
+}
+
+/* ---------- 24. first-time mechanic intros (D2): fire once, persist, independent of the hints toggle ---------- */
+{
+  console.log('\n[24] intros: mystery intro fires once on first contact, then quiz directly — even with hints OFF');
+  const { ctx, p, errs } = await fresh(()=>{ localStorage.setItem('bunnys-math-quest-name','Bo'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); localStorage.setItem('bunnys-math-quest-hints-enabled','0'); });
+  await p.waitForTimeout(80);
+  const lvl = { gridSize:4, startValue:2, target:5, maxMoves:10, quizSeed:9, specials:[{ id:0, type:'bonus', x:0, y:1, offPath:true, dist:1, pts:80 }],
+    layout:[['S','+3','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']] };
+  const seenBefore = await p.evaluate(()=>cqTest.introSeen('mystery'));
+  await p.evaluate(L=>cqTest.loadLevel(L), lvl);
+  await p.evaluate(()=>cqTest.move('D'));
+  const intro = await p.evaluate(()=>({ open:cqTest.quizOpen(), mode:cqTest.quizMode(), title:cqTest.quizTitleText() }));
+  ok(seenBefore===false && intro.open===true && intro.mode==='intro', 'first mystery encounter shows the intro modal even with hints OFF');
+  ok(/[A-Za-zÀ-ÿ]/.test(intro.title), 'intro modal shows a title');
+  await p.evaluate(()=>cqTest.introDismiss());
+  const afterDismiss = await p.evaluate(()=>({ mode:cqTest.quizMode(), open:cqTest.quizOpen(), seen:cqTest.introSeen('mystery') }));
+  ok(afterDismiss.seen===true && afterDismiss.open===true && afterDismiss.mode==='quiz', 'dismissing the intro marks it seen and proceeds to the quiz');
+  await p.evaluate(()=>cqTest.quizPickCorrect()); await p.waitForTimeout(300);
+  // second encounter → NO intro, straight to the quiz
+  await p.evaluate(L=>cqTest.loadLevel(L), lvl);
+  await p.evaluate(()=>cqTest.move('D'));
+  const second = await p.evaluate(()=>({ mode:cqTest.quizMode(), open:cqTest.quizOpen() }));
+  ok(second.open===true && second.mode==='quiz', 'a later encounter skips the intro and goes straight to the quiz');
+  ok(errs.length===0, `no page errors during the intro flow (${errs.join('; ')})`);
+  await ctx.close();
+}
+
+/* ---------- 25. hints toggle (D1) + tutorial-seen migration ---------- */
+{
+  console.log('\n[25] hints toggle: default on for new users, dynamic label, migration off for returning users');
+  const A = await fresh(()=>{ localStorage.setItem('bunnys-math-quest-name','Bo'); });   // new user (no tutorial-seen)
+  await A.p.waitForTimeout(80);
+  ok(await A.p.evaluate(()=>cqTest.hintsEnabled())===true, 'new user: hints enabled by default');
+  const label1 = await A.p.evaluate(()=>{ cqTest.toggleHints(); return cqTest.hintsToggleLabel(); });
+  ok(await A.p.evaluate(()=>cqTest.hintsEnabled())===false, 'toggling turns hints off');
+  const label2 = await A.p.evaluate(()=>{ cqTest.toggleHints(); return cqTest.hintsToggleLabel(); });
+  ok(await A.p.evaluate(()=>cqTest.hintsEnabled())===true && label1 !== label2, 'toggling back on; the label changes with state');
+  await A.ctx.close();
+  const B = await fresh(()=>{ localStorage.setItem('bunnys-math-quest-name','Bo'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); });
+  await B.p.waitForTimeout(80);
+  ok(await B.p.evaluate(()=>cqTest.hintsEnabled())===false, 'returning user (saw iter-3.1 tutorial): migrated to hints OFF');
+  await B.ctx.close();
+}
+
+/* ---------- 26. star tier ignores the +2 detour bonus (review F3): scoring uses the base budget ---------- */
+{
+  console.log('\n[26] star tier uses the base budget, not the inflated +2 detour-bonus budget (F3)');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  async function solve(){ let g=0; while(await p.evaluate(()=>cqTest.quizOpen()) && g++<6){ if(await p.evaluate(()=>cqTest.quizMode())==='intro') await p.evaluate(()=>cqTest.introDismiss()); else await p.evaluate(()=>cqTest.quizPickCorrect()); await p.waitForTimeout(280); } }
+  // base maxMoves = 6; an off-path bonus at (0,1) grants +2 (→8) on activation. The 4-move detour win
+  // scores 4/6 = 0.667 → 2 stars from the BASE budget; the pre-fix bug scored 4/8 = 0.5 → 3 stars.
+  const L = { gridSize:4, startValue:2, target:5, maxMoves:6, quizSeed:9, specials:[{ id:0, type:'bonus', x:0, y:1, offPath:true, dist:1, pts:0 }],
+    layout:[['S','+3','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']] };
+  await p.evaluate(L=>cqTest.loadLevel(L), L);
+  const base = await p.evaluate(()=>cqTest.maxMoves());
+  ok(base===6, `base budget is 6 at load (got ${base})`);
+  await p.evaluate(()=>cqTest.move('D'));   // (0,1) off-path bonus → intro/quiz
+  await solve();                             // activate: +2 maxMoves, value unchanged
+  const mm = await p.evaluate(()=>cqTest.maxMoves());
+  ok(mm===8, `off-path activation granted +2, lose budget now ${mm}`);
+  await p.evaluate(()=>cqTest.move('U'));    // back to (0,0)
+  await p.evaluate(()=>cqTest.move('R'));    // (1,0) +3 → value 5
+  await p.evaluate(()=>cqTest.move('R'));    // enter goal (2,0) with value===target → goal quiz
+  await solve();                             // answer correctly → win
+  const won = await p.evaluate(()=>({ status:gameState.status, moves:gameState.moves, last:cqTest.lastScore(), stars:cqTest.overlayStars() }));
+  ok(won.status==='won', `the detour route wins (status ${won.status})`);
+  ok(won.moves===4, `won in 4 moves (got ${won.moves})`);
+  // lastScore().stars is what the win overlay renders from AND what recordBest persists, so it is the
+  // authoritative medal. (overlayStars() textContent always holds 3 ★ glyphs — filled + dimmed — so a
+  // glyph count cannot distinguish the tier; assert the numeric star value instead.)
+  ok(won.last && won.last.stars===2, `star tier from the BASE budget (4/6 → 2 stars), not the inflated 4/8 → 3 (got ${won.last && won.last.stars})`);
   await ctx.close();
 }
 

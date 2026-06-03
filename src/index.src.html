@@ -155,31 +155,30 @@
     0%,100%{ box-shadow:0 0 0 rgba(124,216,124,0); }
     50%{ box-shadow:0 0 18px rgba(124,216,124,.7); }
   }
-  /* hidden-target reveal: a short fade-in on the target digits + an "ah-ha" sparkle when the quiz
-     is solved (the "?" flips to the number). */
-  .cell.goal.revealing .goalNum{ animation:goalReveal .55s ease-out; }
-  @keyframes goalReveal{
-    0%{ opacity:0; transform:scale(.5); }
-    60%{ opacity:1; transform:scale(1.25); }
-    100%{ opacity:1; transform:scale(1); }
-  }
-  .cell.goal .goalSparkle{
-    position:absolute; z-index:3; inset:0; display:grid; place-items:center;
-    font-size:clamp(22px,6vmin,40px); pointer-events:none;
-    animation:goalSparkle .9s ease-out forwards;
-  }
-  @keyframes goalSparkle{
-    0%{ opacity:0; transform:scale(.4) rotate(-15deg); }
-    35%{ opacity:1; transform:scale(1.2) rotate(8deg); }
-    100%{ opacity:0; transform:scale(1.6) rotate(20deg); }
-  }
   .cell.op{ background:var(--op); color:#2a2208; font-size:calc(var(--cell) * .4); }
   .cell.op.spent{ background:var(--op-used); color:#6a6a74; }
   .cell.op.spent .opsym{ text-decoration:line-through; }
-  /* B4: quiz cell — blue with a "?" while unsolved; teal-green with a "✓" once solved (distinct
-     from the muted operator-spent look). */
-  .cell.quiz{ background:var(--quiz); color:#dcefff; font-size:calc(var(--cell) * .42); font-weight:800; box-shadow:inset 0 0 0 2px rgba(120,200,255,.25); }
-  .cell.quiz.solved{ background:var(--quiz-done); color:#d6ffe6; box-shadow:inset 0 0 0 2px rgba(120,230,170,.3); }
+  /* iter-12 special cells. Mystery (bonus/hint/flavor): blue "?" until activated, then teal "✓".
+     Teleport: a purple icon on both endpoints (on-path, not a surprise). The marker overlays floor. */
+  .cell .specialMark{ position:absolute; inset:0; display:grid; place-items:center; z-index:3;
+    font-size:calc(var(--cell) * .42); font-weight:800; pointer-events:none; }
+  .cell.special.mystery{ background:var(--quiz); color:#dcefff; box-shadow:inset 0 0 0 2px rgba(120,200,255,.25); }
+  .cell.special.mystery.done{ background:var(--quiz-done); color:#d6ffe6; box-shadow:inset 0 0 0 2px rgba(120,230,170,.3); }
+  .cell.special.teleport{ background:#3a2d5a; color:#e7dcff; box-shadow:inset 0 0 0 2px rgba(180,150,255,.35); }
+  .cell.special.teleport .specialMark{ animation:telePulse 1.8s ease-in-out infinite; }
+  @keyframes telePulse{ 0%,100%{ opacity:.7; transform:scale(.92); } 50%{ opacity:1; transform:scale(1.08); } }
+  /* hint-reveal: the optimal path glows for ~3s */
+  .cell.hintGlow{ animation:hintGlow 1s ease-in-out infinite; }
+  @keyframes hintGlow{ 0%,100%{ box-shadow:inset 0 0 0 2px rgba(255,230,120,.45), 0 0 8px rgba(255,220,90,.45); } 50%{ box-shadow:inset 0 0 0 2px rgba(255,230,120,.85), 0 0 16px rgba(255,220,90,.85); } }
+  /* point-bonus float */
+  .floatPts{ position:absolute; inset:0; display:grid; place-items:center; z-index:7; pointer-events:none;
+    color:#ffe46b; font-weight:800; font-size:calc(var(--cell)*.34); text-shadow:0 1px 2px rgba(0,0,0,.5);
+    animation:floatPts .9s ease-out forwards; }
+  @keyframes floatPts{ 0%{ opacity:0; transform:translateY(6px) scale(.8); } 30%{ opacity:1; } 100%{ opacity:0; transform:translateY(-22px) scale(1.1); } }
+  /* background-flavor: a calm theme swap on the board for the rest of the level */
+  #board.theme-forest{ background:#16271a; }
+  #board.theme-meadow{ background:#21341c; }
+  #board.theme-twilight{ background:#211a36; }
   .cell.flash-red{ animation:flashRed .2s ease; }
   .cell.win{ animation:winPulse .7s ease infinite; }
   @keyframes flashRed{ 0%,100%{ background-color:var(--op); } 45%{ background-color:#c0392b; box-shadow:0 0 16px rgba(192,57,43,.85); } }
@@ -555,9 +554,9 @@
 
 /* ===== embedded dictionaries (content-identical with dict-*.md) ===== */
 const INLINE_DICTS = {
-  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","ui.score":"POINT","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Færre træk","ui.scoreStreakBonus":"Stime-bonus","ui.scoreTotal":"I alt","ui.newBest":"Ny rekord!","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.result":"Dit tal står på skiltet over kaninen og følger med, når du hopper. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.score":"Vind for at samle point. Færre træk og hurtige løsninger giver bonus og flere stjerner ★","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replay":"Vis introduktion igen","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne","quiz.title":"Quiz","quiz.prompt":"Hvad er {q}?","quiz.cancel":"Luk","ui.scoreQuiz":"Quiz-bonus"} },
-  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","ui.score":"SCORE","ui.scoreBase":"Base","ui.scoreFewerMoves":"Fewer moves","ui.scoreStreakBonus":"Streak bonus","ui.scoreTotal":"Total","ui.newBest":"New best!","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.score":"Win to earn points. Fewer moves and quick solves earn bonuses and more stars ★","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replay":"Show intro again","tutorial.replayConfirm":"Intro will show next time you start the Campaign","quiz.title":"Quiz","quiz.prompt":"What is {q}?","quiz.cancel":"Close","ui.scoreQuiz":"Quiz bonus"} },
-  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Ebenen","ui.modeDaily":"Heutige Ebene","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","ui.score":"PUNKTE","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Weniger Züge","ui.scoreStreakBonus":"Serien-Bonus","ui.scoreTotal":"Gesamt","ui.newBest":"Neuer Rekord!","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.result":"Deine Zahl steht auf dem Schild über dem Hasen und folgt dir beim Hüpfen. Tritt auf die gelben Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.score":"Gewinne, um Punkte zu sammeln. Weniger Züge und schnelle Lösungen bringen Boni und mehr Sterne ★","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replay":"Anleitung neu zeigen","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt","quiz.title":"Quiz","quiz.prompt":"Was ist {q}?","quiz.cancel":"Schließen","ui.scoreQuiz":"Quiz-Bonus"} }
+  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","ui.score":"POINT","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Færre træk","ui.scoreStreakBonus":"Stime-bonus","ui.scoreTotal":"I alt","ui.newBest":"Ny rekord!","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.result":"Dit tal står på skiltet over kaninen og følger med, når du hopper. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.score":"Vind for at samle point. Færre træk og hurtige løsninger giver bonus og flere stjerner ★","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne","quiz.title":"Quiz","quiz.prompt":"Hvad er {q}?","quiz.cancel":"Luk","ui.scoreQuiz":"Quiz-bonus","tutorial.hintsOn":"Skjul introduktion","tutorial.hintsOff":"Vis introduktion næste gang","intro.mystery.title":"Hemmelige felter","intro.mystery.body":"Felter med ? gemmer en bonus. Tryk for at åbne — du skal svare på et matematik-spørgsmål først.","intro.teleport.title":"Teleporter","intro.teleport.body":"Teleporteren flytter dig over til sin parring — nogle gange er det den hurtigste vej til det rigtige tal! Du skal stadig svare på et matematik-spørgsmål først.","intro.dismiss":"OK"} },
+  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","ui.score":"SCORE","ui.scoreBase":"Base","ui.scoreFewerMoves":"Fewer moves","ui.scoreStreakBonus":"Streak bonus","ui.scoreTotal":"Total","ui.newBest":"New best!","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.score":"Win to earn points. Fewer moves and quick solves earn bonuses and more stars ★","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replayConfirm":"Intro will show next time you start the Campaign","quiz.title":"Quiz","quiz.prompt":"What is {q}?","quiz.cancel":"Close","ui.scoreQuiz":"Quiz bonus","tutorial.hintsOn":"Hide intro","tutorial.hintsOff":"Show intro next time","intro.mystery.title":"Mystery cells","intro.mystery.body":"Cells with a ? hide a bonus. Tap to open — but you must answer a math question first.","intro.teleport.title":"Teleporter","intro.teleport.body":"The teleporter sends you to its pair — sometimes that's the fastest route to the right number! You still have to answer a math question first.","intro.dismiss":"OK"} },
+  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Ebenen","ui.modeDaily":"Heutige Ebene","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","ui.score":"PUNKTE","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Weniger Züge","ui.scoreStreakBonus":"Serien-Bonus","ui.scoreTotal":"Gesamt","ui.newBest":"Neuer Rekord!","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.result":"Deine Zahl steht auf dem Schild über dem Hasen und folgt dir beim Hüpfen. Tritt auf die gelben Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.score":"Gewinne, um Punkte zu sammeln. Weniger Züge und schnelle Lösungen bringen Boni und mehr Sterne ★","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt","quiz.title":"Quiz","quiz.prompt":"Was ist {q}?","quiz.cancel":"Schließen","ui.scoreQuiz":"Quiz-Bonus","tutorial.hintsOn":"Anleitung ausblenden","tutorial.hintsOff":"Anleitung nächstes Mal zeigen","intro.mystery.title":"Geheime Felder","intro.mystery.body":"Felder mit ? verbergen einen Bonus. Tippe zum Öffnen — aber du musst zuerst eine Matheaufgabe lösen.","intro.teleport.title":"Teleporter","intro.teleport.body":"Der Teleporter versetzt dich zu seinem Paar — manchmal ist das der schnellste Weg zur richtigen Zahl! Du musst trotzdem zuerst eine Matheaufgabe lösen.","intro.dismiss":"OK"} }
 };
 
 /* ===== engine: BFS solver + seeded procedural generator (shared) ===== */
@@ -570,6 +569,63 @@ function makeRng(seed){
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+// ---- iter-12 special cells: config ----
+const GENERATOR_SLACK = 3;                       // base_maxMoves = solverPath (specials-free, teleport-modeled) + this
+const FLAVOR_VARIANTS = ["forest", "meadow", "twilight"];
+const BONUS_MIN = 50, BONUS_MAX = 150;          // point-bonus reward range (inclusive)
+const SPECIAL_PTS = { hint: 30, teleport: 20, flavor: 25 };   // fixed point rewards for the other types
+const DETOUR_BONUS_MOVES = 2;                    // +maxMoves granted at runtime per off-path activation
+// Place specials on a validated level (mutates level.specials). Mystery bonus/hint/flavor go on
+// reachable off-path floor; teleport pairs two operator-free interior path cells (an on-path forward
+// jump the solver models). Deterministic via the passed rng.
+function placeSpecials(level, path, opAt, params, rng){
+  const types = params.specialTypes || [], want = params.nSpecials || 0;
+  if(!types.length || want <= 0) return;
+  const N = level.gridSize, layout = level.layout;
+  const ri = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+  const key = (x, y) => x + "," + y;
+  const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+  const pathSet = new Set(path.map(c => c.x + "," + c.y));
+  const used = new Set();
+  // reachable floor from start (over non-walls)
+  const reach = new Set([key(path[0].x, path[0].y)]); { const q=[path[0]];
+    while(q.length){ const c=q.pop(); for(const [dx,dy] of dirs){ const nx=c.x+dx, ny=c.y+dy;
+      if(nx<0||ny<0||nx>=N||ny>=N||layout[ny][nx]==="#") continue; const k=key(nx,ny); if(reach.has(k)) continue; reach.add(k); q.push({x:nx,y:ny}); } } }
+  // BFS distance from every cell to the nearest path cell (over non-walls)
+  const D={}; { const q=[]; for(const c of path){ D[key(c.x,c.y)]=0; q.push(c); } let h=0;
+    while(h<q.length){ const c=q[h++], cd=D[key(c.x,c.y)]; for(const [dx,dy] of dirs){ const nx=c.x+dx, ny=c.y+dy;
+      if(nx<0||ny<0||nx>=N||ny>=N||layout[ny][nx]==="#") continue; const k=key(nx,ny); if(D[k]!==undefined) continue; D[k]=cd+1; q.push({x:nx,y:ny}); } } }
+  let id = 0;
+  const hasTele = types.indexOf("teleport") !== -1;
+  const teleCount = (hasTele && rng() < 0.6) ? Math.min(1, want) : 0;
+  // teleport: two operator-free interior path cells, earlier→later (a forward shortcut)
+  if(teleCount){
+    const cand = []; for(let i=1;i<path.length-1;i++){ const c=path[i]; if(!opAt[i] && layout[c.y][c.x]==="." && !used.has(key(c.x,c.y))) cand.push(i); }
+    if(cand.length >= 2){
+      const a = cand[ri(0, cand.length-1)]; let b = cand[ri(0, cand.length-1)], tries=0;
+      while(b === a && tries++ < 6) b = cand[ri(0, cand.length-1)];
+      if(b !== a){ const c1=path[Math.min(a,b)], c2=path[Math.max(a,b)];
+        level.specials.push({ id:id++, type:"teleport", x:c1.x, y:c1.y, x2:c2.x, y2:c2.y, completed:false, offPath:false, pts:SPECIAL_PTS.teleport });
+        used.add(key(c1.x,c1.y)); used.add(key(c2.x,c2.y)); }
+    }
+  }
+  // off-path mystery specials (bonus / hint / flavor) on reachable floor not on the path
+  const offTypes = types.filter(t => t !== "teleport");
+  if(offTypes.length){
+    const cand=[]; for(let y=0;y<N;y++)for(let x=0;x<N;x++){ const k=key(x,y);
+      if(layout[y][x]!=="." || pathSet.has(k) || !reach.has(k) || used.has(k) || D[k]===undefined) continue; cand.push({x,y,d:D[k]}); }
+    for(let i=cand.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); const t=cand[i]; cand[i]=cand[j]; cand[j]=t; }
+    let need = want - level.specials.length;
+    for(const c of cand){ if(need<=0) break;
+      const type = offTypes[ri(0, offTypes.length-1)];
+      const sp = { id:id++, type, x:c.x, y:c.y, completed:false, offPath:true };
+      if(type==="bonus") sp.pts = BONUS_MIN + Math.floor(rng()*(BONUS_MAX-BONUS_MIN+1));
+      else if(type==="hint") sp.pts = SPECIAL_PTS.hint;
+      else { sp.pts = SPECIAL_PTS.flavor; sp.variant = FLAVOR_VARIANTS[ri(0, FLAVOR_VARIANTS.length-1)]; }
+      level.specials.push(sp); used.add(key(c.x,c.y)); need--;
+    }
+  }
 }
 function solveLevel(level, opts){
   opts = opts || {};
@@ -586,11 +642,17 @@ function solveLevel(level, opts){
     else if(c==="G") goal={x,y};
     else if(opRe.test(c)){ opBit[x+","+y]=nbits; opInfo[x+","+y]={op:c[0], n:parseInt(c.slice(1),10)}; nbits++; }
   }
-  // Hidden-target model: a quiz cell is a passable, value-neutral floor cell. It reveals the level's
-  // target at runtime but never gates the solve, so solveLevel is quiz-agnostic — the win condition is
-  // a plain value === target. (No quiz bitmask: the BFS state is just (cellIndex, value, opMask).)
+  // Iter-12 specials are value-neutral, passable floor for the solver: mystery cells (bonus/hint/
+  // flavor) are bonus-not-required so the solver simply ignores them; teleport is on-path and the
+  // solver MODELS its pair-jump (stepping onto either endpoint relocates to its partner, value
+  // unchanged) so minMoves reflects the real route. The quiz that gates specials/goal at runtime is
+  // forgiving (re-rolls until correct), so it never blocks the solve — solveLevel stays value-only.
+  const tele = {};
+  for(const sp of (level.specials || [])){
+    if(sp.type === "teleport"){ tele[sp.x+","+sp.y]=[sp.x2,sp.y2]; tele[sp.x2+","+sp.y2]=[sp.x,sp.y]; }
+  }
   if(!start||!goal || nbits>24) return {solvable:false, minMoves:null, solutionCount:0};
-  const isWall=(x,y)=> x<0||y<0||x>=N||y>=N || layout[y][x]==="#";   // "Q" is not "#" → quiz cells are passable
+  const isWall=(x,y)=> x<0||y<0||x>=N||y>=N || layout[y][x]==="#";   // specials sit on "." floor → passable
   const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
   const VMAX=110, VMIN=-5;  // tight band: a path to a 2..100 target never needs values far outside it
   const MASKS = 1<<nbits;
@@ -616,25 +678,56 @@ function solveLevel(level, opts){
         nmask = s.mask | (1<<bit);
       }
       if(nval>VMAX || nval<VMIN) continue;
+      // teleport: stepping onto an endpoint relocates to its partner (value/opMask unchanged).
+      let fx=nx, fy=ny; const tp=tele[ck]; if(tp){ fx=tp[0]; fy=tp[1]; }
+      const fc = fy*N+fx;
       // goal-lock: the goal is impassable unless the running value matches the target (value-only).
-      if(ny*N+nx===goalC && nval!==target) continue;
-      const key = nmask + MASKS*((nval - VMIN) + 116*(ny*N+nx));
+      if(fc===goalC && nval!==target) continue;
+      const key = nmask + MASKS*((nval - VMIN) + 116*fc);
       if(visited.has(key)) continue;
       visited.add(key);
       const moves=s.moves+1;
-      if(ny*N+nx===goalC && nval===target){
+      if(fc===goalC && nval===target){
         if(minMoves===null) minMoves=moves;
         if(!winMasks.has(nmask)){ winMasks.add(nmask); solutionCount++; }
         if(stopFirst) return {solvable:true, minMoves, solutionCount:1};
         if(enough && solutionCount>=enough) return {solvable:true, minMoves, solutionCount};
         continue;
       }
-      queue.push({x:nx,y:ny,value:nval,mask:nmask,moves});
+      queue.push({x:fx,y:fy,value:nval,mask:nmask,moves});
       // deterministic work cap (numeric-key BFS is fast; same level always truncates identically)
       if((++nseen & 16383)===0 && visited.size>120000) return {solvable:minMoves!==null, minMoves, solutionCount, truncated:true};
     }
   }
   return {solvable:minMoves!==null, minMoves, solutionCount};
+}
+// Path-returning shortest solve (models operators + teleport), used by the hint-reveal special to
+// glow the optimal route. Returns an array of {x,y} from start to goal, or null.
+function solvePath(level){
+  const N=level.gridSize, layout=level.layout, target=level.target;
+  const opRe=/^[+\-*/]\d+$/; let start=null, goal=null, nbits=0; const opBit={}, opInfo={};
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){ const c=layout[y][x];
+    if(c==="S")start={x,y}; else if(c==="G")goal={x,y}; else if(opRe.test(c)){ opBit[x+","+y]=nbits; opInfo[x+","+y]={op:c[0],n:parseInt(c.slice(1),10)}; nbits++; } }
+  if(!start||!goal||nbits>24) return null;
+  const tele={}; for(const sp of (level.specials||[])){ if(sp.type==="teleport"){ tele[sp.x+","+sp.y]=[sp.x2,sp.y2]; tele[sp.x2+","+sp.y2]=[sp.x,sp.y]; } }
+  const isWall=(x,y)=> x<0||y<0||x>=N||y>=N||layout[y][x]==="#";
+  const dirs=[[1,0],[-1,0],[0,1],[0,-1]]; const VMAX=110, VMIN=-5, MASKS=1<<nbits, goalC=goal.y*N+goal.x;
+  const seen=new Set([MASKS*((level.startValue-VMIN)+116*(start.y*N+start.x))]);
+  const q=[{x:start.x,y:start.y,value:level.startValue,mask:0,par:null}]; let h=0;
+  while(h<q.length){ const s=q[h++];
+    for(const d of dirs){ const nx=s.x+d[0], ny=s.y+d[1]; if(isWall(nx,ny)) continue;
+      const ck=nx+","+ny, bit=opBit[ck]; let nval=s.value, nmask=s.mask;
+      if(bit!==undefined && (s.mask&(1<<bit))===0){ const op=opInfo[ck].op, n=opInfo[ck].n; if(op==="/"&&s.value%n!==0) continue; nval=op==="+"?s.value+n:op==="-"?s.value-n:op==="*"?s.value*n:s.value/n; nmask=s.mask|(1<<bit); }
+      if(nval>VMAX||nval<VMIN) continue;
+      let fx=nx, fy=ny; const tp=tele[ck]; if(tp){ fx=tp[0]; fy=tp[1]; }
+      const fc=fy*N+fx; if(fc===goalC&&nval!==target) continue;
+      const key=nmask+MASKS*((nval-VMIN)+116*fc); if(seen.has(key)) continue; seen.add(key);
+      const node={x:fx,y:fy,value:nval,mask:nmask,par:s};
+      if(fc===goalC&&nval===target){ const out=[]; let p=node; while(p){ out.push({x:p.x,y:p.y}); p=p.par; } return out.reverse(); }
+      q.push(node);
+    }
+  }
+  return null;
 }
 function randomWalk(N, rng, targetLen){
   // space-filling self-avoiding walk (Warnsdorff-style: step toward the
@@ -715,19 +808,9 @@ function generateCore(params, seed){
     const layout=[]; for(let y=0;y<N;y++){ const r=[]; for(let x=0;x<N;x++) r.push("?"); layout.push(r); }
     for(let i=0;i<path.length;i++){ const c=path[i];
       layout[c.y][c.x] = i===0 ? "S" : i===path.length-1 ? "G" : (opAt[i]||"."); }
-    // Place quiz cell(s) on the solution path (campaign only; params.nQuizzes>0) so the player
-    // naturally encounters the reveal hint on the way to the goal. They sit on a path cell WITHOUT
-    // an operator (value-neutral). Under the hidden-target model a quiz NEVER gates the solve
-    // (solveLevel is quiz-agnostic), so placement is purely about where the hint appears — not a
-    // solvability constraint. Placed before decoys/walls so those passes (which only fill "?") skip "Q".
-    const quizzes={};
-    if(params.nQuizzes>0){
-      const cand=[]; for(let i=1;i<path.length-1;i++) if(!opAt[i]) cand.push(i);
-      for(let i=cand.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); const t=cand[i]; cand[i]=cand[j]; cand[j]=t; }
-      const want=Math.min(params.nQuizzes, cand.length);
-      for(let k=0;k<want;k++){ const c=path[cand[k]]; layout[c.y][c.x]="Q"; quizzes[c.x+","+c.y]={required:true}; }
-      if(Object.keys(quizzes).length === 0) continue;   // wanted a quiz but no operator-free path cell → retry this attempt
-    }
+    // Iter-12 specials are NOT layout tokens — they live in level.specials (placed after the level is
+    // validated, see placeSpecials below) and sit on ordinary "." floor, so the solver treats them as
+    // passable. No quiz cells are baked into the layout any more.
     let placed=0, tries=0;
     while(placed<params.nDecoys && tries<300){ tries++;
       const x=Math.floor(rng()*N), y=Math.floor(rng()*N);
@@ -738,8 +821,8 @@ function generateCore(params, seed){
     for(let y=0;y<N;y++)for(let x=0;x<N;x++) if(layout[y][x]==="?") layout[y][x] = rng()<wallP ? "#" : ".";
     reachableCleanup(layout, N);
     const pathMoves=path.length-1;
-    // quizzes + quizSeed ride on the level; runtime genQuizQuestion uses (cell, attempt, levelId, quizSeed).
-    const level={gridSize:N, layout, startValue, target, maxMoves: pathMoves+params.slack+8, quizzes, quizSeed: seed>>>0};
+    // quizSeed rides on the level; runtime genQuizQuestion seeds from (quizSeed, cell, attempt, effLevel).
+    const level={gridSize:N, layout, startValue, target, maxMoves: pathMoves+params.slack+8, specials:[], quizSeed: seed>>>0};
     const r=solveLevel(level, {stopFirst:true});
     if(!r.solvable) continue;
     if(r.minMoves < Math.max(minLen, N)) continue; // must use the board, not a trivial shortcut
@@ -748,9 +831,46 @@ function generateCore(params, seed){
       const fr=solveLevel(level, {enough:need});      // require multiple distinct winning operator-sets
       if(!fr.solvable || fr.solutionCount<need) continue;
     }
+    // Place iter-12 specials (mystery bonus/hint/flavor off-path; teleport on-path) per the band plan,
+    // then re-derive maxMoves: base = bonus-free optimal solve (teleport modeled) + slack. The
+    // per-activation +2 off-path detour-bonus is a RUNTIME grant; generation keeps the level winnable
+    // while ignoring every BONUS special (teleport, a ROUTE special, is folded into the solve).
+    placeSpecials(level, path, opAt, params, rng);
+    const r2=solveLevel(level, {stopFirst:true});
+    if(!r2.solvable) continue;                          // teleport must not strand the goal
+    // base_maxMoves = optimal solve (teleport modeled) + slack, per spec §B. The slack scales with
+    // minMoves (Math.max(params.slack, GENERATOR_SLACK, 0.3*minMoves)) because the pre-existing
+    // multi-path invariant (campaign minSolutionPaths≥2, endless-hard ≥3 distinct winning sets within
+    // maxMoves) needs the alternative routes — longer than optimal, growing super-linearly with board
+    // size — to fit inside the budget; a flat optimal+GENERATOR_SLACK would exclude them and fail the
+    // solution-count tests. GENERATOR_SLACK is the small-board floor. The detour net-cost (2D−2) is
+    // measured RELATIVE to the optimal solve, so the trade-off mechanic still holds; a looser total
+    // budget just makes deep detours less punishing. See spec §B and docs/reviews/.
+    level.maxMoves = r2.minMoves + Math.max(params.slack, GENERATOR_SLACK, Math.round(r2.minMoves*0.3));
+    // F5 (review F4 follow-up): BONUS specials must be AVOIDABLE — a winning route within maxMoves must
+    // exist that never steps on a mystery (bonus/hint/flavor) cell, else that cell's quiz would gate the
+    // win. placeSpecials marks them off the *reference* path, but a shorter within-budget route can still
+    // cross one; reject and re-roll those (~0.2% of campaign levels). ROUTE specials (teleport) may be
+    // required, so they stay in place for this probe.
+    if(!bonusAvoidable(level)) continue;
     return level;
   }
   return fallbackLevel(params, seed);
+}
+// True iff a winning route reaches the goal within maxMoves WITHOUT stepping on any BONUS (mystery)
+// cell — those coordinates are walled off so the solver cannot pass through them; ROUTE specials
+// (teleport) are kept (modeled), since they are allowed to be required. The canonical BONUS-not-
+// required invariant (docs/future-features.md §B): a goal route exists within base_maxMoves that
+// never steps on a BONUS cell.
+function bonusAvoidable(level){
+  const bonus=(level.specials||[]).filter(s=>s.type!=="teleport");
+  if(!bonus.length) return true;
+  const lay=level.layout.map(r=>r.slice());
+  for(const s of bonus) if(lay[s.y][s.x]===".") lay[s.y][s.x]="#";
+  const probe={gridSize:level.gridSize, layout:lay, startValue:level.startValue, target:level.target,
+    maxMoves:level.maxMoves, specials:(level.specials||[]).filter(s=>s.type==="teleport"), quizSeed:level.quizSeed};
+  const r=solveLevel(probe, {stopFirst:true});
+  return r.solvable && r.minMoves<=level.maxMoves;
 }
 function fallbackLevel(params, seed){
   const N=params.grid; const rng=makeRng((seed^0x55555555)>>>0);
@@ -762,7 +882,7 @@ function fallbackLevel(params, seed){
   const want=Math.max(1, Math.min(params.nOps, 3));
   const positions=[]; for(let i=1;i<=want;i++) positions.push(Math.floor(path.length*i/(want+1)));
   for(const pos of positions){ const c=path[pos]; if(c&&layout[c.y][c.x]==="."){ const add=2+Math.floor(rng()*4); if(val+add<=100){ layout[c.y][c.x]="+"+add; val+=add; } } }
-  const level={gridSize:N, layout, startValue, target:val, maxMoves:(path.length-1)+4, quizzes:{}, quizSeed: seed>>>0};
+  const level={gridSize:N, layout, startValue, target:val, maxMoves:(path.length-1)+4, specials:[], quizSeed: seed>>>0};
   const r=solveLevel(level,{stopFirst:true});
   level.maxMoves=(r.minMoves||(path.length-1))+(params.slack||3);
   return level;
@@ -800,13 +920,20 @@ function campaignParams(n){
   // multi-path is the default for campaign levels 2..30 (feasible once there are >=3 operators);
   // level 1 stays gentle single-path, and level 2 is a fixed multi-path intro (see genCampaignLevel).
   p.minSolutionPaths = ((n>=3 && n<=30) || (p.nOps>=3 && p.grid<=6)) ? 2 : 1;
-  // B3: quiz cells are sparse and Campaign-only — none on the onboarding levels 1–7, first at
-  // level 8, then ~every 4th level. Endless/daily params never set nQuizzes (no quizzes there).
-  p.nQuizzes = (n >= 8 && n % 4 === 0) ? 1 : 0;
+  // iter-12 special cells are Campaign-only, gated by progression bands (spec §C). Eligible types
+  // ACCUMULATE: flavor from 10, +point-bonus & teleport from 16, +hint from 26. Count is 1–2, rising
+  // with the level (sparse flavor intro at 10–15, one 16–40, two from 41). Endless/Daily set no
+  // specials (they get the goal-cell quiz only).
+  const stypes = [];
+  if(n >= 10) stypes.push("flavor");
+  if(n >= 16) stypes.push("bonus", "teleport");
+  if(n >= 26) stypes.push("hint");
+  p.specialTypes = stypes;
+  p.nSpecials = n >= 41 ? 2 : (n >= 16 ? 1 : (n >= 10 ? (n % 2 === 0 ? 1 : 0) : 0));
   return p;
 }
 function campaignSeed(n, salt){ return (Math.imul(((salt>>>0) ^ Math.imul(n|0, 0x9e3779b9))>>>0, 2654435761) + (n|0)) >>> 0; }
-function cloneLevel(L){ return {gridSize:L.gridSize, startValue:L.startValue, target:L.target, maxMoves:L.maxMoves, layout:L.layout.map(r=>r.slice()), quizzes: L.quizzes ? Object.assign({}, L.quizzes) : {}, quizSeed: L.quizSeed}; }
+function cloneLevel(L){ return {gridSize:L.gridSize, startValue:L.startValue, target:L.target, maxMoves:L.maxMoves, layout:L.layout.map(r=>r.slice()), specials: L.specials ? L.specials.map(s=>Object.assign({}, s)) : [], quizSeed: L.quizSeed}; }
 // Tutorial-friendly fixed intro levels (deterministic, salt-independent):
 //   level 1 — gentle 4x4, single + operator, solvable in 2 moves.
 //   level 2 — 4x4 multi-path: reach 4 via {+3} (one step) OR {+1,+2} (two steps).
@@ -841,7 +968,7 @@ function isLevelUnlocked(n, prog){ if(n<=1) return true; const c=(prog&&prog.com
 const SCORE_BASE = 100;                 // flat award for any win
 const SCORE_EFF_PER_MOVE = 40;          // bonus for each move finished under the budget
 const SCORE_STREAK_PER_STEP = 50;       // bonus per consecutive win beyond the first
-const SCORE_QUIZ_BONUS = 60;            // points for solving a quiz cell (B4; folds into the level total)
+// (iter-12: special-cell point rewards live in SPECIAL_PTS / BONUS_MIN..MAX; folded via gameState.quizBonus)
 const STAR_3_RATIO = 0.60, STAR_2_RATIO = 0.85;             // main levels: stars by moves/maxMoves
 const STAR_3_RATIO_EARLY = 0.75, STAR_2_RATIO_EARLY = 0.90; // gentler bands for tutorial levels (campaign 1-3)
 // Pure + deterministic so it is unit-testable. `streak` = consecutive wins INCLUDING this one.
@@ -862,62 +989,66 @@ function scoreLevel(opts){
   const stars = ratio <= t3 ? 3 : ratio <= t2 ? 2 : 1;       // a win is always >= 1 star
   return { base, efficiency, streak: streakBonus, total, stars };
 }
-/* ---- Quiz cells: hidden-target, generative, deterministic multiple-choice questions ----
-   A quiz cell is the token "Q" in level.layout; level.quizzes["x,y"] = { required: bool } (the
-   `required` flag is no longer load-bearing — it just marks the cell as a quiz for the renderer).
-   The quiz REVEALS the level's target: its correct answer is PINNED to `level.target`. Questions are
-   GENERATED, not authored — genQuizQuestion is pure + deterministic so it is unit-testable and the
-   wrong-answer loop can produce a fresh-but-reproducible question (still answering `target`) per
-   attempt. The returned object carries `.fallback` (true when the curriculum band couldn't express
-   `target` and addition was used instead) for the coverage instrumentation. */
-function isQuizTok(t){ return t === "Q"; }
-// Curriculum by campaign level, with operands derived BACKWARD so the result === target. Returns
-// {a, b, op, fallback}. Addition (a + b = target) is always exact for target >= 2 and is both a
-// native band AND the universal fallback when a band can't express the target.
-function quizOperands(levelId, target, rng){
-  const ri = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
-  const T = target | 0, lvl = levelId | 0;
-  const addExact = (flagged) => { const a = ri(1, Math.max(1, T - 1)); return { a, b: T - a, op: "+", fallback: !!flagged }; };
-  if(T < 2) return { a: T, b: 0, op: "+", fallback: true };                                      // degenerate guard (targets are >=2)
-  if(lvl <= 10){                                                                                 // addition within 1–10
-    const lo = Math.max(1, T - 9), hi = Math.min(9, T - 1);
-    if(hi >= lo){ const a = ri(lo, hi); return { a, b: T - a, op: "+", fallback: false }; }
-    return addExact(true);
-  }
-  if(lvl <= 15){                                                                                 // subtraction within 1–20
-    const bhi = 20 - T;
-    if(bhi >= 1){ const b = ri(1, bhi); return { a: T + b, b, op: "-", fallback: false }; }
-    return addExact(true);
-  }
-  if(lvl <= 25){                                                                                 // ×tables 2–5
-    const pairs = []; for(let a = 2; a <= 5; a++){ if(T % a === 0){ const b = T / a; if(b >= 2 && b <= 10) pairs.push([a, b]); } }
-    if(pairs.length){ const p = pairs[ri(0, pairs.length - 1)]; return { a: p[0], b: p[1], op: "*", fallback: false }; }
-    return addExact(true);
-  }
-  if(lvl <= 50){                                                                                 // mixed +/− up to 50
-    if(rng() < 0.5){ const lo = Math.max(1, T - 50), hi = T - 1; if(hi >= lo){ const a = ri(lo, hi); return { a, b: T - a, op: "+", fallback: false }; } }
-    const bhi = 50 - T; if(bhi >= 1){ const b = ri(1, bhi); return { a: T + b, b, op: "-", fallback: false }; }
-    return addExact(true);
-  }
-  const mul = []; for(let a = 6; a <= 10; a++){ if(T % a === 0){ const b = T / a; if(b >= 2 && b <= 10) mul.push([a, b]); } }   // 51–100: ×6–10, ÷, mixed
-  const r = rng();
-  if(r < 0.5 && mul.length){ const p = mul[ri(0, mul.length - 1)]; return { a: p[0], b: p[1], op: "*", fallback: false }; }
-  if(r < 0.8){ const bhi = Math.min(9, Math.floor(100 / T)); if(bhi >= 2){ const b = ri(2, bhi); return { a: T * b, b, op: "/", fallback: false }; } }   // clean division a÷b=T
-  const lo = Math.max(1, T - 90), hi = T - 1; if(hi >= lo){ const a = ri(lo, hi); return { a, b: T - a, op: "+", fallback: false }; }
-  return addExact(true);
-}
+/* ---- Goal/special quiz (iter 12): generative, deterministic multiple-choice questions ----
+   The quiz gates GOAL entry (with value === target) and SPECIAL-cell activation. Its correct answer
+   is PINNED to `level.target`; the question CATEGORY is derived from the level's own operator cells
+   (a +/- level → +/- questions; a ×3 level → ×3 questions). genQuizQuestion is pure + deterministic
+   so it is unit-testable and the wrong-answer loop yields a fresh-but-reproducible question (still
+   answering `target`) per attempt. `.fallback` is true when the category could not express `target`
+   and addition was used instead (tracked by the coverage instrumentation). */
 function quizAnswer(a, b, op){ return op === "+" ? a + b : op === "-" ? a - b : op === "*" ? a * b : a / b; }
 function quizSym(op){ return op === "*" ? "×" : op === "/" ? "÷" : op; }
-function genQuizQuestion(cellId, attemptNumber, levelId, target, rngSeed){
-  // deterministic seed from (rngSeed, cellId, attemptNumber, levelId) — FNV-ish mix into makeRng
+// The quiz CATEGORY = the set of operations the level teaches, read from its operator cells. Returns
+// a de-duplicated list of {op, n}; +/- are operand-agnostic, ×/÷ keep the operand so a "×3 level"
+// yields ×3 questions.
+function quizCategory(level){
+  const out = [], seen = new Set(), re = /^([+\-*/])(\d+)$/;
+  for(const row of level.layout) for(const c of row){
+    const m = re.exec(c); if(!m) continue;
+    const op = m[1], n = +m[2];
+    const key = (op === "*" || op === "/") ? op + n : op;   // +/- collapse to one entry; ×/÷ keep operand
+    if(seen.has(key)) continue; seen.add(key); out.push({ op, n });
+  }
+  return out;
+}
+// Backward operand derivation so the answer === target, using ONLY the level's own operator category.
+// effLevel (the per-mode difficulty band, see quizDifficulty) scales +/- operand magnitude. Returns
+// {a,b,op,fallback}; addition is the universal exact fallback for target>=2 (even if the level has no
+// "+" operator — the spec mandates an addition fallback when the category can't express the target).
+function quizOperands(category, effLevel, target, rng){
+  const ri = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+  const T = target | 0, L = Math.max(1, effLevel | 0);
+  const addExact = (f) => { const a = ri(1, Math.max(1, T - 1)); return { a, b: T - a, op: "+", fallback: !!f }; };
+  if(T < 2) return { a: T, b: 0, op: "+", fallback: true };
+  const mag = Math.min(99, 9 + L);                            // operand-magnitude cap grows with difficulty
+  const cands = [];
+  for(const { op, n } of (category || [])){
+    if(op === "+"){ const lo = Math.max(1, T - mag), hi = T - 1; if(hi >= lo) cands.push({ a: ri(lo, hi), op: "+" }); }
+    else if(op === "-"){ const bhi = Math.min(mag, 100 - T); if(bhi >= 1){ const b = ri(1, bhi); cands.push({ a: T + b, b, op: "-" }); } }
+    else if(op === "*"){ if(n >= 2 && T % n === 0){ const a = T / n; if(a >= 1 && a <= 100) cands.push({ a, b: n, op: "*" }); } }
+    else if(op === "/"){ if(n >= 2 && T * n <= 120) cands.push({ a: T * n, b: n, op: "/" }); }
+  }
+  if(cands.length){ const p = cands[ri(0, cands.length - 1)]; const b = p.op === "+" ? T - p.a : p.b; return { a: p.a, b, op: p.op, fallback: false }; }
+  return addExact(true);
+}
+// effLevel by mode → curriculum band (spec table): Campaign uses its level number; Endless maps tier;
+// Daily is fixed mid-level. Used to scale operand magnitude where the target alone doesn't.
+function quizDifficulty(ref){
+  if(!ref) return 25;
+  if(ref.mode === "campaign") return ref.n | 0;
+  if(ref.mode === "endless") return ref.diff === "hard" ? 70 : ref.diff === "medium" ? 25 : 7;
+  return 25;   // daily (and anything else) → mid-level
+}
+function genQuizQuestion(cellId, attemptNumber, effLevel, category, target, rngSeed){
+  // deterministic seed from (rngSeed, cellId, attemptNumber, effLevel) — FNV-ish mix into makeRng
   let h = (rngSeed >>> 0) ^ 0x9e3779b9;
   const s = String(cellId);
   for(let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
   h = Math.imul(h ^ ((attemptNumber | 0) + 1), 16777619) >>> 0;
-  h = Math.imul(h ^ ((levelId | 0) + 1), 16777619) >>> 0;
+  h = Math.imul(h ^ ((effLevel | 0) + 1), 16777619) >>> 0;
   const rng = makeRng(h >>> 0);
   const T = target | 0;
-  const { a, b, op, fallback } = quizOperands(levelId, T, rng);
+  const { a, b, op, fallback } = quizOperands(category, effLevel, T, rng);
   const ans = quizAnswer(a, b, op);   // === target by construction
   // plausible distractors: off-by-one/two, operation confusion, neighbour tables (never absurd)
   const pool = [ans + 1, ans - 1, ans + 2, ans - 2];
@@ -945,6 +1076,10 @@ const DAILY_KEY = "bunnys-math-quest-daily";
 const TUTORIAL_KEY = "bunnys-math-quest-tutorial-seen";
 const HIGHSCORE_KEY = "bunnys-math-quest-highscore";
 const VERSION_KEY = "bunnys-math-quest-version";
+// iter-12 tutorial/hints (D1) + per-mechanic first-time intros (D2)
+const HINTS_KEY = "bunnys-math-quest-hints-enabled";          // D1 toggle (default true)
+const INTRO_MYSTERY_KEY = "bunnys-math-quest-intro-mystery-seen";
+const INTRO_TELEPORT_KEY = "bunnys-math-quest-intro-teleport-seen";
 const DEFAULT_LANG = "da-DK";
 
 let locale = DEFAULT_LANG;
@@ -964,6 +1099,8 @@ const BUNNY_SCORE_Y_NUDGE = 0.12;   // A3.5/A3.6: dip the balloon's string this 
 const gameState = {
   ref: { mode: "campaign", n: 1 },
   level: null,
+  baseMaxMoves: 0,   // F3: immutable scoring budget snapshotted at load; star tier is moves-only and
+                     // must NOT see the runtime +2 detour bonus (which only extends the lose budget).
   px: 0, py: 0,
   start: { x: 0, y: 0 }, goal: { x: 0, y: 0 },
   value: 0, moves: 0,
@@ -972,9 +1109,12 @@ const gameState = {
   facing: "R", facingDeg: 0, rotations: 0,
   device: "pointer",
   sessionScore: 0, streak: 0, lastScore: null,   // A1: points score for the current run (separate from `value`)
-  // quiz-cell interaction state (hidden-target model): targetRevealed gates the goal-cell "?" → number
-  // reveal; there is no per-cell solved set and no win-gating quiz state.
-  targetRevealed: false, quizBonus: 0, quizOpen: false, quizCell: null, quizPending: null, quizAttempt: 0, quizQuestion: null, quizTimer: null, sparkleTimer: null
+  // iter-12 quiz/special interaction state. The goal quiz gates the win (value===target → quiz → win);
+  // specials are quiz-gated on entry. quizMode is "quiz" (a question) or "intro" (info-only modal).
+  // quizBonus accumulates special points (folds into the win total). specials = runtime clone of
+  // level.specials (with `completed`); specialMap indexes every special cell (both teleport endpoints).
+  quizBonus: 0, quizOpen: false, quizMode: "quiz", quizAction: null, quizAttempt: 0, quizQuestion: null, quizTimer: null,
+  specials: [], specialMap: {}, hintTimer: null
 };
 function detectDevice(){
   try{ return (window.matchMedia && window.matchMedia("(pointer:coarse)").matches) ? "touch" : "pointer"; }
@@ -1056,6 +1196,12 @@ function migrateLocalStorage(){
     hop("i-a-number-", "cipher-quest-", ["progress", "lang"]);
     // hop 2 (new): cipher-quest-* -> bunnys-math-quest-*
     hop("cipher-quest-", "bunnys-math-quest-", ["name", "lang", "progress", "last", "daily"]);
+    // iter-12 D1 migration (idempotent): a returning player who already saw the iter-3.1 tutorial
+    // (tutorial-seen set) starts with hints OFF — don't replay it. Runs once: only when the hints key
+    // is still absent. New players (no tutorial-seen) keep the default ON.
+    if(localStorage.getItem(HINTS_KEY) === null && localStorage.getItem(TUTORIAL_KEY) === "1"){
+      localStorage.setItem(HINTS_KEY, "0");
+    }
   }catch(e){ /* ignore */ }
 }
 function loadAll(){
@@ -1375,22 +1521,20 @@ function buildBoard(){
       else if(tok === "S") type = "start";
       else if(tok === "G") type = "goal";
       else if(isOpTok(tok)){ type = "op"; op = parseOp(tok); }
-      else if(isQuizTok(tok)) type = "quiz";
       if(type === "floor") c.classList.add("floor");
       else if(type === "wall") c.classList.add("wall");
       else if(type === "start"){ c.classList.add("start"); const l = document.createElement("span"); l.className = "lbl"; c.appendChild(l); }
       else if(type === "goal"){
-        c.classList.add("goal");
-        // hidden-target: the goal shows "?" until the quiz reveals the target (updateGoalLockClass keeps it in sync).
-        const g = document.createElement("span"); g.className = "goalNum"; g.textContent = goalDisplayText(); c.appendChild(g);
+        c.classList.add("goal");   // iter 12: target is visible from the start (no "?" placeholder)
+        const g = document.createElement("span"); g.className = "goalNum"; g.textContent = String(lvl.target); c.appendChild(g);
       }
       else if(type === "op"){ c.classList.add("op"); const s = document.createElement("span"); s.className = "opsym"; s.textContent = op.display; c.appendChild(s); }
-      else if(type === "quiz"){ c.classList.add("quiz"); const s = document.createElement("span"); s.className = "quizMark"; s.textContent = "?"; c.appendChild(s); }   // B4
       row.push({ el: c, type, op, x, y });
       elBoard.appendChild(c);
     }
     cells.push(row);
   }
+  renderSpecials();   // iter 12: paint special-cell markers (mystery "?" / teleport icon) over floor cells
   elBoard.appendChild(elFigure);
   elBoard.appendChild(elBunnyScore);   // G2: badge lives in board space alongside the avatar
   drawSprite();   // cell sizes just changed — re-render the sprite at the new buffer size
@@ -1432,44 +1576,34 @@ function renderCells(){
       const c = cells[y][x];
       if(c.type === "start") c.el.querySelector(".lbl").textContent = t("ui.startCell");
       else if(c.type === "op") c.el.classList.toggle("spent", gameState.spent.has(x + "," + y));
-      else if(c.type === "quiz"){ const solved = gameState.targetRevealed; c.el.classList.toggle("solved", solved); c.el.querySelector(".quizMark").textContent = solved ? "✓" : "?"; }   // hidden-target: ✓ once the target is revealed
     }
+  renderSpecials();
 }
-// Hidden-target: the goal shows "?" until the target is revealed by solving the quiz, then the digits.
-function levelHasQuiz(lvl){ return !!(lvl && lvl.quizzes && Object.keys(lvl.quizzes).length); }
-function goalDisplayText(){
-  if(!gameState.level) return "";
-  return gameState.targetRevealed ? String(gameState.level.target) : "?";
+// iter-12 specials: paint a marker over each special cell. Mystery cells (bonus/hint/flavor) show a
+// "?" until completed (then a "✓"); teleport shows a fixed icon on both endpoints (it is on-path and
+// not a surprise). Driven by gameState.specials so it stays correct as cells activate.
+function renderSpecials(){
+  for(const s of (gameState.specials || [])){
+    const ends = s.type === "teleport" ? [[s.x, s.y], [s.x2, s.y2]] : [[s.x, s.y]];
+    for(const [x, y] of ends){
+      const cell = cells[y] && cells[y][x]; if(!cell || !cell.el) continue;
+      let mark = cell.el.querySelector(".specialMark");
+      if(!mark){ mark = document.createElement("span"); mark.className = "specialMark"; cell.el.appendChild(mark); }
+      cell.el.classList.add("special");
+      if(s.type === "teleport"){ cell.el.classList.add("teleport"); mark.textContent = "✦"; }
+      else { cell.el.classList.add("mystery"); cell.el.classList.toggle("done", !!s.completed); mark.textContent = s.completed ? "✓" : "?"; }
+    }
+  }
 }
-// Goal-lock visual state (P3): vibrant green + pulse when the running value matches the
-// target, muted green otherwise. Called from render() so it tracks every value change. The goal
-// number text is kept in sync here too (it flips from "?" to the target on reveal). Per spec the
-// .unlocked pulse is purely value-driven (value === target) — no quiz term — even while hidden.
+// Goal-lock visual state (P3): vibrant green + pulse when the running value matches the target, muted
+// green otherwise. Iter 12: the target is always visible (no "?" placeholder); the goal quiz gates
+// the win on entry, but the .unlocked pulse is purely value-driven (value === target).
 function updateGoalLockClass(){
   if(!gameState.level) return;
   const g = gameState.goal;
   const c = cells[g.y] && cells[g.y][g.x];
   if(!c || !c.el) return;
-  const num = c.el.querySelector(".goalNum");
-  if(num) num.textContent = goalDisplayText();
   c.el.classList.toggle("unlocked", gameState.value === gameState.level.target);
-}
-// Reveal animation: one-shot fade-in + "ah-ha" sparkle when the quiz reveals the target.
-function revealTarget(){
-  if(!gameState.level) return;
-  const g = gameState.goal;
-  const c = cells[g.y] && cells[g.y][g.x];
-  if(!c || !c.el) return;
-  updateGoalLockClass();                 // flip "?" → target immediately
-  c.el.classList.remove("revealing");
-  void c.el.offsetWidth;                  // restart the animation if it was already applied
-  c.el.classList.add("revealing");
-  const sp = document.createElement("span");
-  sp.className = "goalSparkle"; sp.textContent = "✨";
-  c.el.appendChild(sp);
-  // track the cleanup timer (like quizTimer) so a level change within the 900ms window can cancel it.
-  if(gameState.sparkleTimer) clearTimeout(gameState.sparkleTimer);
-  gameState.sparkleTimer = setTimeout(() => { gameState.sparkleTimer = null; if(sp.parentNode) sp.parentNode.removeChild(sp); c.el.classList.remove("revealing"); }, 900);
 }
 // A2/A3: thin-space digit grouping (locale-neutral, pairs with tabular-nums) + star band.
 function fmtScore(n){ return String(n | 0).replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
@@ -1572,20 +1706,29 @@ function showMenu(){
 }
 
 /* ---- level loading ---- */
-function loadLevelRef(ref){
-  const lvl = getLevel(ref);
+function loadLevelRef(ref, fresh){
+  // PER-RUN CLONE: getLevel returns the shared cached level object; the runtime mutates maxMoves
+  // (the +2 off-path detour bonus), so we must NOT alias the cache — otherwise retries/revisits of
+  // the same campaign/daily level would compound the bonus and inflate the move budget + score.
+  const lvl = cloneLevel(getLevel(ref));
   gameState.ref = ref;
   gameState.level = lvl;
+  gameState.baseMaxMoves = lvl.maxMoves | 0;   // F3: capture the generated budget before any off-path
+                                               // detour bonus mutates lvl.maxMoves; scoring uses this base.
   gameState.value = lvl.startValue;
   gameState.moves = 0;
   gameState.spent = new Set();
-  // reset quiz state for the new level (clear any pending answer-flash timer first). targetRevealed
-  // starts false ONLY when the level has a quiz cell; otherwise it is effectively "revealed" so the
-  // goal shows its value normally (Endless / Daily / quiz-free campaign levels).
+  // reset quiz + special state for the new level (clear any pending answer-flash / hint timers first).
   if(gameState.quizTimer){ clearTimeout(gameState.quizTimer); gameState.quizTimer = null; }
-  if(gameState.sparkleTimer){ clearTimeout(gameState.sparkleTimer); gameState.sparkleTimer = null; }
-  gameState.targetRevealed = !levelHasQuiz(lvl); gameState.quizBonus = 0;
-  gameState.quizOpen = false; gameState.quizCell = null; gameState.quizPending = null; gameState.quizAttempt = 0; gameState.quizQuestion = null;
+  if(gameState.hintTimer){ clearTimeout(gameState.hintTimer); gameState.hintTimer = null; }
+  gameState.quizBonus = 0;
+  gameState.quizOpen = false; gameState.quizMode = "quiz"; gameState.quizAction = null; gameState.quizAttempt = 0; gameState.quizQuestion = null;
+  // runtime clone of the level's specials (with `completed`), plus an index of every special cell
+  // (both teleport endpoints) for O(1) lookup during move().
+  gameState.specials = (lvl.specials || []).map(s => Object.assign({}, s, { completed: false }));
+  gameState.specialMap = {};
+  for(const s of gameState.specials){ gameState.specialMap[s.x + "," + s.y] = s; if(s.type === "teleport") gameState.specialMap[s.x2 + "," + s.y2] = s; }
+  if(elBoard) elBoard.className = elBoard.className.replace(/\btheme-\w+\b/g, "").trim();   // clear any flavor theme
   hideQuiz();
   gameState.status = "playing";
   gameState.facing = "R"; gameState.facingDeg = 0; gameState.rotations = 0;
@@ -1605,14 +1748,15 @@ function loadLevelRef(ref){
   buildBoard();
   applyFacing("R", true);
   render();
-  maybeShowTutorial(ref);
+  maybeShowTutorial(ref, fresh);
 }
-function startCampaign(n){ resetRunScore(); loadLevelRef({ mode: "campaign", n: Math.max(1, Math.min(CAMPAIGN_LEN, n)) }); }
+// `fresh` marks a NEW journey (vs. Continue) — only a fresh campaign level 1 plays the D1 tutorial.
+function startCampaign(n, fresh){ resetRunScore(); loadLevelRef({ mode: "campaign", n: Math.max(1, Math.min(CAMPAIGN_LEN, n)) }, fresh !== false); }
 function startEndless(diff){ resetRunScore(); progress.endlessDiff = diff; saveProgress(); loadLevelRef({ mode: "endless", diff, seed: (Math.random() * 4294967296) >>> 0 }); }
 function startDaily(){ resetRunScore(); loadLevelRef({ mode: "daily", date: todayStr() }); }
 function continueLast(){
   if(!lastPlayed) return;
-  if(lastPlayed.mode === "campaign") startCampaign(lastPlayed.n || 1);
+  if(lastPlayed.mode === "campaign") startCampaign(lastPlayed.n || 1, false);   // Continue never shows the tutorial
   else if(lastPlayed.mode === "endless") startEndless(lastPlayed.diff || "medium");
   else startDaily();
 }
@@ -1684,40 +1828,51 @@ function applyFacing(dir, force){
 // A cell is blocked for movement if it is a wall, or the goal while the bunny's
 // value doesn't yet match the target (goal-lock). Division-by-non-divisor is handled
 // separately in move() so it can flash the operator red.
-// Quiz helpers (hidden-target model): stepping onto a quiz cell opens the modal ONLY while the target
-// is still hidden. Once revealed, the quiz cell is an ordinary passable floor cell. The quiz NEVER
-// gates the goal — it only reveals the target — so isMoveBlocked is value-only.
-function quizAt(gs, x, y){
-  const lvl = gs.level; if(!lvl || lvl.layout[y][x] !== "Q") return false;
-  return !!(lvl.quizzes && lvl.quizzes[x + "," + y]);
-}
-function quizPendingAt(gs, x, y){ return quizAt(gs, x, y) && !gs.targetRevealed; }
+// Iter 12: isMoveBlocked is value-only (the goal is impassable until value === target). On entry the
+// goal triggers the win-quiz, and special cells trigger their entry-quiz; both are handled in move().
+function specialAt(gs, x, y){ return (gs.specialMap && gs.specialMap[x + "," + y]) || null; }
 function isMoveBlocked(tok, gs){
   if(tok === "#") return true;
-  // goal-lock: impassable unless the running total matches the target (value-only — no quiz term).
-  if(tok === "G" && gs.value !== gs.level.target) return true;
+  if(tok === "G" && gs.value !== gs.level.target) return true;   // goal value-lock
   return false;
 }
+// The goal-cell quiz is active from Campaign level 4+, and always in Endless/Daily (spec §A).
+function quizActive(){ const ref = gameState.ref; return ref.mode === "campaign" ? ref.n >= 4 : true; }
 function move(dx, dy){
-  if(tutorialOpen || gameState.quizOpen) return;             // bubbles/quiz modal block play until dismissed
+  if(tutorialOpen || gameState.quizOpen) return;             // bubbles / quiz / intro modal block play
   if(gameState.status !== "playing" || screen !== "game") return;
   const n = gameState.level.gridSize;
   const nx = gameState.px + dx, ny = gameState.py + dy;
   const dir = dx > 0 ? "R" : dx < 0 ? "L" : dy > 0 ? "D" : "U";
   if(nx < 0 || ny < 0 || nx >= n || ny >= n){ shake(); return; }
   const tok = gameState.level.layout[ny][nx];
-  if(isMoveBlocked(tok, gameState)){ shake(); return; }
-  // hidden-target: stepping toward a quiz cell while the target is still hidden opens the modal and
-  // DEFERS the move — the bunny stays put, no move is consumed, no streak change. She enters only
-  // after a correct answer reveals the target; afterwards the cell is freely passable.
-  if(quizPendingAt(gameState, nx, ny)){ applyFacing(dir); render(); openQuiz(nx, ny, { dx, dy }); return; }
+  if(tok === "#"){ shake(); return; }
+  // goal: value-locked; once value === target, the entry attempt opens the win-quiz (gates the win).
+  if(nx === gameState.goal.x && ny === gameState.goal.y){
+    if(gameState.value !== gameState.level.target){ shake(); return; }
+    applyFacing(dir); render();
+    if(quizActive()) openQuiz({ kind: "goal", x: nx, y: ny, dir });
+    else enterCell(nx, ny, dir, {});   // onboarding (campaign 1–3): no quiz, win directly
+    return;
+  }
+  // special cell: quiz-gated on first entry (an intro modal precedes the quiz the first time a
+  // mechanic is met). A completed teleport still jumps; a completed mystery cell is inert floor.
+  const sp = specialAt(gameState, nx, ny);
+  if(sp && !sp.completed){ applyFacing(dir); render(); beginSpecialEntry(sp, nx, ny, dir); return; }
+  // division-by-non-divisor guard (active operator cells only)
   const key = nx + "," + ny;
   const activeOp = isOpTok(tok) && !gameState.spent.has(key);
-  if(activeOp){
-    const op = parseOp(tok);
-    if(op.ch === "/" && (gameState.value % op.n !== 0)){ flashRed(nx, ny); shake(); return; }
-  }
+  if(activeOp){ const op = parseOp(tok); if(op.ch === "/" && (gameState.value % op.n !== 0)){ flashRed(nx, ny); shake(); return; } }
+  enterCell(nx, ny, dir, (sp && sp.completed) ? { special: sp } : {});
+}
+// Perform the actual entry onto (nx,ny): facing, position, operator value, special effects (incl. the
+// teleport jump), the hop, and the win/lose check. Used for plain moves and (post-quiz) goal/special.
+function enterCell(nx, ny, dir, opts){
+  opts = opts || {};
   applyFacing(dir);
+  const tok = gameState.level.layout[ny][nx];
+  const key = nx + "," + ny;
+  const activeOp = isOpTok(tok) && !gameState.spent.has(key);
   gameState.px = nx; gameState.py = ny;
   gameState.moves += 1;
   if(activeOp){
@@ -1726,17 +1881,52 @@ function move(dx, dy){
     else if(op.ch === "-") gameState.value -= op.n;
     else if(op.ch === "*") gameState.value *= op.n;
     else if(op.ch === "/") gameState.value /= op.n;
-    gameState.spent.add(key);
-    pulseFlag();
-    pulseScore();
+    gameState.spent.add(key); pulseFlag(); pulseScore();
   }
+  if(opts.special) activateSpecial(opts.special, !!opts.firstTime);   // may relocate (teleport)
   hop();
   moveAnimUntil = performance.now() + 220;   // sprite hop frames
   drawSprite();
-  const onGoal = (nx === gameState.goal.x && ny === gameState.goal.y);
-  if(onGoal && gameState.value === gameState.level.target){ gameState.status = "won"; onWin(); }
+  const won = gameState.px === gameState.goal.x && gameState.py === gameState.goal.y && gameState.value === gameState.level.target;
+  if(won){ gameState.status = "won"; onWin(); }
   else if(gameState.moves >= gameState.level.maxMoves){ gameState.status = "lost"; onLose(); }
   render();
+}
+// Award + effect on first solve (points fold into the win total; +2 maxMoves if off-path), and the
+// teleport jump (which also fires on later revisits of a completed teleport, with no extra reward).
+function activateSpecial(sp, firstTime){
+  if(firstTime){
+    sp.completed = true;
+    gameState.quizBonus = (gameState.quizBonus | 0) + (sp.pts | 0);
+    if(sp.offPath) gameState.level.maxMoves += DETOUR_BONUS_MOVES;   // +2 detour-bonus per off-path activation
+    if(sp.type === "hint") showHint();
+    else if(sp.type === "flavor") applyFlavor(sp.variant);
+    else if(sp.type === "bonus") floatPoints(sp.pts);
+  }
+  if(sp.type === "teleport"){
+    const atFirst = gameState.px === sp.x && gameState.py === sp.y;
+    gameState.px = atFirst ? sp.x2 : sp.x;
+    gameState.py = atFirst ? sp.y2 : sp.y;
+  }
+}
+// First encounter of a mechanic shows its intro modal, then the quiz; afterwards the quiz directly.
+function beginSpecialEntry(sp, nx, ny, dir){
+  const action = { kind: "special", special: sp, x: nx, y: ny, dir };
+  const introKey = sp.type === "teleport" ? INTRO_TELEPORT_KEY : INTRO_MYSTERY_KEY;
+  if(!introSeen(introKey)) openIntro(sp.type === "teleport" ? "teleport" : "mystery", introKey, () => openQuiz(action));
+  else openQuiz(action);
+}
+function showHint(){
+  const path = solvePath(gameState.level); if(!path) return;
+  for(const c of path){ const cell = cells[c.y] && cells[c.y][c.x]; if(cell && cell.el) cell.el.classList.add("hintGlow"); }
+  if(gameState.hintTimer) clearTimeout(gameState.hintTimer);
+  gameState.hintTimer = setTimeout(() => { gameState.hintTimer = null; for(const row of cells) for(const cell of row) cell.el.classList.remove("hintGlow"); }, 3000);
+}
+function applyFlavor(variant){ if(elBoard && variant) elBoard.classList.add("theme-" + variant); }
+function floatPoints(pts){
+  const cell = cells[gameState.py] && cells[gameState.py][gameState.px]; if(!cell || !cell.el) return;
+  const f = document.createElement("span"); f.className = "floatPts"; f.textContent = "+" + (pts | 0);
+  cell.el.appendChild(f); setTimeout(() => { if(f.parentNode) f.parentNode.removeChild(f); }, 900);
 }
 function onWin(){
   const ref = gameState.ref;
@@ -1744,7 +1934,10 @@ function onWin(){
   // and persist the per-level best (mark whether this win set a new best, for the overlay).
   gameState.streak = (gameState.streak | 0) + 1;
   const early = ref.mode === "campaign" && ref.n <= 3;   // gentler star bands for the tutorial levels
-  const sc = scoreLevel({ maxMoves: gameState.level.maxMoves, moves: gameState.moves, streak: gameState.streak, early });
+  // F3: score against the immutable base budget, NOT gameState.level.maxMoves (which the off-path
+  // detour bonus inflates by +2 per activation). The detour bonus extends the lose budget only;
+  // the star tier and efficiency points stay moves-only so a special can never alter the medal.
+  const sc = scoreLevel({ maxMoves: gameState.baseMaxMoves, moves: gameState.moves, streak: gameState.streak, early });
   sc.quiz = gameState.quizBonus | 0;     // B4: quiz bonuses earned this level fold into the win total
   sc.total += sc.quiz;
   gameState.sessionScore = (gameState.sessionScore | 0) + sc.total;
@@ -1775,23 +1968,42 @@ function markDailySolved(){
 }
 function dailySolvedToday(){ return daily.date === todayStr(); }
 
-/* ---- quiz cell interaction (B4) ---- */
-function openQuiz(x, y, pending){
-  gameState.quizOpen = true;
-  gameState.quizCell = { x, y };
-  gameState.quizPending = pending;
+/* ---- goal/special quiz + first-time intros (iter 12) ---- */
+function introSeen(key){ try{ return localStorage.getItem(key) === "1"; }catch(e){ return false; } }
+function markIntroSeen(key){ try{ localStorage.setItem(key, "1"); }catch(e){} }
+// D2 first-time mechanic intro: an info-only modal (no question). Dismissing it proceeds to `next`
+// (the quiz). Fires REGARDLESS of the D1 hints toggle (it teaches the mechanic on first contact).
+function openIntro(kind, key, next){
+  if(gameState.quizTimer){ clearTimeout(gameState.quizTimer); gameState.quizTimer = null; }
+  gameState.quizOpen = true; gameState.quizMode = "intro"; gameState.quizQuestion = null;
+  gameState.introKey = key; gameState.introNext = next || null;
+  elQuizTag.textContent = t("intro." + kind + ".title");
+  elQuizPrompt.textContent = t("intro." + kind + ".body");
+  elQuizOptions.innerHTML = "";
+  elQuizCancel.textContent = t("intro.dismiss");
+  elQuizBack.classList.add("show");
+}
+function dismissIntro(){
+  const next = gameState.introNext, key = gameState.introKey;
+  if(key) markIntroSeen(key);
+  gameState.introNext = null; gameState.introKey = null; gameState.quizMode = "quiz";
+  if(next) next(); else closeQuiz();   // next() (openQuiz) re-skins the still-open modal as a question
+}
+function openQuiz(action){
+  if(gameState.quizTimer){ clearTimeout(gameState.quizTimer); gameState.quizTimer = null; }
+  gameState.quizOpen = true; gameState.quizMode = "quiz";
+  gameState.quizAction = action;
   gameState.quizAttempt = 0;
   renderQuiz();
   elQuizBack.classList.add("show");
 }
 function renderQuiz(){
   gameState.quizTimer = null;
-  if(!gameState.quizOpen || !gameState.quizCell) return;   // dismissed / level-changed during the flash window
-  const { x, y } = gameState.quizCell;
-  const levelId = gameState.ref.mode === "campaign" ? gameState.ref.n : 0;
+  if(!gameState.quizOpen || gameState.quizMode !== "quiz" || !gameState.quizAction) return;   // dismissed / level-changed mid-flash
+  const a = gameState.quizAction;
   const seed = (gameState.level.quizSeed >>> 0) || 0;
-  // hidden-target: the answer is pinned to the level's target (the quiz reveals that exact number).
-  const q = genQuizQuestion(x + "," + y, gameState.quizAttempt, levelId, gameState.level.target, seed);
+  // category from the level's operators; difficulty by mode; answer pinned to the level target.
+  const q = genQuizQuestion(a.kind + ":" + a.x + "," + a.y, gameState.quizAttempt, quizDifficulty(gameState.ref), quizCategory(gameState.level), gameState.level.target, seed);
   gameState.quizQuestion = q;
   elQuizTag.textContent = t("quiz.title");
   elQuizPrompt.textContent = t("quiz.prompt").replace("{q}", q.text);
@@ -1805,7 +2017,7 @@ function renderQuiz(){
   });
 }
 function answerQuiz(idx){
-  if(!gameState.quizOpen || gameState.quizQuestion == null) return;   // null question = a flash is in progress → locked
+  if(!gameState.quizOpen || gameState.quizMode !== "quiz" || gameState.quizQuestion == null) return;   // locked during a flash / intro
   const q = gameState.quizQuestion;
   gameState.quizQuestion = null;             // LOCK input for both branches until the flash resolves
   clearTimeout(gameState.quizTimer);
@@ -1821,30 +2033,32 @@ function answerQuiz(idx){
 }
 function completeQuiz(){
   gameState.quizTimer = null;
-  if(!gameState.quizCell) return;            // level changed during the flash → nothing to complete
-  if(!gameState.targetRevealed){             // idempotent: reveal + award the bonus once per level
-    gameState.targetRevealed = true;
-    gameState.quizBonus = (gameState.quizBonus | 0) + SCORE_QUIZ_BONUS;   // folds into the level total at onWin
-    revealTarget();                          // goal "?" → target, with the fade-in + sparkle
-  }
-  const pending = gameState.quizPending;
+  const a = gameState.quizAction;
   closeQuiz();
-  if(pending) move(pending.dx, pending.dy);   // now the bunny enters the (now-passable) quiz cell
+  if(!a) return;                              // level changed during the flash → nothing to complete
+  if(a.kind === "goal") enterCell(a.x, a.y, a.dir, {});                                  // correct → win
+  else if(a.kind === "special") enterCell(a.x, a.y, a.dir, { special: a.special, firstTime: true });
 }
-function cancelQuiz(){ closeQuiz(); render(); }   // bunny stays put, quiz unsolved + revisitable, no penalty
+// the modal's lone button: in intro mode it dismisses (→ quiz); in quiz mode it cancels (no penalty).
+function onModalCancel(){ if(gameState.quizMode === "intro") dismissIntro(); else cancelQuiz(); }
+function cancelQuiz(){ closeQuiz(); render(); }   // bunny stays put, no move, no penalty, revisitable
 function closeQuiz(){
   if(gameState.quizTimer){ clearTimeout(gameState.quizTimer); gameState.quizTimer = null; }
-  gameState.quizOpen = false; gameState.quizCell = null; gameState.quizPending = null;
-  gameState.quizAttempt = 0; gameState.quizQuestion = null;
+  gameState.quizOpen = false; gameState.quizMode = "quiz"; gameState.quizAction = null;
+  gameState.quizAttempt = 0; gameState.quizQuestion = null; gameState.introNext = null; gameState.introKey = null;
   hideQuiz();
 }
 function hideQuiz(){ if(elQuizBack) elQuizBack.classList.remove("show"); }
 
 document.addEventListener("keydown", (e) => {
   if(nameOpen) return;
-  if(gameState.quizOpen){   // B4: Esc cancels (no penalty); number keys 1–4 pick an option
-    if(e.key === "Escape"){ e.preventDefault(); cancelQuiz(); }
-    else if(/^[1-4]$/.test(e.key)){ e.preventDefault(); answerQuiz(parseInt(e.key, 10) - 1); }
+  if(gameState.quizOpen){
+    if(gameState.quizMode === "intro"){       // intro modal: Enter/Space/Esc dismiss → proceeds to the quiz
+      if(e.key === "Enter" || e.key === " " || e.key === "Escape"){ e.preventDefault(); dismissIntro(); }
+      return;
+    }
+    if(e.key === "Escape"){ e.preventDefault(); cancelQuiz(); }            // quiz: Esc cancels (no penalty)
+    else if(/^[1-4]$/.test(e.key)){ e.preventDefault(); answerQuiz(parseInt(e.key, 10) - 1); }   // 1–4 pick
     return;
   }
   if(tutorialOpen){ if(e.key === "Enter" || e.key === " "){ e.preventDefault(); tutorialAdvance(); } return; }
@@ -1861,7 +2075,7 @@ document.addEventListener("keydown", (e) => {
   e.preventDefault();
   move(DIRS[dir][0], DIRS[dir][1]);
 });
-elQuizCancel.addEventListener("click", cancelQuiz);   // B4: dismiss quiz, no penalty
+elQuizCancel.addEventListener("click", onModalCancel);   // intro → dismiss (→ quiz); quiz → cancel (no penalty)
 /* tap/click an adjacent cell (Manhattan distance 1) to move there; ignore non-adjacent */
 elBoard.addEventListener("click", (e) => {
   if(screen !== "game" || gameState.status !== "playing") return;
@@ -1959,7 +2173,7 @@ function renderMenu(){
     : t("ui.descDaily") + (daily.streak ? " · " + t("ui.streak") + " " + (daily.streak | 0) : "");
   setCardCaption(dd, dailyText);
   elChangeName.textContent = t("ui.changeName");
-  elReplayTutorial.textContent = t("tutorial.replay");
+  updateHintsToggleLabel();   // D1: dynamic "show next time" / "hide" label for the hints toggle
   elVersionTag.textContent = "v" + (window.BMQ_VERSION || "dev");
   updateLangToggle();
 }
@@ -2041,6 +2255,9 @@ const TUTORIAL_PANELS = 4;   // A7: move → number → goal → score
 let tutorialOpen = false, tutorialStep = 0;
 function tutorialSeen(){ try{ return localStorage.getItem(TUTORIAL_KEY) === "1"; }catch(e){ return false; } }
 function markTutorialSeen(){ try{ localStorage.setItem(TUTORIAL_KEY, "1"); }catch(e){} }
+// D1 hints toggle: default ON. Controls whether the intro tutorial plays on a NEW journey ("Ny rejse").
+function hintsEnabled(){ try{ const v = localStorage.getItem(HINTS_KEY); return v === null ? true : v === "1"; }catch(e){ return true; } }
+function setHintsEnabled(on){ try{ localStorage.setItem(HINTS_KEY, on ? "1" : "0"); }catch(e){} }
 function tutorialBodyText(step){
   if(step === 0) return gameState.device === "touch" ? t("tutorial.move.touch") : t("tutorial.move.pointer");
   if(step === 1) return t("tutorial.result");
@@ -2081,19 +2298,30 @@ function renderTutorial(){
 function showTutorial(){ tutorialOpen = true; tutorialStep = 0; elTutorBubble.classList.remove("hidden"); renderTutorial(); }
 function hideTutorial(){ tutorialOpen = false; elTutorBubble.classList.add("hidden"); }
 function tutorialAdvance(){
-  if(tutorialStep >= TUTORIAL_PANELS - 1){ markTutorialSeen(); hideTutorial(); return; }
+  if(tutorialStep >= TUTORIAL_PANELS - 1){ hideTutorial(); return; }
   tutorialStep++; renderTutorial();
 }
-function tutorialSkipAll(){ markTutorialSeen(); hideTutorial(); }
-function maybeShowTutorial(ref){
-  if(ref && ref.mode === "campaign" && ref.n === 1 && !tutorialSeen()) showTutorial();
+function tutorialSkipAll(){ hideTutorial(); }
+// D1: the intro tutorial plays only when STARTING A NEW JOURNEY (fresh) on campaign level 1, and only
+// while hints are enabled. "Fortsæt" (continue) passes fresh=false → never shows. The hints toggle is
+// the off switch; the tutorial no longer self-marks "seen" (that key now only feeds the one-time
+// migration in migrateLocalStorage).
+function maybeShowTutorial(ref, fresh){
+  if(fresh && ref && ref.mode === "campaign" && ref.n === 1 && hintsEnabled()) showTutorial();
 }
 elTutorBubbleNext.addEventListener("click", tutorialAdvance);
 elTutorBubbleSkip.addEventListener("click", tutorialSkipAll);
-// F5: re-trigger from the menu — clear the seen flag and confirm; tutorial shows next Kampagne start
+// D1: the menu link is a TOGGLE of the hints flag. Its label reflects the next action: "show next
+// time" when hints are off, "hide" when on. Toggling updates the label immediately.
+function hintsToggleLabel(){ return hintsEnabled() ? t("tutorial.hintsOn") : t("tutorial.hintsOff"); }
+function updateHintsToggleLabel(){ if(elReplayTutorial) elReplayTutorial.textContent = hintsToggleLabel(); }
 elReplayTutorial.addEventListener("click", () => {
-  try{ localStorage.removeItem(TUTORIAL_KEY); }catch(e){}
-  if(elReplayConfirm){ elReplayConfirm.textContent = t("tutorial.replayConfirm"); elReplayConfirm.classList.remove("hidden"); }
+  setHintsEnabled(!hintsEnabled());
+  updateHintsToggleLabel();
+  if(elReplayConfirm){
+    if(hintsEnabled()){ elReplayConfirm.textContent = t("tutorial.replayConfirm"); elReplayConfirm.classList.remove("hidden"); }
+    else elReplayConfirm.classList.add("hidden");
+  }
 });
 
 /* ---- resize ---- */
@@ -2184,20 +2412,35 @@ window.cqTest = {
   lastScore(){ return gameState.lastScore; },                            // A1/A3: last win's breakdown
   hudScoreText(){ return elHudScore.textContent; },                      // A2: HUD points row text
   overlayStars(){ return elOverlayStars.textContent; },                  // A3: win star band
-  // B4: quiz cell hooks
+  // iter-12 quiz / special / intro / hints hooks
   quizOpen(){ return gameState.quizOpen; },
+  quizMode(){ return gameState.quizMode; },                              // "quiz" | "intro"
   quizText(){ return gameState.quizQuestion ? gameState.quizQuestion.text : null; },
   quizPromptText(){ return elQuizPrompt.textContent; },
+  quizTitleText(){ return elQuizTag.textContent; },
   quizOptionCount(){ return elQuizOptions.children.length; },
   quizCorrectIndex(){ return gameState.quizQuestion ? gameState.quizQuestion.correctIndex : -1; },
   quizPick(idx){ answerQuiz(idx); },
   quizPickCorrect(){ const q = gameState.quizQuestion; if(q) answerQuiz(q.correctIndex); },
   quizPickWrong(){ const q = gameState.quizQuestion; if(q) answerQuiz((q.correctIndex + 1) % q.options.length); },
-  quizCancel(){ cancelQuiz(); },
-  targetRevealed(){ return !!gameState.targetRevealed; },
+  quizCancel(){ onModalCancel(); },
+  introDismiss(){ if(gameState.quizMode === "intro") dismissIntro(); },
   goalText(){ const g = gameState.goal; const c = cells[g.y] && cells[g.y][g.x]; const n = c && c.el && c.el.querySelector(".goalNum"); return n ? n.textContent : null; },
   quizBonus(){ return gameState.quizBonus | 0; },
   quizAttempt(){ return gameState.quizAttempt | 0; },
+  specialsCount(){ return (gameState.specials || []).length; },
+  specialTypeAt(x, y){ const s = specialAt(gameState, x, y); return s ? s.type : null; },
+  specialCompletedAt(x, y){ const s = specialAt(gameState, x, y); return !!(s && s.completed); },
+  specials(){ return (gameState.specials || []).map(s => ({ id: s.id, type: s.type, x: s.x, y: s.y, x2: s.x2, y2: s.y2, completed: !!s.completed, offPath: !!s.offPath, pts: s.pts | 0, variant: s.variant })); },
+  boardTheme(){ return (elBoard.className.match(/theme-(\w+)/) || [])[1] || null; },
+  hintGlowCount(){ let n = 0; for(const row of cells) for(const c of row) if(c.el.classList.contains("hintGlow")) n++; return n; },
+  hintsEnabled(){ return hintsEnabled(); },
+  setHintsEnabled(on){ setHintsEnabled(!!on); updateHintsToggleLabel(); },
+  toggleHints(){ elReplayTutorial.click(); },
+  hintsToggleLabel(){ return elReplayTutorial.textContent; },
+  introSeen(which){ return introSeen(which === "teleport" ? INTRO_TELEPORT_KEY : INTRO_MYSTERY_KEY); },
+  clearIntros(){ try{ localStorage.removeItem(INTRO_MYSTERY_KEY); localStorage.removeItem(INTRO_TELEPORT_KEY); }catch(e){} },
+  maxMoves(){ return gameState.level ? gameState.level.maxMoves | 0 : 0; },
   progress(){ return progress; },
   daily(){ return daily; }
 };

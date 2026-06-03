@@ -16,15 +16,17 @@ export function extractEngine(){
   const e = html.indexOf('// @@ENGINE_END@@');
   if(s < 0 || e < 0) throw new Error('extractEngine: markers not found in source');
   return new Function(html.slice(s,e) +
-    '\nreturn {INLINE_DICTS,solveLevel,genLevel,genFromDSeed,difficultyParams,detSeed,generateCore,makeRng,CAMPAIGN_LEN,campaignD,campaignParams,campaignSeed,genCampaignLevel,endlessParams,genEndlessLevel,dailyParams,dateSeed,genDailyLevel,isLevelUnlocked,scoreLevel,genQuizQuestion,quizAnswer};')();
+    '\nreturn {INLINE_DICTS,solveLevel,genLevel,genFromDSeed,difficultyParams,detSeed,generateCore,makeRng,CAMPAIGN_LEN,campaignD,campaignParams,campaignSeed,genCampaignLevel,endlessParams,genEndlessLevel,dailyParams,dateSeed,genDailyLevel,isLevelUnlocked,scoreLevel,genQuizQuestion,quizAnswer,quizCategory,quizDifficulty,placeSpecials};')();
 }
 export const isOp = t => /^[+\-*/]\d+$/.test(t);
 
-// path-returning BFS mirroring shipped move() rules (operator bitmask + value band). Quiz cells are
-// passable, value-neutral floor cells under the hidden-target model — they never gate the goal — so
-// the BFS is quiz-agnostic and the goal-lock is value-only.
+// teleport relocation map from L.specials (both endpoints jump to the other), shared by bfs/replay.
+function teleMap(L){ const t={}; for(const sp of (L.specials||[])){ if(sp.type==='teleport'){ t[sp.x+','+sp.y]=[sp.x2,sp.y2]; t[sp.x2+','+sp.y2]=[sp.x,sp.y]; } } return t; }
+// path-returning BFS mirroring shipped move() rules (operator bitmask + value band + teleport jump).
+// Iter-12 mystery specials are passable, value-neutral floor (ignored); teleport relocates to its
+// pair on entry; goal-lock is value-only (the goal/special quiz is forgiving → never blocks).
 export function bfsPath(L){
-  const N=L.gridSize, lay=L.layout, target=L.target, maxMoves=L.maxMoves;
+  const N=L.gridSize, lay=L.layout, target=L.target, maxMoves=L.maxMoves; const tele=teleMap(L);
   let st,gl,nb=0; const bit={},inf={};
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=lay[y][x];
     if(c==='S')st={x,y};else if(c==='G')gl={x,y};
@@ -37,22 +39,26 @@ export function bfsPath(L){
       const ck=nx+','+ny;const b=bit[ck];let nv=s.v,nm=s.m;
       if(b!==undefined&&(s.m&(1<<b))===0){const o=inf[ck].o,n=inf[ck].n;if(o==='/'&&s.v%n!==0)continue;nv=o==='+'?s.v+n:o==='-'?s.v-n:o==='*'?s.v*n:s.v/n;nm=s.m|(1<<b);}
       if(nv>110||nv<-5)continue;
-      if(nx===gl.x&&ny===gl.y&&nv!==target)continue;  // goal-lock: value-only
-      const key=nx+','+ny+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
-      const nd={x:nx,y:ny,v:nv,m:nm,mv:s.mv+1,par:s,mc};
-      if(nx===gl.x&&ny===gl.y&&nv===target){const seq=[];let p=nd;while(p.mc){seq.push(p.mc);p=p.par;}return seq.reverse();}
+      let fx=nx,fy=ny; const tp=tele[ck]; if(tp){fx=tp[0];fy=tp[1];}
+      if(fx===gl.x&&fy===gl.y&&nv!==target)continue;  // goal-lock: value-only
+      const key=fx+','+fy+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
+      const nd={x:fx,y:fy,v:nv,m:nm,mv:s.mv+1,par:s,mc};
+      if(fx===gl.x&&fy===gl.y&&nv===target){const seq=[];let p=nd;while(p.mc){seq.push(p.mc);p=p.par;}return seq.reverse();}
       q.push(nd);}}
   return null;
 }
-// faithful move() replay (operators one-shot + value band). Quiz cells are passable and never gate.
+// faithful move() replay (operators one-shot + value band + teleport jump).
 export function replay(L,seq){
   const N=L.gridSize;let st,gl;for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(L.layout[y][x]==='S')st={x,y};if(L.layout[y][x]==='G')gl={x,y};}
+  const tele=teleMap(L);
   const Dm={R:[1,0],L:[-1,0],U:[0,-1],D:[0,1]};let px=st.x,py=st.y,v=L.startValue,mv=0;const sp=new Set();let status='playing';
   for(const ch of seq){if(status!=='playing')break;const[dx,dy]=Dm[ch];const nx=px+dx,ny=py+dy;if(nx<0||ny<0||nx>=N||ny>=N)continue;const tok=L.layout[ny][nx];if(tok==='#')continue;
-    if(tok==='G'&&v!==L.target)continue;   // goal-lock: value-only
-    const ck=nx+','+ny;const act=isOp(tok)&&!sp.has(ck);if(act){const o=tok[0],n=+tok.slice(1);if(o==='/'&&v%n!==0)continue;}
-    px=nx;py=ny;mv++;if(act){const o=tok[0],n=+tok.slice(1);v=o==='+'?v+n:o==='-'?v-n:o==='*'?v*n:v/n;sp.add(ck);}
-    if(nx===gl.x&&ny===gl.y&&v===L.target){status='won';break;}else if(mv>=L.maxMoves){status='lost';break;}}
+    const ck=nx+','+ny; let fx=nx,fy=ny; const tp=tele[ck]; if(tp){fx=tp[0];fy=tp[1];}
+    if(fx===gl.x&&fy===gl.y&&v!==L.target)continue;   // goal-lock: value-only
+    const act=isOp(tok)&&!sp.has(ck);if(act){const o=tok[0],n=+tok.slice(1);if(o==='/'&&v%n!==0)continue;}
+    if(act){const o=tok[0],n=+tok.slice(1);v=o==='+'?v+n:o==='-'?v-n:o==='*'?v*n:v/n;sp.add(ck);}
+    px=fx;py=fy;mv++;
+    if(px===gl.x&&py===gl.y&&v===L.target){status='won';break;}else if(mv>=L.maxMoves){status='lost';break;}}
   return {status,v,mv};
 }
 export function strandedOps(L){const N=L.gridSize;let st;for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(L.layout[y][x]==='S')st={x,y};

@@ -17,7 +17,7 @@
 import { extractEngine, bfsPath, replay, strandedOps } from './helpers.mjs';
 
 const E = extractEngine();
-const { solveLevel, CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams, genQuizQuestion } = E;
+const { solveLevel, CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams, genQuizQuestion, quizCategory, quizDifficulty } = E;
 
 const EXHAUSTIVE = process.env.BMQ_EXHAUSTIVE === '1';
 const seedArg = (process.argv.find(a => a.startsWith('--seed=')) || '').split('=')[1];
@@ -52,6 +52,20 @@ function checkLevel(label, L, params){
   if(need > 1){
     const sc = solveLevel(L, { enough: need }).solutionCount;
     if(sc < need) return `expected >= ${need} distinct solution paths, found ${sc}`;
+  }
+  // Path A / review F2 + F4: BONUS specials (mystery off-path — bonus/hint/flavor) must NEVER be
+  // required. Prove a BONUS-AVOIDING route exists by turning every BONUS coordinate into a wall (so
+  // the solver cannot pass through it) while keeping ROUTE specials (teleport). A route that merely
+  // *crosses* a BONUS cell would force its quiz at runtime, so floor-removal is not enough — wall it.
+  // ROUTE specials (teleport) MAY be required by design.
+  const bonus = (L.specials || []).filter(s => s.type !== 'teleport');
+  if(bonus.length){
+    const lay = L.layout.map(r => r.slice());
+    for(const s of bonus) if(lay[s.y][s.x] === '.') lay[s.y][s.x] = '#';
+    const bonusFree = { ...L, layout: lay, specials: (L.specials || []).filter(s => s.type === 'teleport') };
+    if(!solveLevel(bonusFree, { stopFirst: true }).solvable) return `unsolvable when BONUS cells are walled off (a BONUS-avoiding route must exist) — bonus must never be required`;
+    const bp = bfsPath(bonusFree);
+    if(!bp || bp.length > L.maxMoves) return `no BONUS-avoiding route within maxMoves ${L.maxMoves} — bonus must never be required`;
   }
   return null;
 }
@@ -104,24 +118,21 @@ for(const { key, diff } of DIFFS){
   }
 }
 
-// ---- quiz curriculum coverage (instrumentation A) ----
-// For every campaign quiz cell, the hidden-target generator pins the answer to level.target by
-// deriving operands BACKWARD from the curriculum band; when a band can't express the target it
-// falls back to addition. This sweep reports how often that fallback fires. Threshold: <=15% is a
-// data point for future tuning, NOT a merge gate (see docs/future-features.md).
+// ---- quiz curriculum coverage (instrumentation A, iter 12) ----
+// The goal quiz derives its CATEGORY from the level's own operators and pins the answer to
+// level.target; when the category can't express the target it falls back to addition. This sweep
+// reports how often that fallback fires (attempt 0 — the first question the player sees), and the
+// quiz-trigger rate (every campaign level 4+ has a goal quiz). Threshold: <=15% fallback is a data
+// point for future tuning, NOT a merge gate (see docs/future-features.md).
 function quizCoverage(salt){
-  // Samples attempt 0 — the FIRST question each quiz cell shows. Mixed bands (26–50, 51–100) branch
-  // on rng so a later retry could pick a different op, but attempt 0 is the canonical "what the player
-  // first sees" measure and is what the fallback threshold is judged against.
-  let native = 0, fallback = 0;
-  for(let n = 1; n <= CAMPAIGN_LEN; n++){
+  let native = 0, fallback = 0, quizLevels = 0;
+  for(let n = 4; n <= CAMPAIGN_LEN; n++){
     const L = genCampaignLevel(n, salt);
-    for(const k of Object.keys(L.quizzes || {})){
-      const q = genQuizQuestion(k, 0, n, L.target, L.quizSeed);
-      if(q.fallback) fallback++; else native++;
-    }
+    quizLevels++;
+    const q = genQuizQuestion('goal', 0, quizDifficulty({ mode: 'campaign', n }), quizCategory(L), L.target, L.quizSeed);
+    if(q.fallback) fallback++; else native++;
   }
-  return { native, fallback, total: native + fallback };
+  return { native, fallback, total: native + fallback, quizLevels };
 }
 {
   const cov = quizCoverage(DEFAULT_SALT);
@@ -129,11 +140,15 @@ function quizCoverage(salt){
     const fbPct = Math.round((cov.fallback / cov.total) * 100);
     const nativePct = 100 - fbPct;
     console.log(`quiz curriculum coverage: ${nativePct}% native (in-band), ${fbPct}% fallback` +
-      `  [${cov.native}/${cov.total} native, ${cov.fallback}/${cov.total} fallback over ${CAMPAIGN_LEN} campaign levels]`);
+      `  [${cov.native}/${cov.total} native, ${cov.fallback}/${cov.total} fallback over ${cov.quizLevels} campaign goal-quiz levels (4–${CAMPAIGN_LEN})]`);
     if(fbPct > 15) console.log(`  note: fallback ${fbPct}% > 15% threshold — file a follow-up chore to constrain generator targets (not a merge gate).`);
   } else {
-    console.log('quiz curriculum coverage: no quiz cells found in the campaign sweep');
+    console.log('quiz curriculum coverage: no goal-quiz levels found in the campaign sweep');
   }
+  // quiz-trigger rate + specials presence (iter-12 instrumentation)
+  let withSpecials = 0, totalSpecials = 0;
+  for(let n = 1; n <= CAMPAIGN_LEN; n++){ const L = genCampaignLevel(n, DEFAULT_SALT); const sc = (L.specials || []).length; if(sc){ withSpecials++; totalSpecials += sc; } }
+  console.log(`specials: ${withSpecials}/${CAMPAIGN_LEN} campaign levels carry specials (${totalSpecials} total); goal-quiz active on ${cov.quizLevels}/${CAMPAIGN_LEN} levels (4+)`);
 }
 
 const mark = (ok, t) => (ok === t ? '✅' : `❌ (${t - ok} failed)`);

@@ -2,12 +2,13 @@ import { chromium } from 'playwright-core';
 import { URL } from './helpers.mjs';
 const KEY = { U:'ArrowUp', D:'ArrowDown', L:'ArrowLeft', R:'ArrowRight' };
 
-// path-returning BFS mirroring the shipped move() rules (operator bitmask + value band). Hidden-target
-// model: quiz cells are passable, value-neutral, and never gate the goal — so the BFS is quiz-agnostic
-// and the goal-lock is value-only. (If the shortest path happens to cross a quiz cell, play() answers
-// the modal so the bunny enters.)
+// path-returning BFS mirroring the shipped move() rules (operator bitmask + value band + teleport jump).
+// Iter-12 mystery specials are passable, value-neutral floor (ignored); teleport relocates to its pair
+// on entry; goal-lock is value-only (the goal/special quiz is forgiving and never blocks). Stepping
+// onto a special at runtime opens a modal that play() resolves so the deferred entry runs.
 function bfsPath(L){
   const N=L.gridSize, lay=L.layout, target=L.target, maxMoves=L.maxMoves;
+  const tele={}; for(const sp of (L.specials||[])){ if(sp.type==='teleport'){ tele[sp.x+','+sp.y]=[sp.x2,sp.y2]; tele[sp.x2+','+sp.y2]=[sp.x,sp.y]; } }
   const opRe=/^[+\-*/]\d+$/; let st,gl,nb=0; const bit={},inf={};
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=lay[y][x];
     if(c==='S')st={x,y};else if(c==='G')gl={x,y};
@@ -19,9 +20,11 @@ function bfsPath(L){
     for(const[mc,dx,dy]of dirs){const nx=s.x+dx,ny=s.y+dy;if(nx<0||ny<0||nx>=N||ny>=N||lay[ny][nx]==='#')continue;
       const ck=nx+','+ny;const b=bit[ck];let nv=s.v,nm=s.m;
       if(b!==undefined&&(s.m&(1<<b))===0){const o=inf[ck].o,n=inf[ck].n;if(o==='/'&&s.v%n!==0)continue;nv=o==='+'?s.v+n:o==='-'?s.v-n:o==='*'?s.v*n:s.v/n;nm=s.m|(1<<b);}
-      if(nv>110||nv<-5)continue;if(nx===gl.x&&ny===gl.y&&nv!==target)continue;const key=nx+','+ny+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
-      const nd={x:nx,y:ny,v:nv,m:nm,mv:s.mv+1,par:s,mc};
-      if(nx===gl.x&&ny===gl.y&&nv===target){const seq=[];let p=nd;while(p.mc){seq.push(p.mc);p=p.par;}return seq.reverse();}
+      if(nv>110||nv<-5)continue;
+      let fx=nx,fy=ny; const tp=tele[ck]; if(tp){fx=tp[0];fy=tp[1];}
+      if(fx===gl.x&&fy===gl.y&&nv!==target)continue;const key=fx+','+fy+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
+      const nd={x:fx,y:fy,v:nv,m:nm,mv:s.mv+1,par:s,mc};
+      if(fx===gl.x&&fy===gl.y&&nv===target){const seq=[];let p=nd;while(p.mc){seq.push(p.mc);p=p.par;}return seq.reverse();}
       q.push(nd);}}
   return null;
 }
@@ -31,7 +34,7 @@ const p = await b.newPage();
 const pageErrors=[];
 p.on('pageerror', e=>pageErrors.push(String(e)));
 p.on('console', m=>{ if(m.type()==='error') pageErrors.push('console.error: '+m.text()); });
-await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-name','Tester'); localStorage.setItem('bunnys-math-quest-lang','en-US'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
+await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-name','Tester'); localStorage.setItem('bunnys-math-quest-lang','en-US'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-hints-enabled','0'); localStorage.setItem('bunnys-math-quest-intro-mystery-seen','1'); localStorage.setItem('bunnys-math-quest-intro-teleport-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
 await p.goto(URL);
 
 async function play(ref){
@@ -44,12 +47,15 @@ async function play(ref){
   if(!path) return { ok:false, why:'no-solution', L };
   for(const mc of path){
     await p.keyboard.press(KEY[mc]);
-    // a step toward a required quiz opens the modal and defers the move — answer correctly so the
-    // bunny enters and play continues (mirrors a real player solving the quiz).
+    // iter 12: a step toward the goal (with value===target) or a special opens a modal that DEFERS the
+    // move. Dismiss any intro, answer the quiz correctly, and the deferred entry (goal win / special
+    // activation / teleport jump) then runs. Mirrors a real player.
     let guard=0;
-    while(await p.evaluate(()=>cqTest.quizOpen()) && guard++<8){
-      await p.evaluate(()=>cqTest.quizPickCorrect());
-      await p.waitForTimeout(300);   // let the correct-answer flash + completeQuiz() run
+    while(await p.evaluate(()=>cqTest.quizOpen()) && guard++<10){
+      const mode = await p.evaluate(()=>cqTest.quizMode());
+      if(mode === 'intro') await p.evaluate(()=>cqTest.introDismiss());
+      else await p.evaluate(()=>cqTest.quizPickCorrect());
+      await p.waitForTimeout(300);   // let the flash + completeQuiz() run
     }
   }
   const r = await p.evaluate(()=>({ cls:document.getElementById('overlay').className,

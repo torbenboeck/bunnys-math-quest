@@ -7,8 +7,11 @@ const E = extractEngine();
 const {
   INLINE_DICTS, solveLevel, genLevel, genFromDSeed, difficultyParams,
   CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams,
-  genDailyLevel, isLevelUnlocked, scoreLevel, genQuizQuestion, quizAnswer
+  genDailyLevel, isLevelUnlocked, scoreLevel, genQuizQuestion, quizAnswer,
+  quizCategory, quizDifficulty
 } = E;
+const ADD = [{op:'+'}];   // common category shorthands for tests
+const SUBADD = [{op:'+'},{op:'-'}];
 
 /* ---------------- points score (A1) ---------------- */
 test('scoreLevel — deterministic base + efficiency + streak', () => {
@@ -30,11 +33,11 @@ test('scoreLevel — gentler star thresholds apply ONLY to early campaign levels
   assert.equal(scoreLevel({ maxMoves: 4, moves: 4, streak: 1, early: true }).stars, 1, 'early: full budget = 1★');
 });
 
-/* ---------------- quiz cells (hidden-target) ---------------- */
+/* ---------------- goal/special quiz (iter 12) ---------------- */
 test('genQuizQuestion — deterministic, well-formed, answer pinned to target', () => {
   const T = 7;
-  const q = genQuizQuestion('2,3', 0, 9, T, 12345);
-  assert.deepEqual(genQuizQuestion('2,3', 0, 9, T, 12345), q, 'same inputs → same question');
+  const q = genQuizQuestion('2,3', 0, 9, SUBADD, T, 12345);
+  assert.deepEqual(genQuizQuestion('2,3', 0, 9, SUBADD, T, 12345), q, 'same inputs → same question');
   assert.ok(q.options.length >= 3 && q.options.length <= 4, '3–4 options');
   assert.ok(q.correctIndex >= 0 && q.correctIndex < q.options.length, 'correctIndex in range');
   assert.equal(new Set(q.options).size, q.options.length, 'options are distinct');
@@ -44,112 +47,156 @@ test('genQuizQuestion — deterministic, well-formed, answer pinned to target', 
   const op = sym === '×' ? '*' : sym === '÷' ? '/' : sym;
   assert.equal(quizAnswer(+a, +b, op), T, 'the displayed expression evaluates to the target');
 });
-test('genQuizQuestion — answer === target across many levels/targets', () => {
-  for(const lvl of [9, 13, 20, 35, 60, 88]){
-    for(let T = 2; T <= 100; T++){
-      const q = genQuizQuestion('1,1', 0, lvl, T, T * 31 + lvl);
-      assert.equal(q.options[q.correctIndex], T, `level ${lvl}, target ${T}: correct option = target`);
-      const [a, sym, b] = q.text.split(' ');
-      const op = sym === '×' ? '*' : sym === '÷' ? '/' : sym;
-      assert.equal(quizAnswer(+a, +b, op), T, `level ${lvl}, target ${T}: expression evaluates to target`);
+test('genQuizQuestion — answer === target across many categories/effLevels/targets', () => {
+  const cats = [ADD, SUBADD, [{op:'*',n:3}], [{op:'*',n:2},{op:'+'}], [{op:'/',n:2},{op:'-'}]];
+  for(const cat of cats){
+    for(const L of [7, 25, 70]){
+      for(let T = 2; T <= 100; T++){
+        const q = genQuizQuestion('1,1', 0, L, cat, T, T * 31 + L);
+        assert.equal(q.options[q.correctIndex], T, `cat ${JSON.stringify(cat)} L${L} T${T}: correct option = target`);
+        const [a, sym, b] = q.text.split(' ');
+        const op = sym === '×' ? '*' : sym === '÷' ? '/' : sym;
+        assert.equal(quizAnswer(+a, +b, op), T, `cat ${JSON.stringify(cat)} L${L} T${T}: expression = target`);
+      }
     }
   }
 });
 test('genQuizQuestion — retries regenerate a fresh question (still answering target)', () => {
   const T = 12;
-  const attempts = [0, 1, 2, 3].map(att => genQuizQuestion('1,1', att, 30, T, 999));
+  const attempts = [0, 1, 2, 3].map(att => genQuizQuestion('1,1', att, 30, SUBADD, T, 999));
   assert.ok(new Set(attempts.map(q => q.text)).size >= 2, 'not all attempts produce the identical question');
   for(const q of attempts) assert.equal(q.options[q.correctIndex], T, 'every retry still answers the target');
 });
-test('genQuizQuestion — curriculum category by level (when the band can express the target)', () => {
-  const symOf = (lvl, T) => genQuizQuestion('0,0', 0, lvl, T, 7).text.split(' ')[1];
-  assert.equal(symOf(9, 7), '+', 'levels 8–10: addition');
-  assert.equal(symOf(13, 7), '-', 'levels 11–15: subtraction (target 7 expressible: a−b=7, a≤20)');
-  assert.equal(symOf(20, 12), '×', 'levels 16–25: multiplication (12 = 3×4)');
-  assert.ok(['×', '÷', '+', '-'].includes(symOf(60, 12)), 'levels 51–100: mixed ops');
+test('quizCategory — derived from the level operator cells (+/- collapse; ×/÷ keep the operand)', () => {
+  const L = { layout:[['S','+3','-2','G'],['*3','.','/2','.'],['*3','.','.','.'],['.','.','.','.']] };
+  const cat = quizCategory(L);
+  const keys = cat.map(c => (c.op==='*'||c.op==='/') ? c.op+c.n : c.op).sort();
+  assert.deepEqual(keys, ['*3','+','-','/2'], 'one entry per +/-, and per distinct ×n/÷n');
 });
-test('genQuizQuestion — addition fallback when the band cannot express the target', () => {
-  // target 7 is prime → not expressible as a×b with a∈[2,5]; the multiplication band (16–25)
-  // must fall back to addition, still answering exactly 7.
-  const q = genQuizQuestion('0,0', 0, 20, 7, 7);
-  assert.equal(q.fallback, true, 'fallback flag set when the band cannot express the target');
+test('genQuizQuestion — uses the level category: a ×3 level yields ×3 questions when expressible', () => {
+  const cat = [{op:'*',n:3}];
+  const q = genQuizQuestion('0,0', 0, 20, cat, 12, 7);   // 12 = 4 × 3
+  assert.equal(q.text.split(' ')[1], '×', 'uses multiplication');
+  assert.equal(q.text.split(' ')[2], '3', 'multiplier is the level operand (3)');
+  assert.equal(q.options[q.correctIndex], 12, 'answers the target');
+  assert.equal(q.fallback, false, 'in-band → not a fallback');
+});
+test('genQuizQuestion — addition fallback when the category cannot express the target', () => {
+  // a ×3-only level with a prime/indivisible target → must fall back to addition, still answering it.
+  const q = genQuizQuestion('0,0', 0, 20, [{op:'*',n:3}], 7, 7);
+  assert.equal(q.fallback, true, 'fallback flag set when the category cannot express the target');
   assert.equal(q.text.split(' ')[1], '+', 'fallback uses addition');
   assert.equal(q.options[q.correctIndex], 7, 'fallback still answers the target exactly');
-  // a native (in-band) case does NOT flag fallback
-  assert.equal(genQuizQuestion('0,0', 0, 20, 12, 7).fallback, false, '12 = 3×4 is in-band → no fallback');
 });
-test('genQuizQuestion — 51–100 band fires division (a÷b=target) for a division-expressible target', () => {
-  const ops = new Set();
-  for(let seed = 1; seed <= 30; seed++){
-    const q = genQuizQuestion('0,0', 0, 60, 6, seed);   // 6 has no ×6–10 factor pair → division/addition branches
-    ops.add(q.text.split(' ')[1]);
-    assert.equal(q.options[q.correctIndex], 6, `seed ${seed}: still answers the target (6)`);
-  }
-  assert.ok(ops.has('÷'), 'the division branch actually fires (would regress silently if it fell through to addition)');
+test('quizDifficulty — per-mode mapping (spec table)', () => {
+  assert.equal(quizDifficulty({mode:'campaign', n:37}), 37, 'campaign → level number');
+  assert.equal(quizDifficulty({mode:'endless', diff:'easy'}), 7, 'endless Let → ~L7');
+  assert.equal(quizDifficulty({mode:'endless', diff:'medium'}), 25, 'endless Mellem → ~L25');
+  assert.equal(quizDifficulty({mode:'endless', diff:'hard'}), 70, 'endless Svær → ~L70');
+  assert.equal(quizDifficulty({mode:'daily'}), 25, 'daily → ~L25');
 });
-test('genQuizQuestion — 26–50 mixed band uses +/− and answers target', () => {
-  for(let seed = 1; seed <= 20; seed++){
-    const q = genQuizQuestion('0,0', 0, 35, 23, seed);
-    const sym = q.text.split(' ')[1];
-    assert.ok(sym === '+' || sym === '-', `seed ${seed}: mixed band uses +/− (got ${sym})`);
-    assert.equal(q.options[q.correctIndex], 23, `seed ${seed}: answers the target (23)`);
-  }
-});
-test('solveLevel — UNCHANGED by a quiz cell (quiz never affects solvability or minMoves)', () => {
+test('solveLevel — mystery specials are ignored (no effect on solvability/minMoves)', () => {
   const base = { gridSize:4, startValue:3, target:5, maxMoves:10, layout:[
     ['S','+2','G','.'],
     ['.','.','.','.'],
     ['.','.','.','.'],
-    ['.','.','.','.']] };
+    ['.','.','.','.']], specials:[] };
   const r0 = solveLevel(base, {});
-  assert.equal(r0.solvable, true, 'base level solvable');
-  // adding a quiz cell (passable, value-neutral) anywhere must not change the solve at all
-  const withQuiz = { ...base, layout: base.layout.map(r => r.slice()), quizzes:{ '3,0':{ required:true } } };
-  withQuiz.layout[0][3] = 'Q';
-  const r1 = solveLevel(withQuiz, {});
-  assert.equal(r1.solvable, true, 'quiz level solvable');
-  assert.equal(r1.minMoves, r0.minMoves, 'minMoves identical with an off-path quiz (no detour, no gate)');
-  // a quiz placed directly ON the optimal route (how genCampaignLevel actually places them) also adds
-  // zero detour — the quiz cell is passable and value-neutral, so minMoves is unchanged.
-  const onPath = { gridSize:4, startValue:3, target:5, maxMoves:10, layout:[
-    ['S','Q','.','.'],
-    ['.','+2','.','.'],
-    ['.','G','.','.'],
-    ['.','.','.','.']], quizzes:{ '1,0':{ required:true } } };   // S→Q→+2(value5)→G, quiz on the path
-  const rp = solveLevel(onPath, {});
-  assert.equal(rp.solvable, true, 'on-path quiz level solvable');
-  assert.equal(rp.minMoves, 3, 'a quiz on the optimal route adds no detour (S→Q→+2→G = 3 moves)');
-  // a quiz sealed off by walls is irrelevant now (it does not gate the win)
-  const sealed = { gridSize:4, startValue:3, target:3, maxMoves:10, layout:[
-    ['S','G','.','.'],
-    ['.','.','.','.'],
-    ['#','#','#','#'],
-    ['Q','.','.','.']], quizzes:{ '0,3':{ required:true } } };
-  assert.equal(solveLevel(sealed, {}).solvable, true, 'an unreachable quiz no longer makes the level unwinnable');
+  assert.ok(r0.solvable && r0.minMoves === 2, 'base S→+2→G = 2 moves');
+  const withMystery = { ...base, specials:[{type:'bonus', x:3, y:3, offPath:true},{type:'flavor', x:0, y:3, offPath:true, variant:'forest'}] };
+  const r1 = solveLevel(withMystery, {});
+  assert.equal(r1.minMoves, r0.minMoves, 'mystery (off-path) specials do not change minMoves');
 });
-test('generator — quiz cells: none on levels 1–7, present from level 8, campaign-only', () => {
+test('solveLevel — teleport is modeled (relocates to its pair on entry)', () => {
+  // the goal is sealed except via the teleport pair (1,0)<->(1,2)
+  const tlvl = { gridSize:3, startValue:5, target:5, maxMoves:8, layout:[
+    ['S','.','#'],
+    ['#','#','#'],
+    ['#','.','G']],
+    specials:[{type:'teleport', x:1, y:0, x2:1, y2:2}] };
+  assert.equal(solveLevel({...tlvl, specials:[]}, {}).solvable, false, 'without teleport the goal is sealed off');
+  const r = solveLevel(tlvl, {});
+  assert.ok(r.solvable, 'teleport opens the route to the sealed goal');
+  assert.equal(r.minMoves, 2, 'S→(1,0)[jump→(1,2)]→G = 2 moves');
+});
+test('generator — specials: none on campaign 1–9, eligible types accumulate by band, campaign-only', () => {
   const salt = 12345;
-  const qCount = (L) => Object.keys(L.quizzes || {}).length;
-  const hasQ = (L) => L.layout.some(row => row.includes('Q'));
-  for(let n = 1; n <= 7; n++){ const L = genCampaignLevel(n, salt); assert.equal(qCount(L), 0, `level ${n}: no quiz metadata`); assert.equal(hasQ(L), false, `level ${n}: no Q token`); }
-  let any = false;
-  for(let n = 8; n <= 20; n++){ const L = genCampaignLevel(n, salt); if(qCount(L) > 0){ any = true; assert.ok(hasQ(L), `level ${n}: Q token present`); } }
-  assert.ok(any, 'at least one campaign level in 8..20 has a quiz');
-  for(const diff of ['easy','medium','hard']) assert.equal(qCount(genEndlessLevel(diff, 999)), 0, `endless ${diff}: no quiz`);
-  assert.equal(qCount(genDailyLevel('2026-06-01')), 0, 'daily: no quiz');
+  const types = (L) => (L.specials || []).map(s => s.type);
+  for(let n = 1; n <= 9; n++) assert.equal((genCampaignLevel(n, salt).specials || []).length, 0, `level ${n}: no specials`);
+  // flavor introduced 10–15; only flavor eligible there
+  for(let n = 10; n <= 15; n++) for(const t of types(genCampaignLevel(n, salt))) assert.equal(t, 'flavor', `level ${n}: only flavor eligible`);
+  // by level 16+ bonus/teleport become eligible; collect across a band to prove accumulation
+  let sawBonusOrTele = false, sawHint = false;
+  for(let n = 16; n <= 40; n++){ const ts = types(genCampaignLevel(n, salt)); if(ts.some(t => t==='bonus'||t==='teleport')) sawBonusOrTele = true; if(ts.includes('hint')) sawHint = true; }
+  assert.ok(sawBonusOrTele, 'point-bonus/teleport appear from level 16');
+  for(let n = 16; n <= 25; n++) assert.ok(!types(genCampaignLevel(n, salt)).includes('hint'), `level ${n}: hint not yet eligible (<26)`);
+  for(let n = 26; n <= 50; n++) if(types(genCampaignLevel(n, salt)).includes('hint')) sawHint = true;
+  assert.ok(sawHint, 'hint appears from level 26');
+  // count cap 1–2; endless/daily get no specials
+  for(let n = 10; n <= CAMPAIGN_LEN; n++) assert.ok((genCampaignLevel(n, salt).specials || []).length <= 2, `level ${n}: ≤2 specials`);
+  for(const diff of ['easy','medium','hard']) assert.equal((genEndlessLevel(diff, 999).specials || []).length, 0, `endless ${diff}: no specials`);
+  assert.equal((genDailyLevel('2026-06-01').specials || []).length, 0, 'daily: no specials');
 });
-test('generator — quiz levels stay solvable AND the placed quiz answers to level.target', () => {
+test('generator — special levels stay solvable AND the goal quiz answers to level.target', () => {
   const salt = 777;
-  for(let n = 8; n <= 60; n++){
+  for(let n = 4; n <= 80; n++){
     const L = genCampaignLevel(n, salt);
-    const keys = Object.keys(L.quizzes || {});
-    if(!keys.length) continue;
-    assert.ok(solveLevel(L, { stopFirst:true }).solvable, `quiz level ${n} is solvable`);
-    for(const k of keys){
-      const q = genQuizQuestion(k, 0, n, L.target, L.quizSeed);
-      assert.equal(q.options[q.correctIndex], L.target, `level ${n} quiz @${k}: correct option = level.target (${L.target})`);
+    assert.ok(solveLevel(L, { stopFirst:true }).solvable, `level ${n} solvable with specials present`);
+    // mystery specials sit off the path on reachable floor; teleport endpoints are operator-free floor
+    for(const s of (L.specials || [])){
+      assert.equal(L.layout[s.y][s.x], '.', `level ${n} special @${s.x},${s.y} sits on plain floor`);
+      if(s.type === 'teleport') assert.equal(L.layout[s.y2][s.x2], '.', `level ${n} teleport pair on floor`);
+    }
+    // the goal quiz (category from the level's operators) answers to level.target
+    const q = genQuizQuestion('goal', 0, quizDifficulty({mode:'campaign', n}), quizCategory(L), L.target, L.quizSeed);
+    assert.equal(q.options[q.correctIndex], L.target, `level ${n}: goal quiz correct option = target (${L.target})`);
+  }
+});
+test('generator — detour budget: base maxMoves covers the solve; off-path specials are never required (§H)', () => {
+  const salt = 4242;
+  for(let n = 4; n <= 80; n++){
+    const L = genCampaignLevel(n, salt);
+    const r = solveLevel(L, { stopFirst:true });
+    assert.ok(r.solvable && r.minMoves <= L.maxMoves, `level ${n}: maxMoves ${L.maxMoves} covers the optimal solve (${r.minMoves})`);
+    // removing the off-path (mystery) specials must NOT change the solve — they are bonus, not required
+    const teleOnly = { ...L, specials: (L.specials || []).filter(s => s.type === 'teleport') };
+    assert.equal(solveLevel(teleOnly, { stopFirst:true }).minMoves, r.minMoves, `level ${n}: off-path specials do not affect the solve (winnable while ignoring them)`);
+  }
+});
+test('generator — BONUS specials never required; ROUTE (teleport) may be (Path A / review F2)', () => {
+  // Replacing every BONUS special (mystery: bonus/hint/flavor) with floor — while keeping ROUTE
+  // specials (teleport) in place — must leave the level solvable within maxMoves. Teleport (ROUTE)
+  // is allowed to be required by design, so we deliberately do NOT assert teleport-free solving.
+  let checkedBonus = 0;
+  for(const salt of [1, 12345, 4242]){
+    for(let n = 4; n <= CAMPAIGN_LEN; n++){
+      const L = genCampaignLevel(n, salt);
+      if(!(L.specials || []).some(s => s.type !== 'teleport')) continue;   // only levels carrying BONUS cells
+      checkedBonus++;
+      // F4: prove a BONUS-AVOIDING route exists — turn every BONUS coordinate into a wall (so the
+      // solver cannot route through it) and keep ROUTE specials (teleport). Merely deleting the
+      // metadata would leave the cell as floor and pass even if the only route crossed it (where the
+      // runtime would force the bonus quiz). Walling it proves the win never requires a BONUS cell.
+      const lay = L.layout.map(r => r.slice());
+      for(const s of (L.specials || [])) if(s.type !== 'teleport' && lay[s.y][s.x] === '.') lay[s.y][s.x] = '#';
+      const bonusFree = { ...L, layout: lay, specials: (L.specials || []).filter(s => s.type === 'teleport') };
+      const r = solveLevel(bonusFree, { stopFirst:true });
+      assert.ok(r.solvable && r.minMoves <= L.maxMoves,
+        `campaign ${n} (salt ${salt}): a BONUS-avoiding route solves within maxMoves ${L.maxMoves} (solvable=${r.solvable}, minMoves=${r.minMoves})`);
     }
   }
+  assert.ok(checkedBonus > 0, 'the sweep actually exercised levels that carry BONUS specials');
+});
+test('generator test harness — the BONUS-as-walls invariant has teeth (review F4 negative case)', () => {
+  // A 1-cell corridor whose ONLY route from S to G passes through a BONUS cell at (1,0). At runtime
+  // that would force the bonus quiz to win — exactly the case the strengthened invariant must reject.
+  const L = { gridSize:3, startValue:5, target:5, maxMoves:6, quizSeed:1,
+    specials:[{ id:0, type:'bonus', x:1, y:0, offPath:false, pts:0 }],
+    layout:[['S','.','G'],['#','#','#'],['#','#','#']] };
+  assert.ok(solveLevel({ ...L, specials:[] }, { stopFirst:true }).solvable, 'baseline: the corridor solves when the bonus cell is plain floor (value-neutral)');
+  const lay = L.layout.map(r => r.slice()); lay[0][1] = '#';   // wall off the only BONUS coordinate
+  assert.equal(solveLevel({ ...L, layout:lay, specials:[] }, { stopFirst:true }).solvable, false,
+    'BONUS-as-walls severs the only route → a BONUS-required level is correctly flagged unsolvable');
 });
 
 /* ---------------- dictionaries ---------------- */

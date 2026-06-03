@@ -235,9 +235,11 @@ the first **mechanical special cells** (bonus/hint/teleport/flavor) and a real *
 system.
 
 Design pillars (unchanged from the quiz line): **forgiving** (wrong answers never punish),
-**generative** (questions from a deterministic seeded function), **bonus-not-required** (no special's
-points or *activation* gate the win or the star tier — though teleport is *path-required* by layout;
-see §B for the path-requirement vs star-tier distinction).
+**generative** (questions from a deterministic seeded function), **bonus-not-required** (no **BONUS**
+special's points or *activation* gates the win or the star tier). Specials split into two categories
+(see **Special taxonomy** in §B): **ROUTE** specials (teleport) are part of the solution space and
+may be required to solve; **BONUS** specials (mystery: point-bonus / hint / flavor) are off-path and
+never required. No special — ROUTE or BONUS — ever affects the (moves-only) star tier.
 
 ### A. Goal-cell quiz model (replaces hidden-target)
 
@@ -279,15 +281,51 @@ see §B for the path-requirement vs star-tier distinction).
 All specials are **gated by a quiz on entry** (same modal + category rules as the goal quiz). A level
 has **1–2 specials**.
 
-**Move-budget formula (formalized).** Let `solverPath.length` be the optimal specials-free solve
-length and `GENERATOR_SLACK` a small constant (≈ 3):
+**Special taxonomy (review F2).** Specials fall into two categories with different solvability
+invariants:
+
+- **ROUTE specials** — currently only **teleport** (alongside the static **walls** of the layout).
+  These are part of the solution space: the solver models the teleport jump, and a level **may** be
+  solvable *only* by using it (the optimal — sometimes the only — route runs through the teleport).
+  Teleport is on-path (D = 0) and quiz-gated like any special, but it is **not** an optional bonus you
+  can skip. (Confirmed empirically: ~2.5% of generated teleport levels are unsolvable without the jump
+  even though the board is wall-connected — teleport is required by the *value* puzzle, not by layout.)
+- **BONUS specials** — the **mystery** cells (**point-bonus / hint / flavor**), always placed
+  **off-path**. These are **never required**. **Canonical invariant:** *a winning route exists that
+  reaches the goal within `base_maxMoves` without ever stepping on any BONUS cell* (with ROUTE
+  specials kept in place). This is stronger than "solvable once BONUS effects are removed" — because
+  a route that merely *crosses* a BONUS cell would trigger its quiz at runtime, so the cell would
+  still gate the win. The generator enforces it by walling off every BONUS coordinate and re-solving
+  within budget (`bonusAvoidable`); candidates that fail are re-rolled (~0.2% of campaign levels).
+  BONUS specials exist solely for the optional detour-bonus trade-off below.
+
+The "winnable while ignoring specials" guarantee therefore applies to **BONUS specials only**. The
+binding solvability guarantee is the **bonus-free solve with teleport modeled**, not a fully
+specials-free solve. (Star tier is moves-only and unaffected by *either* category — see the
+**Star-tier rule** below.)
+
+**Move-budget formula (formalized).** Let `minMoves` be the optimal solve length, `params.slack`
+the per-mode slack (3 in every current band), and `GENERATOR_SLACK` a small floor constant (= 3):
 
 ```
-base_maxMoves = solverPath.length + GENERATOR_SLACK
+base_maxMoves = minMoves + max(params.slack, GENERATOR_SLACK, round(0.3 * minMoves))
 ```
 
-`base_maxMoves` is computed for the **specials-free optimal solve**, so **every level is always
-winnable while ignoring every special** — specials are never needed to finish within budget.
+`base_maxMoves` is computed from the optimal solve, so **every level is always winnable while
+ignoring the off-path (mystery) specials** — point-bonus, hint, and flavor cells are never needed
+to finish within budget.
+
+**Why the slack scales with `minMoves`.** A flat `minMoves + GENERATOR_SLACK` (the original
+formalization) is incompatible with the pre-existing **multi-path invariant** (`minSolutionPaths ≥ 2`
+for campaign, `≥ 3` for endless-hard). The *alternative* winning routes a multi-path level must
+offer are longer than the optimal route, and the gap grows **super-linearly with board size**: a
+larger grid has more operators to route around, so the second- and third-best solves drift further
+from optimal. A constant `+3` budget would exclude those alternatives, collapsing every level to a
+single route and failing the solution-count check. The `round(0.3 * minMoves)` term funds the
+alternatives so the multi-path guarantee holds at every board size, with `GENERATOR_SLACK` as the
+small-board floor. The detour-bonus math below is measured **relative to the optimal solve**, so the
+strategic trade-off is unchanged; a looser total budget only makes deep detours less punishing — a
+deliberate lean toward the forgiving, kid-facing design.
 
 **Detour-bonus.** Activating an **off-path** special grants **+2 `maxMoves`** at activation time.
 Reaching a special **D** cells off the solver path and rejoining it costs **2D** moves (out and
@@ -305,7 +343,8 @@ moves to activate, growing with depth. This is intentional** (design decision �
 the player chooses whether the reward (points, hint, flavor) is worth the move cost; a deeper special
 is a bigger gamble against both the move budget and the (moves-only) star tier. Teleport is **on-path** (D = 0), so it carries no detour cost. The
 generator funds detours **only** via this per-activation +2 — it does **not** inflate `base_maxMoves`
-to pre-cover specials, which is what keeps the specials-free solve the binding solvability guarantee.
+to pre-cover BONUS specials, which is what keeps the **bonus-free solve (teleport modeled)** the
+binding solvability guarantee.
 
 | # | Type | Marker / placement | Reward on activation |
 |---|---|---|---|
@@ -390,8 +429,9 @@ the implementer reconciles, keeping the key set identical across locales.)
 - **`level.specials`** — configured at generation time per the progression band (type, coordinates,
   teleport pairing, off-path distance).
 - **Generator** places specials and **ensures the `maxMoves` budget covers the worst-case detours**
-  (base = specials-free optimal solve; the per-activation +2 detour-bonus is granted at runtime, but
-  generation must still keep the level winnable without ever touching a special).
+  (base = bonus-free optimal solve with teleport modeled; the per-activation +2 detour-bonus is
+  granted at runtime, but generation must still keep the level winnable without ever touching a
+  **BONUS** special — ROUTE specials like teleport may be required).
 - **`isMoveBlocked`** — entry onto a special cell triggers a quiz **like the goal quiz** (defer the
   entry/activation until a correct answer; Esc cancels with no move).
 - **Remove** `gameState.targetRevealed` and the `"?"` goal-placeholder rendering; the goal renders
@@ -422,7 +462,9 @@ the implementer reconciles, keeping the key set identical across locales.)
 
 - **Unit:** quiz **category derivation** from level operators; **special-cell placement** per band
   (counts, on/off-path, teleport pairing); **detour budget** (`maxMoves` covers worst-case, level
-  still winnable ignoring all specials); **point-bonus rolls** (deterministic, within 50–150);
+  still winnable ignoring all **BONUS** specials — teleport/ROUTE specials kept); **BONUS-avoidable
+  invariant** (a goal route within `maxMoves` exists that never steps on a BONUS cell — bonus coords
+  walled off, not just floored); **point-bonus rolls** (deterministic, within 50–150);
   **hints-enabled migration** (tutorial-seen → hints-enabled=false, idempotent); **intro-seen
   idempotency** (each intro fires once, key persists).
 - **e2e:** goal-quiz on Campaign 4+ (and in Endless/Daily); each special type activation; **teleport

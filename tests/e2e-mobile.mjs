@@ -29,7 +29,7 @@ for(const ph of phones){
   const ctx = await b.newContext({ viewport: ph.viewport, deviceScaleFactor:3, isMobile:true, hasTouch:true });
   const p = await ctx.newPage();
   const errs=[]; p.on('pageerror',e=>errs.push(String(e))); p.on('console',m=>{ if(m.type()==='error') errs.push(m.text()); });
-  await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-name','M'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
+  await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-name','M'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-hints-enabled','0'); localStorage.setItem('bunnys-math-quest-intro-mystery-seen','1'); localStorage.setItem('bunnys-math-quest-intro-teleport-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
   await p.goto(URL);
   console.log(`\n=== ${ph.name} ===`);
 
@@ -55,39 +55,37 @@ for(const ph of phones){
   note(m.scrollW <= m.innerW + 1, `no horizontal overflow: scrollW ${m.scrollW} vs innerW ${m.innerW}`);
   note(m.icon.width >= 44 && m.icon.height >= 44, `corner icon is a >=44px touch target (${m.icon.width.toFixed(0)}x${m.icon.height.toFixed(0)})`);
 
-  // 3) play campaign level 8 via TAP-TO-MOVE on adjacent cells (touch-movement coverage). The
-  //     value-only shortest path may or may not cross the quiz cell (the quiz no longer gates the
-  //     win); if it does, solve it by tapping the correct option so play continues.
+  // 3) play campaign level 8 via TAP-TO-MOVE on adjacent cells (touch-movement coverage). Arriving at
+  //     the goal with value===target opens the goal quiz — solve it by tapping the correct option.
   const L1 = await p.evaluate(()=>{ const r={mode:'campaign',n:8}; const lv=getLevel(r); loadLevelRef(r); return lv; });
   for(const mc of bfsPath(L1)){
     await tapDir(p, mc);
     let guard=0;
-    while(await p.evaluate(()=>window.cqTest.quizOpen()) && guard++<8){
-      const ci = await p.evaluate(()=>window.cqTest.quizCorrectIndex());
-      await p.locator('#quizOptions .quizOpt').nth(ci).tap();   // real touch on the correct option
+    while(await p.evaluate(()=>window.cqTest.quizOpen()) && guard++<10){
+      if(await p.evaluate(()=>window.cqTest.quizMode()) === 'intro'){ await p.evaluate(()=>window.cqTest.introDismiss()); }
+      else { const ci = await p.evaluate(()=>window.cqTest.quizCorrectIndex()); await p.locator('#quizOptions .quizOpt').nth(ci).tap(); }
       await p.waitForTimeout(300);
     }
   }
   const r1 = await p.evaluate(()=>({cls:document.getElementById('overlay').className, fig:+document.getElementById('figureNum').textContent}));
   note(r1.cls.includes('win') && r1.fig===L1.target, `tap-to-move playthrough won (fig ${r1.fig}/${L1.target})`);
 
-  // 3b) touch quiz coverage (deterministic): a synthetic hidden-target quiz level. Tap into the quiz
-  //     cell to open the modal, solve it by tapping the correct option, and confirm the target is
-  //     revealed (the goal cell flips from "?" to the number).
-  await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:2, target:5, maxMoves:12, quizSeed:123,
-    layout:[['S','Q','+3','G'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']], quizzes:{ '1,0':{ required:true } } }));
-  const goalBefore = await p.evaluate(()=>cqTest.goalText());
-  await tapDir(p, 'R');   // tap toward the quiz cell → modal opens on touch
-  const quizOpened = await p.evaluate(()=>window.cqTest.quizOpen());
+  // 3b) touch goal-quiz coverage (deterministic): a synthetic level where stepping onto the goal with
+  //     the right value opens the quiz; tapping the correct option wins.
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:2, target:5, maxMoves:12, quizSeed:123, specials:[],
+    layout:[['S','+3','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']] }));
+  await tapDir(p, 'R');                       // S→+3 (value 5)
+  await tapDir(p, 'R');                       // step toward goal → goal quiz opens (deferred win)
+  const gq = await p.evaluate(()=>({ open:window.cqTest.quizOpen(), mode:window.cqTest.quizMode() }));
   let qguard=0;
   while(await p.evaluate(()=>window.cqTest.quizOpen()) && qguard++<8){
     const ci = await p.evaluate(()=>window.cqTest.quizCorrectIndex());
     await p.locator('#quizOptions .quizOpt').nth(ci).tap();
     await p.waitForTimeout(300);
   }
-  const afterQuiz = await p.evaluate(()=>({ revealed:window.cqTest.targetRevealed(), goal:window.cqTest.goalText() }));
-  note(quizOpened && afterQuiz.revealed===true && goalBefore==='?' && afterQuiz.goal==='5',
-    'quiz modal opened + solved by tapping an option on touch; target revealed ("?" → 5)');
+  const afterQuiz = await p.evaluate(()=>({ cls:document.getElementById('overlay').className }));
+  note(gq.open===true && gq.mode==='quiz' && afterQuiz.cls.includes('win'),
+    'goal quiz opened on touch entry and a correct tapped answer won the level');
 
   // 4) non-adjacent tap is ignored (no path-finding)
   const ignored = await p.evaluate(()=>{
@@ -117,6 +115,12 @@ for(const ph of phones){
       board.dispatchEvent(ev('touchmove',[bb],[bb]));
       board.dispatchEvent(ev('touchend',[],[bb]));
     }, mc);
+    let guard=0;   // handle the goal quiz (and any on-path special) that a swipe entry may open
+    while(await p.evaluate(()=>window.cqTest.quizOpen()) && guard++<10){
+      if(await p.evaluate(()=>window.cqTest.quizMode()) === 'intro'){ await p.evaluate(()=>window.cqTest.introDismiss()); }
+      else await p.evaluate(()=>window.cqTest.quizPickCorrect());
+      await p.waitForTimeout(300);
+    }
   }
   const r2 = await p.evaluate(()=>({cls:document.getElementById('overlay').className, fig:+document.getElementById('figureNum').textContent}));
   note(r2.cls.includes('win') && r2.fig===L2.target, `swipe playthrough won (fig ${r2.fig}/${L2.target})`);
@@ -212,7 +216,7 @@ for(const ph of phones){
   const ctx = await b.newContext({ viewport:{ width:320, height:568 }, deviceScaleFactor:2 });
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if(m.type()==='error') errs.push(m.text()); });
-  await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-name','M'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
+  await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-name','M'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-hints-enabled','0'); localStorage.setItem('bunnys-math-quest-intro-mystery-seen','1'); localStorage.setItem('bunnys-math-quest-intro-teleport-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
   await p.goto(httpURL);
   console.log('\n=== G1 split-bug regression (320x568, http) ===');
   await p.waitForFunction(()=> window.cqTest && cqTest.spriteLoaded && cqTest.spriteLoaded(), { timeout:5000 }).catch(()=>{});

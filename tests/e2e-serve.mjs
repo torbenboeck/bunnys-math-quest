@@ -12,6 +12,7 @@ const TYPES = { '.html':'text/html; charset=utf-8', '.nojekyll':'text/plain', '.
 
 function bfsPath(L){
   const N=L.gridSize, lay=L.layout, target=L.target, maxMoves=L.maxMoves;
+  const tele={}; for(const sp of (L.specials||[])){ if(sp.type==='teleport'){ tele[sp.x+','+sp.y]=[sp.x2,sp.y2]; tele[sp.x2+','+sp.y2]=[sp.x,sp.y]; } }
   const opRe=/^[+\-*/]\d+$/; let st,gl,nb=0; const bit={},inf={};
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=lay[y][x];if(c==='S')st={x,y};else if(c==='G')gl={x,y};else if(opRe.test(c)){bit[x+','+y]=nb;inf[x+','+y]={o:c[0],n:+c.slice(1)};nb++;}}
   const dirs=[['R',1,0],['L',-1,0],['U',0,-1],['D',0,1]];
@@ -21,9 +22,11 @@ function bfsPath(L){
     for(const[mc,dx,dy]of dirs){const nx=s.x+dx,ny=s.y+dy;if(nx<0||ny<0||nx>=N||ny>=N||lay[ny][nx]==='#')continue;
       const ck=nx+','+ny;const b=bit[ck];let nv=s.v,nm=s.m;
       if(b!==undefined&&(s.m&(1<<b))===0){const o=inf[ck].o,n=inf[ck].n;if(o==='/'&&s.v%n!==0)continue;nv=o==='+'?s.v+n:o==='-'?s.v-n:o==='*'?s.v*n:s.v/n;nm=s.m|(1<<b);}
-      if(nv>110||nv<-5)continue;if(nx===gl.x&&ny===gl.y&&nv!==target)continue;const key=nx+','+ny+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
-      const nd={x:nx,y:ny,v:nv,m:nm,mv:s.mv+1,par:s,mc};
-      if(nx===gl.x&&ny===gl.y&&nv===target){const seq=[];let p=nd;while(p.mc){seq.push(p.mc);p=p.par;}return seq.reverse();}
+      if(nv>110||nv<-5)continue;
+      let fx=nx,fy=ny; const tp=tele[ck]; if(tp){fx=tp[0];fy=tp[1];}
+      if(fx===gl.x&&fy===gl.y&&nv!==target)continue;const key=fx+','+fy+','+nv+','+nm;if(seen.has(key))continue;seen.add(key);
+      const nd={x:fx,y:fy,v:nv,m:nm,mv:s.mv+1,par:s,mc};
+      if(fx===gl.x&&fy===gl.y&&nv===target){const seq=[];let p=nd;while(p.mc){seq.push(p.mc);p=p.par;}return seq.reverse();}
       q.push(nd);}}
   return null;
 }
@@ -49,7 +52,7 @@ p.on('pageerror', e=>errs.push(String(e)));
 p.on('console', m=>{ if(m.type()==='error') errs.push(m.text()); });
 p.on('request', r=>{ if(!r.url().startsWith(base) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) external.push(r.url()); });
 
-await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-name','Served'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
+await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-name','Served'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-hints-enabled','0'); localStorage.setItem('bunnys-math-quest-intro-mystery-seen','1'); localStorage.setItem('bunnys-math-quest-intro-teleport-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
 let problems=0; const ok=(c,m)=>{ if(c) console.log('  ✓ '+m); else { problems++; console.log('  ✗ FAIL: '+m); } };
 
 await p.goto(base + '/index.html');
@@ -63,7 +66,15 @@ const menuOk = await p.evaluate(()=> typeof cqTest === 'object' && cqTest.screen
 ok(menuOk, 'menu screen renders when served over http');
 
 const L = await p.evaluate(()=>{ const r={mode:'campaign',n:5}; const lv=getLevel(r); loadLevelRef(r); return lv; });
-for(const mc of bfsPath(L)) await p.keyboard.press(KEY[mc]);
+for(const mc of bfsPath(L)){
+  await p.keyboard.press(KEY[mc]);
+  let g=0;   // iter 12: arriving at the goal (or a special) opens a modal — resolve it
+  while(await p.evaluate(()=>cqTest.quizOpen()) && g++<10){
+    if(await p.evaluate(()=>cqTest.quizMode()) === 'intro') await p.evaluate(()=>cqTest.introDismiss());
+    else await p.evaluate(()=>cqTest.quizPickCorrect());
+    await p.waitForTimeout(300);
+  }
+}
 const won = await p.evaluate(()=>({ cls:document.getElementById('overlay').className, fig:+document.getElementById('figureNum').textContent }));
 ok(won.cls.includes('win') && won.fig===L.target, 'a level plays to a win over http');
 ok(errs.length===0, 'no page errors' + (errs.length?': '+errs.join('; '):''));
