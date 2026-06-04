@@ -65,6 +65,10 @@
 | ui.scoreQuiz | Quiz bonus |
 | tutorial.hintsOn | Hide intro |
 | tutorial.hintsOff | Show intro next time |
+| toast.points | +{n} points |
+| toast.hint | Hint! The fastest path lights up. |
+| toast.extraMoves | +{n} moves |
+| toast.flavor | New look! |
 | intro.mystery.title | Mystery cells |
 | intro.mystery.body | Cells with a ? hide a bonus. Tap to open — but you must answer a math question first. |
 | intro.teleport.title | Teleporter |

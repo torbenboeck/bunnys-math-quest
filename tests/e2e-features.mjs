@@ -593,6 +593,7 @@ function bfsPath(L){
   // campaign level 1: S(0,0) +3(1,0) G(2,0), start 2 → +3 = 5 = target. Win in 2 moves (a tight early solve).
   const win = await p.evaluate(()=>{
     cqTest.resetCampaign(); cqTest.startCampaign(1);
+    cqTest.tutorialSkipAll();   // 12.1 #1: restart now replays the tutorial once; dismiss it for this scoring test
     cqTest.move('R'); cqTest.move('R');
     return { status:gameState.status, session:cqTest.sessionScore(), last:cqTest.lastScore(),
       hud:cqTest.hudScoreText(), stars:cqTest.overlayStars() };
@@ -766,6 +767,69 @@ function bfsPath(L){
   // authoritative medal. (overlayStars() textContent always holds 3 ★ glyphs — filled + dimmed — so a
   // glyph count cannot distinguish the tier; assert the numeric star value instead.)
   ok(won.last && won.last.stars===2, `star tier from the BASE budget (4/6 → 2 stars), not the inflated 4/8 → 3 (got ${won.last && won.last.stars})`);
+  await ctx.close();
+}
+
+/* ---------- 27. special activation gives visible feedback: toast + moves bump (12.1 #4) ---------- */
+{
+  console.log('\n[27] special activation: reward toast + moves-counter bump (12.1 #4)');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  async function solve(){ let g=0; while(await p.evaluate(()=>cqTest.quizOpen()) && g++<6){ if(await p.evaluate(()=>cqTest.quizMode())==='intro') await p.evaluate(()=>cqTest.introDismiss()); else await p.evaluate(()=>cqTest.quizPickCorrect()); await p.waitForTimeout(280); } }
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:5, target:5, maxMoves:10, quizSeed:1, specials:[{ id:0, type:'hint', x:0, y:1, offPath:true, dist:1, pts:30 }],
+    layout:[['S','.','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']] }));
+  const mm0 = await p.evaluate(()=>cqTest.maxMoves());
+  await p.evaluate(()=>cqTest.move('D'));   // (0,1) off-path hint → intro/quiz
+  await solve();                             // activate
+  const fb = await p.evaluate(()=>({ toast:cqTest.toastText(), bumped:cqTest.movesBumped(), mm:cqTest.maxMoves(), glow:cqTest.hintGlowCount() }));
+  ok(fb.toast.length>0, `activation shows a reward toast instead of a silent check-mark (got "${fb.toast}")`);
+  ok(fb.mm===mm0+2 && /2/.test(fb.toast), `toast announces the +2 budget; lose budget grew to ${fb.mm}`);
+  ok(fb.bumped===true, 'the moves counter pulses (bump) on the +2 grant');
+  ok(fb.glow>0, 'the hint still glows the optimal path');
+  await ctx.close();
+}
+
+/* ---------- 28. "Begynd forfra" replays the intro tutorial once (12.1 #1) ---------- */
+{
+  console.log('\n[28] restart replays the tutorial once, hints preference untouched (12.1 #1)');
+  const { ctx, p } = await fresh(()=>{ localStorage.setItem('bunnys-math-quest-name','Bo'); localStorage.setItem('bunnys-math-quest-hints-enabled','0'); });
+  await p.waitForTimeout(80);
+  ok(await p.evaluate(()=>cqTest.hintsEnabled())===false, 'returning user starts with hints OFF');
+  await p.evaluate(()=>cqTest.startCampaign(1, true));
+  ok(await p.evaluate(()=>cqTest.tutorialOpen())===false, 'a fresh L1 with hints OFF does NOT show the tutorial');
+  await p.evaluate(()=>cqTest.resetCampaign());                 // "Begynd forfra"
+  await p.evaluate(()=>cqTest.startCampaign(1, true));
+  ok(await p.evaluate(()=>cqTest.tutorialOpen())===true, 'after restart, L1 replays the tutorial (despite hints OFF)');
+  ok(await p.evaluate(()=>cqTest.hintsEnabled())===false, 'restart did NOT flip the hints preference');
+  await p.evaluate(()=>{ cqTest.tutorialSkipAll(); cqTest.startCampaign(1, true); });
+  ok(await p.evaluate(()=>cqTest.tutorialOpen())===false, 'single-fire: the next fresh L1 stays quiet');
+  await ctx.close();
+}
+
+/* ---------- 29. goal quiz re-seeds per entry: quizBase advances each replay (12.1 #5) ---------- */
+{
+  console.log('\n[29] goal quiz re-seeds per entry (12.1 #5)');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  const b0 = await p.evaluate(()=>{ cqTest.startCampaign(7, true); return cqTest.quizBase(); });
+  const b1 = await p.evaluate(()=>{ cqTest.startCampaign(7, true); return cqTest.quizBase(); });
+  ok(b1===b0+1, `re-entering campaign 7 advances the per-level quiz base (${b0} → ${b1})`);
+  await ctx.close();
+}
+
+/* ---------- 30. quiz re-seed counter is keyed per daily DATE, not the stale solved-date (12.1 #5) ---------- */
+{
+  console.log('\n[30] daily quiz re-seed keyed by ref.date, isolated per date (12.1 #5)');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  const k = await p.evaluate(()=>{
+    cqTest.loadDaily('2026-06-10'); const a0 = cqTest.quizBase();
+    cqTest.loadDaily('2026-06-10'); const a1 = cqTest.quizBase();
+    cqTest.loadDaily('2026-06-11'); const b0 = cqTest.quizBase();
+    return { a0, a1, b0 };
+  });
+  ok(k.a0===0 && k.a1===1, `re-entering the same daily date advances its own counter (${k.a0}→${k.a1})`);
+  ok(k.b0===0, `a different daily date has an independent counter — not shared via stale daily.date (got ${k.b0})`);
   await ctx.close();
 }
 

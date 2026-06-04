@@ -482,6 +482,13 @@ the implementer reconciles, keeping the key set identical across locales.)
 - **Skinning** flavor cells (need alt-color bunny sprite assets).
 - **Characters** flavor cells (need NPC sprite assets).
 - **Per-flavor first-time intros** (same pattern as the mystery + teleport intros in §D2).
+- **Earlier specials cadence (playtest signal from 3.8.1).** Per §C, the first special cell appears at
+  campaign level 10 (flavor), so the first-encounter mechanic intros aren't seen until level 10
+  (teleport not until 16). The per-type intro trigger is correct (first-encounter, verified) — this is
+  purely a *cadence* question: to a new player the early levels read as a long featureless stretch.
+  Candidate for iter-13: introduce a first special earlier (e.g. a sparse flavor/bonus in the 4–9
+  band) so mechanics surface sooner. **Do not fix the numbers now** — tune against a real playtest
+  reaction (Frida on 3.8.1), not adult evaluation.
 
 ## CI: skip e2e for docs-only PRs via path-filters (backlog)
 

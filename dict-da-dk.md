@@ -65,6 +65,10 @@
 | ui.scoreQuiz | Quiz-bonus |
 | tutorial.hintsOn | Skjul introduktion |
 | tutorial.hintsOff | Vis introduktion næste gang |
+| toast.points | +{n} point |
+| toast.hint | Tip! Den hurtigste vej lyser op. |
+| toast.extraMoves | +{n} træk |
+| toast.flavor | Nyt tema! |
 | intro.mystery.title | Hemmelige felter |
 | intro.mystery.body | Felter med ? gemmer en bonus. Tryk for at åbne — du skal svare på et matematik-spørgsmål først. |
 | intro.teleport.title | Teleporter |

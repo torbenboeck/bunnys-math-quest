@@ -175,6 +175,18 @@
     color:#ffe46b; font-weight:800; font-size:calc(var(--cell)*.34); text-shadow:0 1px 2px rgba(0,0,0,.5);
     animation:floatPts .9s ease-out forwards; }
   @keyframes floatPts{ 0%{ opacity:0; transform:translateY(6px) scale(.8); } 30%{ opacity:1; } 100%{ opacity:0; transform:translateY(-22px) scale(1.1); } }
+  /* 12.1 #4: reward toast for special-cell activation — sits over the board, below the win/lose overlay */
+  .toast{ position:absolute; left:50%; top:12%; transform:translateX(-50%) translateY(-6px); z-index:8;
+    max-width:88%; padding:8px 14px; border-radius:12px; pointer-events:none; opacity:0;
+    background:rgba(30,30,46,.94); color:#f0eafc; font-weight:700; font-size:clamp(12px,3vmin,16px);
+    text-align:center; box-shadow:0 4px 16px rgba(0,0,0,.45), inset 0 0 0 1px rgba(180,150,255,.3); }
+  .toast.show{ animation:toastPop 1.8s ease-out forwards; }
+  @keyframes toastPop{ 0%{ opacity:0; transform:translateX(-50%) translateY(-6px) scale(.9); }
+    12%{ opacity:1; transform:translateX(-50%) translateY(0) scale(1); }
+    82%{ opacity:1; transform:translateX(-50%) translateY(0) scale(1); }
+    100%{ opacity:0; transform:translateX(-50%) translateY(-6px) scale(.98); } }
+  #hudMoves.bump .moves-value{ display:inline-block; animation:movesBump .5s cubic-bezier(0.34,1.56,0.64,1); color:#7ad28c; }
+  @keyframes movesBump{ 0%{ transform:scale(1); } 45%{ transform:scale(1.35); } 100%{ transform:scale(1); } }
   /* background-flavor: a calm theme swap on the board for the rest of the level */
   #board.theme-forest{ background:#16271a; }
   #board.theme-meadow{ background:#21341c; }
@@ -493,6 +505,8 @@
       </div>
       <!-- G2: floating running-total badge; moved into #board (sibling of #figure) at buildBoard, positioned by JS -->
       <div id="bunnyScore" class="bunny-score-badge">0</div>
+      <!-- 12.1 #4: reward toast for special-cell activation (hint / +2 moves / points) -->
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
       <div id="overlay">
         <div id="overlayPanel" role="button" tabindex="0">
           <div id="overlayBrand">Bunny's Math Quest</div>
@@ -554,9 +568,9 @@
 
 /* ===== embedded dictionaries (content-identical with dict-*.md) ===== */
 const INLINE_DICTS = {
-  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","ui.score":"POINT","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Færre træk","ui.scoreStreakBonus":"Stime-bonus","ui.scoreTotal":"I alt","ui.newBest":"Ny rekord!","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.result":"Dit tal står på skiltet over kaninen og følger med, når du hopper. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.score":"Vind for at samle point. Færre træk og hurtige løsninger giver bonus og flere stjerner ★","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne","quiz.title":"Quiz","quiz.prompt":"Hvad er {q}?","quiz.cancel":"Luk","ui.scoreQuiz":"Quiz-bonus","tutorial.hintsOn":"Skjul introduktion","tutorial.hintsOff":"Vis introduktion næste gang","intro.mystery.title":"Hemmelige felter","intro.mystery.body":"Felter med ? gemmer en bonus. Tryk for at åbne — du skal svare på et matematik-spørgsmål først.","intro.teleport.title":"Teleporter","intro.teleport.body":"Teleporteren flytter dig over til sin parring — nogle gange er det den hurtigste vej til det rigtige tal! Du skal stadig svare på et matematik-spørgsmål først.","intro.dismiss":"OK"} },
-  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","ui.score":"SCORE","ui.scoreBase":"Base","ui.scoreFewerMoves":"Fewer moves","ui.scoreStreakBonus":"Streak bonus","ui.scoreTotal":"Total","ui.newBest":"New best!","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.score":"Win to earn points. Fewer moves and quick solves earn bonuses and more stars ★","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replayConfirm":"Intro will show next time you start the Campaign","quiz.title":"Quiz","quiz.prompt":"What is {q}?","quiz.cancel":"Close","ui.scoreQuiz":"Quiz bonus","tutorial.hintsOn":"Hide intro","tutorial.hintsOff":"Show intro next time","intro.mystery.title":"Mystery cells","intro.mystery.body":"Cells with a ? hide a bonus. Tap to open — but you must answer a math question first.","intro.teleport.title":"Teleporter","intro.teleport.body":"The teleporter sends you to its pair — sometimes that's the fastest route to the right number! You still have to answer a math question first.","intro.dismiss":"OK"} },
-  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Ebenen","ui.modeDaily":"Heutige Ebene","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","ui.score":"PUNKTE","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Weniger Züge","ui.scoreStreakBonus":"Serien-Bonus","ui.scoreTotal":"Gesamt","ui.newBest":"Neuer Rekord!","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.result":"Deine Zahl steht auf dem Schild über dem Hasen und folgt dir beim Hüpfen. Tritt auf die gelben Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.score":"Gewinne, um Punkte zu sammeln. Weniger Züge und schnelle Lösungen bringen Boni und mehr Sterne ★","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt","quiz.title":"Quiz","quiz.prompt":"Was ist {q}?","quiz.cancel":"Schließen","ui.scoreQuiz":"Quiz-Bonus","tutorial.hintsOn":"Anleitung ausblenden","tutorial.hintsOff":"Anleitung nächstes Mal zeigen","intro.mystery.title":"Geheime Felder","intro.mystery.body":"Felder mit ? verbergen einen Bonus. Tippe zum Öffnen — aber du musst zuerst eine Matheaufgabe lösen.","intro.teleport.title":"Teleporter","intro.teleport.body":"Der Teleporter versetzt dich zu seinem Paar — manchmal ist das der schnellste Weg zur richtigen Zahl! Du musst trotzdem zuerst eine Matheaufgabe lösen.","intro.dismiss":"OK"} }
+  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","ui.score":"POINT","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Færre træk","ui.scoreStreakBonus":"Stime-bonus","ui.scoreTotal":"I alt","ui.newBest":"Ny rekord!","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.result":"Dit tal står på skiltet over kaninen og følger med, når du hopper. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.score":"Vind for at samle point. Færre træk og hurtige løsninger giver bonus og flere stjerner ★","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne","quiz.title":"Quiz","quiz.prompt":"Hvad er {q}?","quiz.cancel":"Luk","ui.scoreQuiz":"Quiz-bonus","tutorial.hintsOn":"Skjul introduktion","tutorial.hintsOff":"Vis introduktion næste gang","toast.points":"+{n} point","toast.hint":"Tip! Den hurtigste vej lyser op.","toast.extraMoves":"+{n} træk","toast.flavor":"Nyt tema!","intro.mystery.title":"Hemmelige felter","intro.mystery.body":"Felter med ? gemmer en bonus. Tryk for at åbne — du skal svare på et matematik-spørgsmål først.","intro.teleport.title":"Teleporter","intro.teleport.body":"Teleporteren flytter dig over til sin parring — nogle gange er det den hurtigste vej til det rigtige tal! Du skal stadig svare på et matematik-spørgsmål først.","intro.dismiss":"OK"} },
+  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","ui.score":"SCORE","ui.scoreBase":"Base","ui.scoreFewerMoves":"Fewer moves","ui.scoreStreakBonus":"Streak bonus","ui.scoreTotal":"Total","ui.newBest":"New best!","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.score":"Win to earn points. Fewer moves and quick solves earn bonuses and more stars ★","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replayConfirm":"Intro will show next time you start the Campaign","quiz.title":"Quiz","quiz.prompt":"What is {q}?","quiz.cancel":"Close","ui.scoreQuiz":"Quiz bonus","tutorial.hintsOn":"Hide intro","tutorial.hintsOff":"Show intro next time","toast.points":"+{n} points","toast.hint":"Hint! The fastest path lights up.","toast.extraMoves":"+{n} moves","toast.flavor":"New look!","intro.mystery.title":"Mystery cells","intro.mystery.body":"Cells with a ? hide a bonus. Tap to open — but you must answer a math question first.","intro.teleport.title":"Teleporter","intro.teleport.body":"The teleporter sends you to its pair — sometimes that's the fastest route to the right number! You still have to answer a math question first.","intro.dismiss":"OK"} },
+  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Ebenen","ui.modeDaily":"Heutige Ebene","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","ui.score":"PUNKTE","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Weniger Züge","ui.scoreStreakBonus":"Serien-Bonus","ui.scoreTotal":"Gesamt","ui.newBest":"Neuer Rekord!","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.result":"Deine Zahl steht auf dem Schild über dem Hasen und folgt dir beim Hüpfen. Tritt auf die gelben Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.score":"Gewinne, um Punkte zu sammeln. Weniger Züge und schnelle Lösungen bringen Boni und mehr Sterne ★","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt","quiz.title":"Quiz","quiz.prompt":"Was ist {q}?","quiz.cancel":"Schließen","ui.scoreQuiz":"Quiz-Bonus","tutorial.hintsOn":"Anleitung ausblenden","tutorial.hintsOff":"Anleitung nächstes Mal zeigen","toast.points":"+{n} Punkte","toast.hint":"Tipp! Der schnellste Weg leuchtet auf.","toast.extraMoves":"+{n} Züge","toast.flavor":"Neues Thema!","intro.mystery.title":"Geheime Felder","intro.mystery.body":"Felder mit ? verbergen einen Bonus. Tippe zum Öffnen — aber du musst zuerst eine Matheaufgabe lösen.","intro.teleport.title":"Teleporter","intro.teleport.body":"Der Teleporter versetzt dich zu seinem Paar — manchmal ist das der schnellste Weg zur richtigen Zahl! Du musst trotzdem zuerst eine Matheaufgabe lösen.","intro.dismiss":"OK"} }
 };
 
 /* ===== engine: BFS solver + seeded procedural generator (shared) ===== */
@@ -853,9 +867,24 @@ function generateCore(params, seed){
     // cross one; reject and re-roll those (~0.2% of campaign levels). ROUTE specials (teleport) may be
     // required, so they stay in place for this probe.
     if(!bonusAvoidable(level)) continue;
+    if(!requiresOperator(level)) continue;   // 12.1 #2: reject levels winnable without any operator
     return level;
   }
   return fallbackLevel(params, seed);
+}
+// True iff EVERY winning route activates at least one operator — i.e. no operator-avoiding route
+// reaches the goal with the target value within maxMoves. Stepping on an operator always activates it,
+// so we model operator cells as walls and re-solve; if the goal is still reachable with value===target
+// (only possible when startValue===target), a zero-operator win exists and the level is degenerate.
+// ROUTE specials (teleport) are kept modeled — a teleport-only shortcut to the goal is still a
+// zero-operator win and must be rejected too.
+function requiresOperator(level){
+  const opRe=/^[+\-*/]\d+$/; const N=level.gridSize;
+  const lay=level.layout.map(r=>r.slice());
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++) if(opRe.test(lay[y][x])) lay[y][x]="#";
+  const probe={gridSize:N, layout:lay, startValue:level.startValue, target:level.target,
+    maxMoves:level.maxMoves, specials:(level.specials||[]).filter(s=>s.type==="teleport"), quizSeed:level.quizSeed};
+  return !solveLevel(probe, {stopFirst:true}).solvable;
 }
 // True iff a winning route reaches the goal within maxMoves WITHOUT stepping on any BONUS (mystery)
 // cell — those coordinates are walled off so the solver cannot pass through them; ROUTE specials
@@ -1080,18 +1109,25 @@ const VERSION_KEY = "bunnys-math-quest-version";
 const HINTS_KEY = "bunnys-math-quest-hints-enabled";          // D1 toggle (default true)
 const INTRO_MYSTERY_KEY = "bunnys-math-quest-intro-mystery-seen";
 const INTRO_TELEPORT_KEY = "bunnys-math-quest-intro-teleport-seen";
+const QUIZ_ATTEMPTS_KEY = "bunnys-math-quest-quiz-attempts";   // 12.1 #5: per-level entry counter so a
+                                                              // replayed level shows a fresh equation
 const DEFAULT_LANG = "da-DK";
 
 let locale = DEFAULT_LANG;
 let playerName = "";
 let progress = { campaignSalt: 1, campaignReached: 1, campaignCurrent: 1, completedLevels: [], endlessDiff: "easy" };
 let daily = { date: "", streak: 0 };
+let quizAttempts = {};   // 12.1 #5: { levelKey -> times entered }; advances the quiz seed per replay
 let lastPlayed = null;            // { mode, n? , diff?, date? }
 const levelCache = new Map();
 let highscores = {};   // A1: scoreLevelId(ref) -> { score, stars }; persisted under HIGHSCORE_KEY (drives picker medals, A6)
 
 let screen = "menu";              // "menu" | "game"
 let pickerOpen = false, nameOpen = false;
+// 12.1 #1: single-fire flag — "Begynd forfra" (restartCampaign) requests the L1 tutorial to replay
+// once on the next fresh campaign-level-1 start, regardless of the hints toggle. In-memory only
+// (a deliberate restart is a session action); the hints preference and intro-seen keys are untouched.
+let replayTutorialOnce = false;
 
 let CELL = 80, GAP = 6;
 const BUNNY_SCORE_Y_NUDGE = 0.12;   // A3.5/A3.6: dip the balloon's string this fraction of a cell into the bunny's cell (tuned visually)
@@ -1113,7 +1149,7 @@ const gameState = {
   // specials are quiz-gated on entry. quizMode is "quiz" (a question) or "intro" (info-only modal).
   // quizBonus accumulates special points (folds into the win total). specials = runtime clone of
   // level.specials (with `completed`); specialMap indexes every special cell (both teleport endpoints).
-  quizBonus: 0, quizOpen: false, quizMode: "quiz", quizAction: null, quizAttempt: 0, quizQuestion: null, quizTimer: null,
+  quizBonus: 0, quizOpen: false, quizMode: "quiz", quizAction: null, quizAttempt: 0, quizBase: 0, quizQuestion: null, quizTimer: null,
   specials: [], specialMap: {}, hintTimer: null
 };
 function detectDevice(){
@@ -1144,6 +1180,7 @@ const elHudTop = document.getElementById("hudTop");
 const elHudScore = document.getElementById("hudScore");       // A2: points-score HUD row
 const elBunnyScore = document.getElementById("bunnyScore");   // G2: floating running-total badge
 const elHudMoves = document.getElementById("hudMoves");
+const elToast = document.getElementById("toast");   // 12.1 #4: special-activation reward toast
 const elBackIcon = document.getElementById("backIcon");
 const elRestartIcon = document.getElementById("restartIcon");
 // menu cards
@@ -1229,11 +1266,21 @@ function loadAll(){
     const h = JSON.parse(localStorage.getItem(HIGHSCORE_KEY));   // A1: per-level best { id: {score, stars} }
     if(h && typeof h === "object") highscores = h;
   }catch(e){}
+  try{
+    const qa = JSON.parse(localStorage.getItem(QUIZ_ATTEMPTS_KEY));   // 12.1 #5: per-level entry counts
+    if(qa && typeof qa === "object") quizAttempts = qa;
+  }catch(e){}
 }
 function newSalt(){ return ((Math.random() * 4294967296) >>> 0) || 1; }
 function saveProgress(){ try{ localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); }catch(e){} }
 function saveDaily(){ try{ localStorage.setItem(DAILY_KEY, JSON.stringify(daily)); }catch(e){} }
 function saveHighscores(){ try{ localStorage.setItem(HIGHSCORE_KEY, JSON.stringify(highscores)); }catch(e){} }
+function saveQuizAttempts(){ try{ localStorage.setItem(QUIZ_ATTEMPTS_KEY, JSON.stringify(quizAttempts)); }catch(e){} }
+// 12.1 #5: deterministic-per-(level, attempt) quiz. Each level ENTRY advances a persisted per-level
+// counter; the quiz seed mixes it in (renderQuiz), so replaying a level — or retrying after a wrong
+// answer — shows a fresh equation instead of the same one every time. Returns the base for this entry.
+function quizKey(ref){ return ref.mode === "campaign" ? "c" + ref.n : ref.mode === "endless" ? "e" + (ref.diff || "") : ref.mode === "daily" ? "d" + (ref.date || "") : "t"; }
+function nextQuizBase(ref){ const k = quizKey(ref); const base = quizAttempts[k] | 0; quizAttempts[k] = base + 1; saveQuizAttempts(); return base; }
 // A1: per-level best, keyed by mode. Campaign keys ("c"+n) drive the picker medals (A6).
 function scoreLevelId(ref){
   if(!ref) return "x";
@@ -1713,6 +1760,7 @@ function loadLevelRef(ref, fresh){
   const lvl = cloneLevel(getLevel(ref));
   gameState.ref = ref;
   gameState.level = lvl;
+  gameState.quizBase = nextQuizBase(ref);   // 12.1 #5: advance the per-level quiz seed for this entry
   gameState.baseMaxMoves = lvl.maxMoves | 0;   // F3: capture the generated budget before any off-path
                                                // detour bonus mutates lvl.maxMoves; scoring uses this base.
   gameState.value = lvl.startValue;
@@ -1767,6 +1815,7 @@ function startMode(mode, arg){
   else if(mode === "continue") continueLast();
 }
 function restartCampaign(){
+  replayTutorialOnce = true;   // 12.1 #1: replay the intro tutorial once on the next fresh L1 start
   progress.campaignSalt = newSalt();
   progress.completedLevels = [];
   progress.campaignReached = 1;
@@ -1898,16 +1947,35 @@ function activateSpecial(sp, firstTime){
   if(firstTime){
     sp.completed = true;
     gameState.quizBonus = (gameState.quizBonus | 0) + (sp.pts | 0);
-    if(sp.offPath) gameState.level.maxMoves += DETOUR_BONUS_MOVES;   // +2 detour-bonus per off-path activation
-    if(sp.type === "hint") showHint();
-    else if(sp.type === "flavor") applyFlavor(sp.variant);
-    else if(sp.type === "bonus") floatPoints(sp.pts);
+    // 12.1 #4: every activation now gives VISIBLE feedback (was a silent check-mark). Build a reward
+    // toast and bump the moves counter so the hint / +2 budget / points are actually noticed.
+    const parts = [];
+    if(sp.offPath){ gameState.level.maxMoves += DETOUR_BONUS_MOVES; bumpMoves(); parts.push(t("toast.extraMoves").replace("{n}", DETOUR_BONUS_MOVES)); }
+    if(sp.type === "hint"){ showHint(); parts.push(t("toast.hint")); }
+    else if(sp.type === "flavor"){ applyFlavor(sp.variant); parts.push(t("toast.flavor")); }
+    else if(sp.type === "bonus"){ floatPoints(sp.pts); }
+    if((sp.pts | 0) > 0) parts.push(t("toast.points").replace("{n}", sp.pts | 0));
+    if(parts.length) showToast(parts.join("  ·  "));
   }
   if(sp.type === "teleport"){
     const atFirst = gameState.px === sp.x && gameState.py === sp.y;
     gameState.px = atFirst ? sp.x2 : sp.x;
     gameState.py = atFirst ? sp.y2 : sp.y;
   }
+}
+// 12.1 #4: transient reward toast over the board (auto-hides via the CSS animation).
+function showToast(msg){
+  if(!elToast || !msg) return;
+  elToast.textContent = msg;
+  elToast.classList.remove("show"); void elToast.offsetWidth;   // restart the pop animation
+  elToast.classList.add("show");
+}
+// 12.1 #4: pulse the moves counter so a +2 budget grant reads as a real, visible reward.
+function bumpMoves(){
+  if(!elHudMoves) return;
+  elHudMoves.classList.remove("bump"); void elHudMoves.offsetWidth;
+  elHudMoves.classList.add("bump");
+  setTimeout(() => { if(elHudMoves) elHudMoves.classList.remove("bump"); }, 600);
 }
 // First encounter of a mechanic shows its intro modal, then the quiz; afterwards the quiz directly.
 function beginSpecialEntry(sp, nx, ny, dir){
@@ -2003,7 +2071,10 @@ function renderQuiz(){
   const a = gameState.quizAction;
   const seed = (gameState.level.quizSeed >>> 0) || 0;
   // category from the level's operators; difficulty by mode; answer pinned to the level target.
-  const q = genQuizQuestion(a.kind + ":" + a.x + "," + a.y, gameState.quizAttempt, quizDifficulty(gameState.ref), quizCategory(gameState.level), gameState.level.target, seed);
+  // 12.1 #5: attemptNumber = per-level entry base (advances each replay) + within-session wrong-answer
+  // count, so a replayed level and a retried question both surface a fresh equation.
+  const attemptNumber = (gameState.quizBase | 0) + gameState.quizAttempt;
+  const q = genQuizQuestion(a.kind + ":" + a.x + "," + a.y, attemptNumber, quizDifficulty(gameState.ref), quizCategory(gameState.level), gameState.level.target, seed);
   gameState.quizQuestion = q;
   elQuizTag.textContent = t("quiz.title");
   elQuizPrompt.textContent = t("quiz.prompt").replace("{q}", q.text);
@@ -2307,7 +2378,9 @@ function tutorialSkipAll(){ hideTutorial(); }
 // the off switch; the tutorial no longer self-marks "seen" (that key now only feeds the one-time
 // migration in migrateLocalStorage).
 function maybeShowTutorial(ref, fresh){
-  if(fresh && ref && ref.mode === "campaign" && ref.n === 1 && hintsEnabled()) showTutorial();
+  if(!(fresh && ref && ref.mode === "campaign" && ref.n === 1)) return;
+  const forced = replayTutorialOnce; replayTutorialOnce = false;   // 12.1 #1: single-fire, cleared on read
+  if(hintsEnabled() || forced) showTutorial();
 }
 elTutorBubbleNext.addEventListener("click", tutorialAdvance);
 elTutorBubbleSkip.addEventListener("click", tutorialSkipAll);
@@ -2441,6 +2514,11 @@ window.cqTest = {
   introSeen(which){ return introSeen(which === "teleport" ? INTRO_TELEPORT_KEY : INTRO_MYSTERY_KEY); },
   clearIntros(){ try{ localStorage.removeItem(INTRO_MYSTERY_KEY); localStorage.removeItem(INTRO_TELEPORT_KEY); }catch(e){} },
   maxMoves(){ return gameState.level ? gameState.level.maxMoves | 0 : 0; },
+  baseMaxMoves(){ return gameState.baseMaxMoves | 0; },                                   // 12.1 #4
+  toastText(){ return elToast && elToast.classList.contains("show") ? elToast.textContent : ""; },   // 12.1 #4
+  movesBumped(){ return !!(elHudMoves && elHudMoves.classList.contains("bump")); },        // 12.1 #4
+  quizBase(){ return gameState.quizBase | 0; },                                            // 12.1 #5
+  loadDaily(date){ loadLevelRef({ mode: "daily", date }); },                               // 12.1 #5 (daily key test)
   progress(){ return progress; },
   daily(){ return daily; }
 };

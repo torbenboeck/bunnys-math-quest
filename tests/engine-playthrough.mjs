@@ -67,6 +67,17 @@ function checkLevel(label, L, params){
     const bp = bfsPath(bonusFree);
     if(!bp || bp.length > L.maxMoves) return `no BONUS-avoiding route within maxMoves ${L.maxMoves} — bonus must never be required`;
   }
+  // 12.1 #2: every level must REQUIRE at least one operator — no operator-avoiding winning route may
+  // exist within maxMoves. Stepping on an operator always activates it, so model operators as walls
+  // and re-solve; a solve there means the goal is reachable with value===target without changing the
+  // value (only possible when startValue===target) — a degenerate "win without math" level.
+  {
+    const opRe = /^[+\-*/]\d+$/;
+    const lay = L.layout.map(r => r.slice());
+    for(let y = 0; y < lay.length; y++) for(let x = 0; x < lay[y].length; x++) if(opRe.test(lay[y][x])) lay[y][x] = '#';
+    const opFree = { ...L, layout: lay, specials: (L.specials || []).filter(s => s.type === 'teleport') };
+    if(solveLevel(opFree, { stopFirst: true }).solvable) return `winnable without activating any operator (an operator-avoiding route reaches the goal within maxMoves) — start=${L.startValue} target=${L.target}`;
+  }
   return null;
 }
 

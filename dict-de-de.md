@@ -65,6 +65,10 @@
 | ui.scoreQuiz | Quiz-Bonus |
 | tutorial.hintsOn | Anleitung ausblenden |
 | tutorial.hintsOff | Anleitung nächstes Mal zeigen |
+| toast.points | +{n} Punkte |
+| toast.hint | Tipp! Der schnellste Weg leuchtet auf. |
+| toast.extraMoves | +{n} Züge |
+| toast.flavor | Neues Thema! |
 | intro.mystery.title | Geheime Felder |
 | intro.mystery.body | Felder mit ? verbergen einen Bonus. Tippe zum Öffnen — aber du musst zuerst eine Matheaufgabe lösen. |
 | intro.teleport.title | Teleporter |

@@ -198,6 +198,43 @@ test('generator test harness — the BONUS-as-walls invariant has teeth (review 
   assert.equal(solveLevel({ ...L, layout:lay, specials:[] }, { stopFirst:true }).solvable, false,
     'BONUS-as-walls severs the only route → a BONUS-required level is correctly flagged unsolvable');
 });
+test('generator — every campaign level requires >=1 operator activation (12.1 #2)', () => {
+  // No operator-avoiding winning route may exist: model operator cells as walls and assert the goal is
+  // NOT reachable with value===target (which would mean a zero-operator win, i.e. start===target plus a
+  // route around all operators). ROUTE specials (teleport) kept.
+  const opRe = /^[+\-*/]\d+$/;
+  function opFreeWinnable(L){
+    const N = L.gridSize, lay = L.layout.map(r => r.slice());
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++) if(opRe.test(lay[y][x])) lay[y][x] = '#';
+    return solveLevel({ ...L, layout:lay, specials:(L.specials||[]).filter(s => s.type==='teleport') }, { stopFirst:true }).solvable;
+  }
+  for(const salt of [1, 2, 3, 12345]) for(let n=1;n<=CAMPAIGN_LEN;n++){
+    const L = genCampaignLevel(n, salt);
+    assert.ok(!opFreeWinnable(L), `campaign ${n} (salt ${salt}) winnable without an operator (start=${L.startValue} target=${L.target})`);
+  }
+});
+test('generator test harness — the operator-required check has teeth (12.1 #2 negative)', () => {
+  // start===target with an operator placed OFF the only route: a player can reach the goal without ever
+  // activating an operator, so the value never changes and the win is "free". The guard must catch this.
+  const opRe = /^[+\-*/]\d+$/;
+  const bad = { gridSize:3, startValue:5, target:5, maxMoves:6, quizSeed:1, specials:[],
+    layout:[['S','.','G'],['+2','.','.'],['#','#','#']] };
+  assert.ok(solveLevel(bad, { stopFirst:true }).solvable, 'baseline: the level solves');
+  const lay = bad.layout.map(r => r.slice());
+  for(let y=0;y<3;y++)for(let x=0;x<3;x++) if(opRe.test(lay[y][x])) lay[y][x] = '#';
+  assert.ok(solveLevel({ ...bad, layout:lay }, { stopFirst:true }).solvable,
+    'an operator-avoiding win exists (start===target) → the operator-required guard rejects this level');
+});
+test('quiz — re-seed per attempt varies the equation, answer still pinned to target (12.1 #5)', () => {
+  const L = genCampaignLevel(20, 1);
+  const texts = new Set();
+  for(let a=0;a<5;a++){
+    const q = genQuizQuestion('goal:1,1', a, quizDifficulty({ mode:'campaign', n:20 }), quizCategory(L), L.target, L.quizSeed);
+    texts.add(q.text);
+    assert.equal(q.options[q.correctIndex], L.target, `attempt ${a}: correct option equals the target`);
+  }
+  assert.ok(texts.size > 1, `expected >=2 distinct equations across 5 attempts, got ${texts.size}`);
+});
 
 /* ---------------- dictionaries ---------------- */
 test('dictionaries — no Numbers section / numbers key remains', () => {
