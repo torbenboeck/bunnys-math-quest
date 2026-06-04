@@ -833,6 +833,31 @@ function bfsPath(L){
   await ctx.close();
 }
 
+/* ---------- 31. re-entering the goal after a cancel yields a DIFFERENT equation (12.2 B) ---------- */
+{
+  console.log('\n[31] re-entering the goal after cancel re-seeds the equation (12.2 B)');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  // quizSeed 6204 is a KNOWN collision seed: without the resample guard, goal:2,0 opens @1 and @2
+  // both generate "2 + 4" (the bare seed-fold makes opens only PROBABLY differ). The guard must make
+  // every adjacent re-open differ, so this is a regression test for that exact collision.
+  const L = { gridSize:4, startValue:2, target:5, maxMoves:12, quizSeed:6204, specials:[],
+    layout:[['S','+3','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']] };
+  await p.evaluate(L=>cqTest.loadLevel(L), L);
+  await p.evaluate(()=>cqTest.move('R'));   // S→+3 (value 5); bunny waits on +3, goal entry is deferred to the quiz
+  // open the goal quiz, read its equation, cancel (no move), walk back in — three times.
+  const seen = [];
+  for(let i=0;i<3;i++){
+    await p.evaluate(()=>cqTest.move('R'));                       // enter goal with value===target → quiz opens
+    seen.push(await p.evaluate(()=>({ open:cqTest.quizOpen(), opens:cqTest.quizOpens(), text:cqTest.quizText() })));
+    await p.evaluate(()=>cqTest.quizCancel());                    // Esc/Cancel: no move, no penalty, revisitable
+  }
+  ok(seen.every(s=>s.open===true && !!s.text), 'each goal re-entry opens the quiz with an equation');
+  ok(seen[0].opens===1 && seen[1].opens===2 && seen[2].opens===3, `quizOpens advances per open (got ${seen.map(s=>s.opens).join(',')})`);
+  ok(seen[1].text!==seen[0].text && seen[2].text!==seen[1].text, `EVERY adjacent re-entry shows a different equation, even on the collision seed (${seen.map(s=>'"'+s.text+'"').join(' → ')})`);
+  await ctx.close();
+}
+
 await b.close();
 console.log(`\nFEATURE PROBLEMS: ${problems}`);
 process.exit(problems>0?1:0);

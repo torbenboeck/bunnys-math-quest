@@ -17,7 +17,7 @@
 import { extractEngine, bfsPath, replay, strandedOps } from './helpers.mjs';
 
 const E = extractEngine();
-const { solveLevel, CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams, genQuizQuestion, quizCategory, quizDifficulty } = E;
+const { solveLevel, CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams, genQuizQuestion, quizCategory, quizDifficulty, quizAnswer } = E;
 
 const EXHAUSTIVE = process.env.BMQ_EXHAUSTIVE === '1';
 const seedArg = (process.argv.find(a => a.startsWith('--seed=')) || '').split('=')[1];
@@ -129,32 +129,39 @@ for(const { key, diff } of DIFFS){
   }
 }
 
-// ---- quiz curriculum coverage (instrumentation A, iter 12) ----
-// The goal quiz derives its CATEGORY from the level's own operators and pins the answer to
-// level.target; when the category can't express the target it falls back to addition. This sweep
-// reports how often that fallback fires (attempt 0 — the first question the player sees), and the
-// quiz-trigger rate (every campaign level 4+ has a goal quiz). Threshold: <=15% fallback is a data
-// point for future tuning, NOT a merge gate (see docs/future-features.md).
-function quizCoverage(salt){
-  let native = 0, fallback = 0, quizLevels = 0;
+// ---- quiz well-formedness coverage (instrumentation A, iter 12; reworked 12.2 A) ----
+// 12.2 A: the goal quiz derives its CATEGORY from the level's own operators but FORWARD-generates the
+// answer (ans = a∘b), INDEPENDENT of level.target — no more target-pinning and no addition fallback.
+// This sweep is now a real gate: it verifies every campaign goal quiz (levels 4+) is well-formed
+// (correct option = a∘b; distinct non-negative-integer options; valid correctIndex; − keeps a≥b; ÷
+// keeps b≥2 with exact division) and reports the operator-category mix actually used (a curriculum
+// data point, not a gate). A malformed quiz pushes a failure → non-zero exit.
+function quizAudit(salt){
+  let quizLevels = 0, wellFormed = 0; const byOp = { '+': 0, '-': 0, '*': 0, '/': 0 };
   for(let n = 4; n <= CAMPAIGN_LEN; n++){
     const L = genCampaignLevel(n, salt);
     quizLevels++;
-    const q = genQuizQuestion('goal', 0, quizDifficulty({ mode: 'campaign', n }), quizCategory(L), L.target, L.quizSeed);
-    if(q.fallback) fallback++; else native++;
+    const q = genQuizQuestion('goal', 0, quizDifficulty({ mode: 'campaign', n }), quizCategory(L), L.quizSeed);
+    const parts = q.text.split(' '), a = +parts[0], b = +parts[2];
+    const op = parts[1] === '×' ? '*' : parts[1] === '÷' ? '/' : parts[1];
+    const ok = new Set(q.options).size === q.options.length
+      && q.options.every(o => Number.isInteger(o) && o >= 0)
+      && q.correctIndex >= 0 && q.correctIndex < q.options.length
+      && q.options[q.correctIndex] === quizAnswer(a, b, op)
+      && (op !== '-' || a >= b)
+      && (op !== '/' || (b >= 2 && a % b === 0));
+    if(ok){ wellFormed++; byOp[op] = (byOp[op] | 0) + 1; }
+    else failures.push(`Campaign ${n} goal quiz malformed: "${q.text}" opts=${JSON.stringify(q.options)} correctIndex=${q.correctIndex}`);
   }
-  return { native, fallback, total: native + fallback, quizLevels };
+  return { quizLevels, wellFormed, byOp };
 }
 {
-  const cov = quizCoverage(DEFAULT_SALT);
-  if(cov.total > 0){
-    const fbPct = Math.round((cov.fallback / cov.total) * 100);
-    const nativePct = 100 - fbPct;
-    console.log(`quiz curriculum coverage: ${nativePct}% native (in-band), ${fbPct}% fallback` +
-      `  [${cov.native}/${cov.total} native, ${cov.fallback}/${cov.total} fallback over ${cov.quizLevels} campaign goal-quiz levels (4–${CAMPAIGN_LEN})]`);
-    if(fbPct > 15) console.log(`  note: fallback ${fbPct}% > 15% threshold — file a follow-up chore to constrain generator targets (not a merge gate).`);
+  const cov = quizAudit(DEFAULT_SALT);
+  if(cov.quizLevels > 0){
+    const mix = Object.entries(cov.byOp).filter(([, c]) => c).map(([op, c]) => `${op}:${c}`).join(' ');
+    console.log(`quiz well-formedness: ${cov.wellFormed}/${cov.quizLevels} campaign goal quizzes well-formed (levels 4–${CAMPAIGN_LEN})  [op mix ${mix}]`);
   } else {
-    console.log('quiz curriculum coverage: no goal-quiz levels found in the campaign sweep');
+    console.log('quiz well-formedness: no goal-quiz levels found in the campaign sweep');
   }
   // quiz-trigger rate + specials presence (iter-12 instrumentation)
   let withSpecials = 0, totalSpecials = 0;

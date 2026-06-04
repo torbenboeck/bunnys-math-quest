@@ -243,6 +243,12 @@ never required. No special — ROUTE or BONUS — ever affects the (moves-only) 
 
 ### A. Goal-cell quiz model (replaces hidden-target)
 
+> **Superseded in part by iter 12.2 (Finding A, see ADR-005).** The correct answer is **no longer
+> pinned to `level.target`** — it is forward-generated (pick operands in the level's category +
+> difficulty band, `ans = a ∘ b`), so it is independent of the target printed on the goal cell.
+> `genQuizQuestion` dropped the `target` parameter and the `.fallback` field. The value-lock
+> (arrive with `value === target` to open the quiz) is unchanged.
+
 - **Target is visible from level start.** Revert the `"?"` placeholder; **drop
   `gameState.targetRevealed`** and the reveal animation. The goal cell shows its digits as it did
   pre-3.7.0; the `.unlocked` value-match pulse stays.

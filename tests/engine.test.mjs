@@ -7,7 +7,7 @@ const E = extractEngine();
 const {
   INLINE_DICTS, solveLevel, genLevel, genFromDSeed, difficultyParams,
   CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams,
-  genDailyLevel, isLevelUnlocked, scoreLevel, genQuizQuestion, quizAnswer,
+  genDailyLevel, isLevelUnlocked, scoreLevel, genQuizQuestion, genQuizQuestionAvoiding, quizAnswer,
   quizCategory, quizDifficulty
 } = E;
 const ADD = [{op:'+'}];   // common category shorthands for tests
@@ -33,39 +33,48 @@ test('scoreLevel — gentler star thresholds apply ONLY to early campaign levels
   assert.equal(scoreLevel({ maxMoves: 4, moves: 4, streak: 1, early: true }).stars, 1, 'early: full budget = 1★');
 });
 
-/* ---------------- goal/special quiz (iter 12) ---------------- */
-test('genQuizQuestion — deterministic, well-formed, answer pinned to target', () => {
-  const T = 7;
-  const q = genQuizQuestion('2,3', 0, 9, SUBADD, T, 12345);
-  assert.deepEqual(genQuizQuestion('2,3', 0, 9, SUBADD, T, 12345), q, 'same inputs → same question');
+/* ---------------- goal/special quiz (iter 12; reworked 12.2 A: forward-generated, target-independent) -------- */
+const qOp = (text) => { const sym = text.split(' ')[1]; return sym === '×' ? '*' : sym === '÷' ? '/' : sym; };
+test('genQuizQuestion — deterministic, well-formed; correct option = a∘b; no target/fallback in contract', () => {
+  const q = genQuizQuestion('2,3', 0, 9, SUBADD, 12345);
+  assert.deepEqual(genQuizQuestion('2,3', 0, 9, SUBADD, 12345), q, 'same inputs → same question');
   assert.ok(q.options.length >= 3 && q.options.length <= 4, '3–4 options');
   assert.ok(q.correctIndex >= 0 && q.correctIndex < q.options.length, 'correctIndex in range');
   assert.equal(new Set(q.options).size, q.options.length, 'options are distinct');
   assert.ok(q.options.every(o => Number.isInteger(o) && o >= 0), 'options are non-negative integers');
-  assert.equal(q.options[q.correctIndex], T, 'the correct option EQUALS the target');
-  const [a, sym, b] = q.text.split(' ');
-  const op = sym === '×' ? '*' : sym === '÷' ? '/' : sym;
-  assert.equal(quizAnswer(+a, +b, op), T, 'the displayed expression evaluates to the target');
+  assert.equal(q.fallback, undefined, 'the .fallback field is gone (12.2 A)');
+  const [a, , b] = q.text.split(' ');
+  assert.equal(q.options[q.correctIndex], quizAnswer(+a, +b, qOp(q.text)), 'the correct option equals a ∘ b');
 });
-test('genQuizQuestion — answer === target across many categories/effLevels/targets', () => {
+test('genQuizQuestion — well-formed across categories/effLevels/seeds (forward constraints hold)', () => {
   const cats = [ADD, SUBADD, [{op:'*',n:3}], [{op:'*',n:2},{op:'+'}], [{op:'/',n:2},{op:'-'}]];
   for(const cat of cats){
     for(const L of [7, 25, 70]){
-      for(let T = 2; T <= 100; T++){
-        const q = genQuizQuestion('1,1', 0, L, cat, T, T * 31 + L);
-        assert.equal(q.options[q.correctIndex], T, `cat ${JSON.stringify(cat)} L${L} T${T}: correct option = target`);
-        const [a, sym, b] = q.text.split(' ');
-        const op = sym === '×' ? '*' : sym === '÷' ? '/' : sym;
-        assert.equal(quizAnswer(+a, +b, op), T, `cat ${JSON.stringify(cat)} L${L} T${T}: expression = target`);
+      for(let seed = 1; seed <= 60; seed++){
+        const q = genQuizQuestion('1,1', 0, L, cat, seed * 31 + L);
+        const [a, , b] = q.text.split(' '), op = qOp(q.text), ans = quizAnswer(+a, +b, op);
+        const where = `cat ${JSON.stringify(cat)} L${L} seed${seed} "${q.text}"`;
+        assert.ok(Number.isInteger(ans) && ans >= 0, `${where}: ans ${ans} is a non-negative integer`);
+        if(op === '-') assert.ok(+a >= +b, `${where}: minuend ≥ subtrahend`);
+        if(op === '/'){ assert.ok(+b >= 2, `${where}: divisor ≥ 2`); assert.equal((+a) % (+b), 0, `${where}: exact division`); }
+        assert.equal(q.options[q.correctIndex], ans, `${where}: correct option = a∘b`);
+        assert.equal(new Set(q.options).size, q.options.length, `${where}: distinct options`);
+        assert.ok(q.options.every(o => Number.isInteger(o) && o >= 0), `${where}: options are non-negative ints`);
       }
     }
   }
 });
-test('genQuizQuestion — retries regenerate a fresh question (still answering target)', () => {
-  const T = 12;
-  const attempts = [0, 1, 2, 3].map(att => genQuizQuestion('1,1', att, 30, SUBADD, T, 999));
+test('genQuizQuestion — answer is INDEPENDENT of the target: varied seeds → varied answers', () => {
+  // There is no target parameter anymore (12.2 A). Across many seeds at a fixed category/effLevel the
+  // correct answers must VARY — proving the answer is not pinned to a single value such as level.target.
+  const answers = new Set();
+  for(let seed = 1; seed <= 40; seed++){ const q = genQuizQuestion('goal:0,0', 0, 25, SUBADD, seed); answers.add(q.options[q.correctIndex]); }
+  assert.ok(answers.size >= 5, `expected varied answers across seeds, got ${answers.size} distinct`);
+});
+test('genQuizQuestion — retries regenerate a fresh, internally-consistent question', () => {
+  const attempts = [0, 1, 2, 3].map(att => genQuizQuestion('1,1', att, 30, SUBADD, 999));
   assert.ok(new Set(attempts.map(q => q.text)).size >= 2, 'not all attempts produce the identical question');
-  for(const q of attempts) assert.equal(q.options[q.correctIndex], T, 'every retry still answers the target');
+  for(const q of attempts){ const [a, , b] = q.text.split(' '); assert.equal(q.options[q.correctIndex], quizAnswer(+a, +b, qOp(q.text)), 'each retry is internally consistent (correct option = a∘b)'); }
 });
 test('quizCategory — derived from the level operator cells (+/- collapse; ×/÷ keep the operand)', () => {
   const L = { layout:[['S','+3','-2','G'],['*3','.','/2','.'],['*3','.','.','.'],['.','.','.','.']] };
@@ -73,20 +82,49 @@ test('quizCategory — derived from the level operator cells (+/- collapse; ×/�
   const keys = cat.map(c => (c.op==='*'||c.op==='/') ? c.op+c.n : c.op).sort();
   assert.deepEqual(keys, ['*3','+','-','/2'], 'one entry per +/-, and per distinct ×n/÷n');
 });
-test('genQuizQuestion — uses the level category: a ×3 level yields ×3 questions when expressible', () => {
+test('genQuizQuestion — uses the level category: a ×3 level yields ×3 questions answering a×3', () => {
   const cat = [{op:'*',n:3}];
-  const q = genQuizQuestion('0,0', 0, 20, cat, 12, 7);   // 12 = 4 × 3
+  const q = genQuizQuestion('0,0', 0, 20, cat, 7);
   assert.equal(q.text.split(' ')[1], '×', 'uses multiplication');
   assert.equal(q.text.split(' ')[2], '3', 'multiplier is the level operand (3)');
-  assert.equal(q.options[q.correctIndex], 12, 'answers the target');
-  assert.equal(q.fallback, false, 'in-band → not a fallback');
+  const a = +q.text.split(' ')[0];
+  assert.equal(q.options[q.correctIndex], a * 3, 'the correct option = a × 3');
 });
-test('genQuizQuestion — addition fallback when the category cannot express the target', () => {
-  // a ×3-only level with a prime/indivisible target → must fall back to addition, still answering it.
-  const q = genQuizQuestion('0,0', 0, 20, [{op:'*',n:3}], 7, 7);
-  assert.equal(q.fallback, true, 'fallback flag set when the category cannot express the target');
-  assert.equal(q.text.split(' ')[1], '+', 'fallback uses addition');
-  assert.equal(q.options[q.correctIndex], 7, 'fallback still answers the target exactly');
+test('genQuizQuestionAvoiding — deterministic non-repeat for a small (÷5) category space (12.2 B / review r2)', () => {
+  // ÷5 at effLevel 5 admits only "5 ÷ 5" and "10 ÷ 5" (quotient 1..floor(14/5)=2). The bare seed-fold
+  // collides (e.g. seed 194 → opens @1 and @2 both "5 ÷ 5"), so the avoiding variant must
+  // DETERMINISTICALLY return the OTHER in-category equation rather than repeat.
+  const cat = [{ op:'/', n:5 }];
+  const space = new Set(); for(let seed=1; seed<=200; seed++) space.add(genQuizQuestion('c@'+(seed%4), 0, 5, cat, seed).text);
+  assert.equal(space.size, 2, `precondition: ÷5 effLevel5 space is exactly 2 (got ${[...space].join(', ')})`);
+  const a1 = genQuizQuestion('goal:2,0@1', 0, 5, cat, 194).text;
+  assert.equal(genQuizQuestion('goal:2,0@2', 0, 5, cat, 194).text, a1, 'precondition: the bare seed-fold collides on seed 194');
+  const alt = genQuizQuestionAvoiding('goal:2,0@2', 0, 5, cat, 194, a1);
+  assert.notEqual(alt.text, a1, 'the avoiding variant returns a DIFFERENT equation');
+  assert.ok([...space].includes(alt.text), 'the alternate is still a valid ÷5 equation (stays in category)');
+  const [x, , y] = alt.text.split(' ');
+  assert.equal(alt.options[alt.correctIndex], quizAnswer(+x, +y, qOp(alt.text)), 'the alternate is well-formed (correct option = a÷b)');
+  assert.equal(genQuizQuestionAvoiding('goal:2,0@2', 0, 5, cat, 194, a1).text, alt.text, 'the alternate is deterministic (same inputs → same alternate)');
+});
+test('genQuizQuestionAvoiding — a true single-equation category (×99) correctly repeats', () => {
+  const cat = [{ op:'*', n:99 }];   // floor(mag/99)=1 at any effLevel → only "1 × 99"
+  const only = genQuizQuestion('c@1', 0, 25, cat, 7).text;
+  assert.equal(only, '1 × 99', 'precondition: ×99 admits exactly one equation');
+  assert.equal(genQuizQuestionAvoiding('c@2', 0, 25, cat, 7, only).text, only, 'no alternative exists → repeating the single equation is correct');
+});
+test('genQuizQuestionAvoiding — never returns avoidText whenever the category admits ≥2 equations (sweep)', () => {
+  const cats = [ [{op:'+'}], SUBADD, [{op:'*',n:3}], [{op:'/',n:2}], [{op:'/',n:9}], [{op:'*',n:9}] ];
+  for(const cat of cats){
+    for(const L of [1, 5, 7, 25, 70]){
+      const space = new Set(); for(let s=1; s<=150; s++) space.add(genQuizQuestion('x@'+(s%5), 0, L, cat, s).text);
+      if(space.size < 2) continue;   // a single-equation space is allowed to repeat
+      for(let seed=1; seed<=80; seed++){
+        const base = genQuizQuestion('g@1', 0, L, cat, seed).text;
+        const alt = genQuizQuestionAvoiding('g@1', 0, L, cat, seed, base);
+        assert.notEqual(alt.text, base, `cat ${JSON.stringify(cat)} L${L} seed${seed}: avoiding must differ (space=${space.size})`);
+      }
+    }
+  }
 });
 test('quizDifficulty — per-mode mapping (spec table)', () => {
   assert.equal(quizDifficulty({mode:'campaign', n:37}), 37, 'campaign → level number');
@@ -137,7 +175,7 @@ test('generator — specials: none on campaign 1–9, eligible types accumulate 
   for(const diff of ['easy','medium','hard']) assert.equal((genEndlessLevel(diff, 999).specials || []).length, 0, `endless ${diff}: no specials`);
   assert.equal((genDailyLevel('2026-06-01').specials || []).length, 0, 'daily: no specials');
 });
-test('generator — special levels stay solvable AND the goal quiz answers to level.target', () => {
+test('generator — special levels stay solvable AND the goal quiz is well-formed (12.2 A)', () => {
   const salt = 777;
   for(let n = 4; n <= 80; n++){
     const L = genCampaignLevel(n, salt);
@@ -147,9 +185,11 @@ test('generator — special levels stay solvable AND the goal quiz answers to le
       assert.equal(L.layout[s.y][s.x], '.', `level ${n} special @${s.x},${s.y} sits on plain floor`);
       if(s.type === 'teleport') assert.equal(L.layout[s.y2][s.x2], '.', `level ${n} teleport pair on floor`);
     }
-    // the goal quiz (category from the level's operators) answers to level.target
-    const q = genQuizQuestion('goal', 0, quizDifficulty({mode:'campaign', n}), quizCategory(L), L.target, L.quizSeed);
-    assert.equal(q.options[q.correctIndex], L.target, `level ${n}: goal quiz correct option = target (${L.target})`);
+    // the goal quiz (category from the level's operators) is forward-generated and internally consistent
+    const q = genQuizQuestion('goal', 0, quizDifficulty({mode:'campaign', n}), quizCategory(L), L.quizSeed);
+    const [a, , b] = q.text.split(' ');
+    assert.equal(q.options[q.correctIndex], quizAnswer(+a, +b, qOp(q.text)), `level ${n}: goal quiz correct option = a∘b`);
+    assert.ok(q.options.every(o => Number.isInteger(o) && o >= 0), `level ${n}: options are non-negative ints`);
   }
 });
 test('generator — detour budget: base maxMoves covers the solve; off-path specials are never required (§H)', () => {
@@ -225,13 +265,14 @@ test('generator test harness — the operator-required check has teeth (12.1 #2 
   assert.ok(solveLevel({ ...bad, layout:lay }, { stopFirst:true }).solvable,
     'an operator-avoiding win exists (start===target) → the operator-required guard rejects this level');
 });
-test('quiz — re-seed per attempt varies the equation, answer still pinned to target (12.1 #5)', () => {
+test('quiz — re-seed per attempt varies the equation; each stays internally consistent (12.1 #5 / 12.2 A)', () => {
   const L = genCampaignLevel(20, 1);
   const texts = new Set();
   for(let a=0;a<5;a++){
-    const q = genQuizQuestion('goal:1,1', a, quizDifficulty({ mode:'campaign', n:20 }), quizCategory(L), L.target, L.quizSeed);
+    const q = genQuizQuestion('goal:1,1', a, quizDifficulty({ mode:'campaign', n:20 }), quizCategory(L), L.quizSeed);
     texts.add(q.text);
-    assert.equal(q.options[q.correctIndex], L.target, `attempt ${a}: correct option equals the target`);
+    const [x, , y] = q.text.split(' ');
+    assert.equal(q.options[q.correctIndex], quizAnswer(+x, +y, qOp(q.text)), `attempt ${a}: correct option = a∘b`);
   }
   assert.ok(texts.size > 1, `expected >=2 distinct equations across 5 attempts, got ${texts.size}`);
 });
@@ -419,8 +460,23 @@ test('generator — deterministic per difficulty (genLevel)', () => {
     assert.equal(JSON.stringify(genLevel(d)), JSON.stringify(genLevel(d)), `d${d}`);
 });
 test('generation time bounded', () => {
-  let worst=0;
-  for (let n=1; n<=CAMPAIGN_LEN; n++){ const t=Date.now(); genCampaignLevel(n, 7); worst=Math.max(worst,Date.now()-t); }
-  for (let i=0;i<30;i++){ const t=Date.now(); genEndlessLevel('hard',(Math.random()*4294967296)>>>0); worst=Math.max(worst,Date.now()-t); }
-  assert.ok(worst<900, `worst gen ${worst}ms`);
+  // 12.2 C — deterministic, timing-robust smoke guard (NOT a precise benchmark). The old test seeded
+  // genEndlessLevel with Math.random() and asserted a single-sample worst < 900ms — non-deterministic
+  // AND timing-sensitive, so it flaked at 959ms during the 3.8.1 release build. Now: a FIXED seed
+  // sequence (reproducible workload), a WARMUP pass (JIT) that is not timed, then assert the MEDIAN
+  // per-call cost is well under a generous cap. The median ignores GC/scheduler outliers, so a single
+  // slow sample can't trip it — only a sustained per-call regression does. Modest sample count (the
+  // engine-playthrough already generates 400 levels exhaustively; this is purely a perf smoke guard).
+  const SEEDS = Array.from({ length: 15 }, (_, i) => (Math.imul(i + 1, 2654435761) + 1013904223) >>> 0);
+  // warmup (JIT) — not timed
+  for(let n = 1; n <= 20; n++) genCampaignLevel(n, 7);
+  for(const s of SEEDS.slice(0, 5)) genEndlessLevel('hard', s);
+  // timed per-call samples over a fixed deterministic workload
+  const samples = [];
+  for(let n = 1; n <= 30; n++){ const t = Date.now(); genCampaignLevel(n, 7); samples.push(Date.now() - t); }
+  for(const s of SEEDS){ const t = Date.now(); genEndlessLevel('hard', s); samples.push(Date.now() - t); }
+  samples.sort((x, y) => x - y);
+  const median = samples[samples.length >> 1];
+  // typical median ≈ tens of ms; 500ms is a wide margin (~8×) that still catches a real O(n²)-class blowup.
+  assert.ok(median < 500, `median generation ${median}ms over ${samples.length} samples exceeded the 500ms smoke cap`);
 });

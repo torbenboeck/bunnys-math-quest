@@ -73,6 +73,67 @@ Format: short title, date, status, context, decision, consequences.
 
 ---
 
+## ADR-005 — Goal/special quiz answer decoupled from the level target (forward-generated)
+
+**Date:** 2026-06-04
+**Status:** Accepted
+
+**Context.** The goal/special quiz pinned its correct answer to `level.target` (backward operand derivation, `quizAnswer(a,b,op) === target` by construction). But the target is printed on the always-visible goal cell — so a child could read the answer straight off the board. The quiz added no challenge (iter 12.2 playtest #3/#4).
+
+**Decision.** Forward-generate the quiz: pick operands within the level's own operator **category** and **difficulty band**, then `ans = a ∘ b`, **independent of the target**. Removed the "hit the target" derivation and the addition-`fallback` concept entirely (`genQuizQuestion` dropped the `target` parameter and the `.fallback` return field). Constraints: `ans` is a non-negative integer; `−` keeps `a ≥ b`; `÷` keeps divisor `≥ 2` with exact division and shows the true quotient. The goal **value-lock** (arrive with `value === target` for the quiz to open) is unchanged.
+
+**Consequences.**
+- The goal quiz changes meaning from "compute the target" to "solve a problem in this level's math category to pass the gate" — better pedagogy, removes the read-off-the-cell exploit.
+- Distractors are rebased on the new answer. The engine-playthrough instrumentation switched from a fallback-rate metric to a goal-quiz **well-formedness audit** (now a real gate).
+- No user-facing string change: the `{q}` placeholder carries the equation, so the three locales are untouched.
+
+---
+
+## ADR-006 — Dual-review topology (internal /review + external Codex) validated on iter 12
+
+**Date:** 2026-06-04
+**Status:** Accepted
+
+**Context.** Each PR passes two independent reviews before merge: the internal `/review` pass and an external Codex review via `/ship`. Is the redundancy worth the extra cycle?
+
+**Decision.** Keep both. On iter 12, Codex caught the **F3 cache-mutation bug** — the per-run level was aliasing the shared `getLevel` cache, so the `+2` off-path detour bonus compounded `maxMoves` on every revisit/replay — which the internal `/review` pass had missed.
+
+**Consequences.**
+- Two reviewers with different failure modes catch more than either alone; for a child-facing game, silent scoring/state bugs are exactly the class a human glances past.
+- The `/ship` one-fix-cycle-per-finding-set gate keeps the cost bounded (no open-ended review loops).
+
+---
+
+## ADR-007 — Playtest is QA, not a /ship gate
+
+**Date:** 2026-06-04
+**Status:** Accepted
+
+**Context.** iter 12 shipped through the full automation stack — unit tests, **1200/1200** engine-playthrough invariant coverage, e2e suites, and Codex review — yet **5 distinct findings** surfaced only in live human playtest (the 12.1 and 12.2 rounds).
+
+**Decision.** Treat human playtest as a first-class QA stage that the automated `/ship` gate does **not** replace. Playtest findings feed back as scoped fix iterations (12.1, 12.2).
+
+**Consequences.**
+- Automation gates *correctness / regression*; playtest gates *experience* ("the answer is readable off the board", "the same equation repeats on re-entry"). Neither subsumes the other.
+- Budget a playtest pass after each feature iteration before calling a milestone done; 100% invariant coverage is necessary, not sufficient.
+
+---
+
+## ADR-008 — The /ship contradiction-rule fires on phantom pivots, not just instruction conflicts
+
+**Date:** 2026-06-04
+**Status:** Accepted
+
+**Context.** iter 12.1 #1 — a prescribed fix ("clear `tutorial-seen` so the tutorial replays") rested on a false premise: `markTutorialSeen` was dead code and the tutorial was gated by `hintsEnabled()`, not `tutorial-seen`. Implemented verbatim it would have been a no-op.
+
+**Decision.** The pause-and-ask / contradiction rule applies when a prescribed fix contradicts the **live code's actual behaviour** (a "phantom pivot"), not only when two user instructions conflict. Runtime-probe the diagnosis before implementing a confident-sounding fix.
+
+**Consequences.**
+- Probing the runtime first costs one turn and prevents no-op or wrong builds — the cost asymmetry favours it (reinforces the "runtime probes beat reviewer diagnosis" lesson already in `CLAUDE.md`).
+- The real iter-12.1 #1 fix was a one-shot in-memory `replayTutorialOnce` flag, found only after probing what actually gates the tutorial.
+
+---
+
 ## Template
 
 When adding a new ADR, copy this:

@@ -1018,13 +1018,15 @@ function scoreLevel(opts){
   const stars = ratio <= t3 ? 3 : ratio <= t2 ? 2 : 1;       // a win is always >= 1 star
   return { base, efficiency, streak: streakBonus, total, stars };
 }
-/* ---- Goal/special quiz (iter 12): generative, deterministic multiple-choice questions ----
-   The quiz gates GOAL entry (with value === target) and SPECIAL-cell activation. Its correct answer
-   is PINNED to `level.target`; the question CATEGORY is derived from the level's own operator cells
-   (a +/- level → +/- questions; a ×3 level → ×3 questions). genQuizQuestion is pure + deterministic
-   so it is unit-testable and the wrong-answer loop yields a fresh-but-reproducible question (still
-   answering `target`) per attempt. `.fallback` is true when the category could not express `target`
-   and addition was used instead (tracked by the coverage instrumentation). */
+/* ---- Goal/special quiz (iter 12; reworked 12.2 A): generative, deterministic multiple-choice ----
+   The quiz gates GOAL entry (with value === target) and SPECIAL-cell activation. The question CATEGORY
+   is derived from the level's own operator cells (a +/- level → +/- questions; a ×3 level → ×3
+   questions). 12.2 A: the correct answer is FORWARD-generated (pick operands a,b in the category +
+   difficulty band, ans = a ∘ b) and is INDEPENDENT of `level.target` — the target is printed on the
+   goal cell, so pinning the answer to it let the child read it off the board. There is no longer a
+   "fallback to addition to hit the target" concept. genQuizQuestion stays pure + deterministic in
+   (rngSeed, cellId, attemptNumber, effLevel, category) so it is unit-testable and the wrong-answer
+   loop yields a fresh-but-reproducible question per attempt. */
 function quizAnswer(a, b, op){ return op === "+" ? a + b : op === "-" ? a - b : op === "*" ? a * b : a / b; }
 function quizSym(op){ return op === "*" ? "×" : op === "/" ? "÷" : op; }
 // The quiz CATEGORY = the set of operations the level teaches, read from its operator cells. Returns
@@ -1040,25 +1042,35 @@ function quizCategory(level){
   }
   return out;
 }
-// Backward operand derivation so the answer === target, using ONLY the level's own operator category.
-// effLevel (the per-mode difficulty band, see quizDifficulty) scales +/- operand magnitude. Returns
-// {a,b,op,fallback}; addition is the universal exact fallback for target>=2 (even if the level has no
-// "+" operator — the spec mandates an addition fallback when the category can't express the target).
-function quizOperands(category, effLevel, target, rng){
+// 12.2 A — FORWARD operand generation: pick operands a,b in one of the level's operator categories
+// and the difficulty band, then ans = a ∘ b. The answer is INDEPENDENT of level.target (no more
+// "hit the target" derivation, no addition fallback). effLevel (per-mode band, see quizDifficulty)
+// scales operand magnitude via the existing mag = min(99, 9+L) cap. Constraints: ans is a
+// non-negative integer; "−" keeps a ≥ b; "÷" keeps divisor ≥ 2 with an exact (a % b === 0) dividend
+// and displays the true quotient; ×/÷ bound the product/dividend to the magnitude cap. Pure given rng.
+function quizOperands(category, effLevel, rng){
   const ri = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
-  const T = target | 0, L = Math.max(1, effLevel | 0);
-  const addExact = (f) => { const a = ri(1, Math.max(1, T - 1)); return { a, b: T - a, op: "+", fallback: !!f }; };
-  if(T < 2) return { a: T, b: 0, op: "+", fallback: true };
+  const L = Math.max(1, effLevel | 0);
   const mag = Math.min(99, 9 + L);                            // operand-magnitude cap grows with difficulty
-  const cands = [];
-  for(const { op, n } of (category || [])){
-    if(op === "+"){ const lo = Math.max(1, T - mag), hi = T - 1; if(hi >= lo) cands.push({ a: ri(lo, hi), op: "+" }); }
-    else if(op === "-"){ const bhi = Math.min(mag, 100 - T); if(bhi >= 1){ const b = ri(1, bhi); cands.push({ a: T + b, b, op: "-" }); } }
-    else if(op === "*"){ if(n >= 2 && T % n === 0){ const a = T / n; if(a >= 1 && a <= 100) cands.push({ a, b: n, op: "*" }); } }
-    else if(op === "/"){ if(n >= 2 && T * n <= 120) cands.push({ a: T * n, b: n, op: "/" }); }
+  const cats = (category && category.length) ? category : [{ op: "+" }];   // degenerate-guard: default to +
+  const pick = cats[ri(0, cats.length - 1)];
+  const op = pick.op;
+  if(op === "-"){
+    const a = ri(2, Math.max(2, mag));
+    const b = ri(1, a);                                       // a ≥ b ≥ 1 → ans = a − b ≥ 0
+    return { a, b, op };
   }
-  if(cands.length){ const p = cands[ri(0, cands.length - 1)]; const b = p.op === "+" ? T - p.a : p.b; return { a: p.a, b, op: p.op, fallback: false }; }
-  return addExact(true);
+  if(op === "*"){
+    const m = (pick.n | 0) >= 2 ? (pick.n | 0) : ri(2, 9);    // level multiplier (or a small one)
+    const a = ri(1, Math.max(1, Math.floor(mag / m)));        // bound the PRODUCT to the magnitude cap
+    return { a, b: m, op };
+  }
+  if(op === "/"){
+    const b = (pick.n | 0) >= 2 ? (pick.n | 0) : ri(2, 9);    // divisor ≥ 2
+    const q = ri(1, Math.max(1, Math.floor(mag / b)));        // quotient; dividend a = q·b stays ≤ mag
+    return { a: q * b, b, op };                               // a % b === 0, ans = q
+  }
+  return { a: ri(1, mag), b: ri(1, mag), op: "+" };           // "+" (and universal default)
 }
 // effLevel by mode → curriculum band (spec table): Campaign uses its level number; Endless maps tier;
 // Daily is fixed mid-level. Used to scale operand magnitude where the target alone doesn't.
@@ -1068,17 +1080,18 @@ function quizDifficulty(ref){
   if(ref.mode === "endless") return ref.diff === "hard" ? 70 : ref.diff === "medium" ? 25 : 7;
   return 25;   // daily (and anything else) → mid-level
 }
-function genQuizQuestion(cellId, attemptNumber, effLevel, category, target, rngSeed){
+function quizSeedRng(cellId, attemptNumber, effLevel, rngSeed){
   // deterministic seed from (rngSeed, cellId, attemptNumber, effLevel) — FNV-ish mix into makeRng
   let h = (rngSeed >>> 0) ^ 0x9e3779b9;
   const s = String(cellId);
   for(let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
   h = Math.imul(h ^ ((attemptNumber | 0) + 1), 16777619) >>> 0;
   h = Math.imul(h ^ ((effLevel | 0) + 1), 16777619) >>> 0;
-  const rng = makeRng(h >>> 0);
-  const T = target | 0;
-  const { a, b, op, fallback } = quizOperands(category, effLevel, T, rng);
-  const ans = quizAnswer(a, b, op);   // === target by construction
+  return makeRng(h >>> 0);
+}
+// Build the multiple-choice question for a CONCRETE (a,b,op). rng only lays out distractors/options.
+function buildQuizQuestion(a, b, op, rng){
+  const ans = quizAnswer(a, b, op);   // 12.2 A: forward-generated; INDEPENDENT of level.target
   // plausible distractors: off-by-one/two, operation confusion, neighbour tables (never absurd)
   const pool = [ans + 1, ans - 1, ans + 2, ans - 2];
   if(op === "+") pool.push(Math.abs(a - b), a + b + 1);
@@ -1090,7 +1103,41 @@ function genQuizQuestion(cellId, attemptNumber, effLevel, category, target, rngS
   for(const d of pool){ if(opts.length >= 4) break; if(d >= 0 && opts.indexOf(d) === -1) opts.push(d); }
   for(let pad = ans + 3; opts.length < 4; pad++) if(pad >= 0 && opts.indexOf(pad) === -1) opts.push(pad);
   for(let i = opts.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); const t = opts[i]; opts[i] = opts[j]; opts[j] = t; }
-  return { text: a + " " + quizSym(op) + " " + b, options: opts, correctIndex: opts.indexOf(ans), fallback: !!fallback };
+  return { text: a + " " + quizSym(op) + " " + b, options: opts, correctIndex: opts.indexOf(ans) };
+}
+function genQuizQuestion(cellId, attemptNumber, effLevel, category, rngSeed){
+  const rng = quizSeedRng(cellId, attemptNumber, effLevel, rngSeed);
+  const { a, b, op } = quizOperands(category, effLevel, rng);
+  return buildQuizQuestion(a, b, op, rng);
+}
+// The full, fixed-order set of (a,b,op) the category admits at this effLevel — the SAME constraints
+// quizOperands samples from (see there). Used to find a deterministic in-category alternate equation.
+function quizOperandSpace(category, effLevel){
+  const L = Math.max(1, effLevel | 0), mag = Math.min(99, 9 + L);
+  const cats = (category && category.length) ? category : [{ op: "+" }];
+  const out = [];
+  for(const pick of cats){
+    const op = pick.op;
+    if(op === "-"){ for(let a = 2; a <= Math.max(2, mag); a++) for(let b = 1; b <= a; b++) out.push({ a, b, op }); }
+    else if(op === "*"){ const ms = (pick.n | 0) >= 2 ? [pick.n | 0] : [2,3,4,5,6,7,8,9]; for(const m of ms){ const amax = Math.max(1, Math.floor(mag / m)); for(let a = 1; a <= amax; a++) out.push({ a, b: m, op }); } }
+    else if(op === "/"){ const bs = (pick.n | 0) >= 2 ? [pick.n | 0] : [2,3,4,5,6,7,8,9]; for(const b of bs){ const qmax = Math.max(1, Math.floor(mag / b)); for(let q = 1; q <= qmax; q++) out.push({ a: q * b, b, op }); } }
+    else { for(let a = 1; a <= mag; a++) for(let b = 1; b <= mag; b++) out.push({ a, b, op: "+" }); }
+  }
+  return out;
+}
+// 12.2 B (review round 2): genQuizQuestion seeded by quizOpens only PROBABLY differs across opens — in a
+// tiny operand space adjacent opens can collide. This wraps it with a DETERMINISTIC non-repeat guarantee:
+// if the freshly generated equation equals avoidText (the previously shown one), scan the category's
+// operand space in fixed order and build the first equation whose text differs. Guarantees a different
+// question whenever the category admits >=2 distinct equations; a true single-equation category (e.g. ×99)
+// correctly returns the same one (no alternative exists). Pure + deterministic in its inputs.
+function genQuizQuestionAvoiding(cellId, attemptNumber, effLevel, category, rngSeed, avoidText){
+  const q = genQuizQuestion(cellId, attemptNumber, effLevel, category, rngSeed);
+  if(!avoidText || q.text !== avoidText) return q;
+  const rng = quizSeedRng(String(cellId) + "|alt", attemptNumber, effLevel, rngSeed);   // deterministic layout for the alternate
+  for(const { a, b, op } of quizOperandSpace(category, effLevel))
+    if(a + " " + quizSym(op) + " " + b !== avoidText) return buildQuizQuestion(a, b, op, rng);
+  return q;   // single-equation category → no alternative; repeating is correct
 }
 // @@ENGINE_END@@
 
@@ -1149,7 +1196,7 @@ const gameState = {
   // specials are quiz-gated on entry. quizMode is "quiz" (a question) or "intro" (info-only modal).
   // quizBonus accumulates special points (folds into the win total). specials = runtime clone of
   // level.specials (with `completed`); specialMap indexes every special cell (both teleport endpoints).
-  quizBonus: 0, quizOpen: false, quizMode: "quiz", quizAction: null, quizAttempt: 0, quizBase: 0, quizQuestion: null, quizTimer: null,
+  quizBonus: 0, quizOpen: false, quizMode: "quiz", quizAction: null, quizAttempt: 0, quizBase: 0, quizOpens: 0, quizLastText: null, quizQuestion: null, quizTimer: null,
   specials: [], specialMap: {}, hintTimer: null
 };
 function detectDevice(){
@@ -1761,6 +1808,8 @@ function loadLevelRef(ref, fresh){
   gameState.ref = ref;
   gameState.level = lvl;
   gameState.quizBase = nextQuizBase(ref);   // 12.1 #5: advance the per-level quiz seed for this entry
+  gameState.quizOpens = 0;                   // 12.2 B: per-open counter; ++ on each openQuiz this visit
+  gameState.quizLastText = null;             // 12.2 B: last shown equation, so each re-open is guaranteed different
   gameState.baseMaxMoves = lvl.maxMoves | 0;   // F3: capture the generated budget before any off-path
                                                // detour bonus mutates lvl.maxMoves; scoring uses this base.
   gameState.value = lvl.startValue;
@@ -2062,6 +2111,7 @@ function openQuiz(action){
   gameState.quizOpen = true; gameState.quizMode = "quiz";
   gameState.quizAction = action;
   gameState.quizAttempt = 0;
+  gameState.quizOpens = (gameState.quizOpens | 0) + 1;   // 12.2 B: each fresh open re-seeds the question
   renderQuiz();
   elQuizBack.classList.add("show");
 }
@@ -2070,11 +2120,18 @@ function renderQuiz(){
   if(!gameState.quizOpen || gameState.quizMode !== "quiz" || !gameState.quizAction) return;   // dismissed / level-changed mid-flash
   const a = gameState.quizAction;
   const seed = (gameState.level.quizSeed >>> 0) || 0;
-  // category from the level's operators; difficulty by mode; answer pinned to the level target.
+  // category from the level's operators; difficulty by mode; answer forward-generated (12.2 A).
   // 12.1 #5: attemptNumber = per-level entry base (advances each replay) + within-session wrong-answer
   // count, so a replayed level and a retried question both surface a fresh equation.
+  // 12.2 B: quizOpens (per-open counter, ++ in openQuiz) is folded into cellId so cancel→walk-out→
+  // walk-back-in re-seeds. genQuizQuestionAvoiding then GUARANTEES the shown equation differs from the
+  // previous one (quizLastText) whenever the category admits >=2 equations — deterministically, not by
+  // chance (a bare seed change can still collide in a tiny operand space). A single open renders once,
+  // so it stays stable. Independent of quizBase, so 12.1 #5 (per-entry reseed) is preserved.
   const attemptNumber = (gameState.quizBase | 0) + gameState.quizAttempt;
-  const q = genQuizQuestion(a.kind + ":" + a.x + "," + a.y, attemptNumber, quizDifficulty(gameState.ref), quizCategory(gameState.level), gameState.level.target, seed);
+  const cellId = a.kind + ":" + a.x + "," + a.y + "@" + (gameState.quizOpens | 0);
+  const q = genQuizQuestionAvoiding(cellId, attemptNumber, quizDifficulty(gameState.ref), quizCategory(gameState.level), seed, gameState.quizLastText);
+  gameState.quizLastText = q.text;
   gameState.quizQuestion = q;
   elQuizTag.textContent = t("quiz.title");
   elQuizPrompt.textContent = t("quiz.prompt").replace("{q}", q.text);
@@ -2518,6 +2575,7 @@ window.cqTest = {
   toastText(){ return elToast && elToast.classList.contains("show") ? elToast.textContent : ""; },   // 12.1 #4
   movesBumped(){ return !!(elHudMoves && elHudMoves.classList.contains("bump")); },        // 12.1 #4
   quizBase(){ return gameState.quizBase | 0; },                                            // 12.1 #5
+  quizOpens(){ return gameState.quizOpens | 0; },                                          // 12.2 B
   loadDaily(date){ loadLevelRef({ mode: "daily", date }); },                               // 12.1 #5 (daily key test)
   progress(){ return progress; },
   daily(){ return daily; }
