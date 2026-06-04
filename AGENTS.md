@@ -1,9 +1,12 @@
 # Bunny's Math Quest — Working Context (for agents)
 
 Grid-puzzle game. The player **is** a number, reshaped by operator cells on the way to a
-target shown on a **green goal cell**. The avatar is a pixel-art **bunny** (7-frame sprite
-sheet, SVG fallback) carrying a *decorative* flag; the running total is shown in the
-`RESULTAT` row above the board. Vanilla JS, no framework, **no runtime dependencies**.
+target shown on a **green goal cell** (it pulses vibrant green once the bunny's value matches).
+The avatar is a pixel-art **bunny** (7-frame sprite sheet wearing a **red bandana**, no flag;
+SVG fallback); the running total rides in a floating **score badge** (`#bunnyScore`, iteration 9)
+pinned just above the bunny, snapping with her on every move (this replaced the old top `RESULTAT`
+row). The SVG fallback bunny still carries a small flag with the value, used only when the sprite
+PNG can't load. Vanilla JS, no framework, **no runtime dependencies**.
 Mobile-first: tap an adjacent cell to move (arrows / WASD on desktop), no on-screen d-pad.
 
 This file mirrors `CLAUDE.md` for non-Claude agents (e.g. Codex). When the two disagree,

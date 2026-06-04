@@ -61,6 +61,14 @@ If `npm run build` fails, do **not** bump or deploy — fix or revert first. `de
 idempotent (re-running for the same version overwrites cleanly) and copies `index.html`,
 the dict `.md` files, `netlify.toml`, `.nojekyll`, the whole `assets/` dir, and a `version.txt`.
 
+### PR workflow — mainline is `main`
+
+All code work flows through **pull requests on `main`** — no direct commits, no force-push (branch
+protection enforces this server-side). Branch from up-to-date `main`, make one scoped change, build
++ run the full e2e suite, self-review the diff (`/review`), then open a PR and squash-merge after
+green CI **and** user approval. The full procedure (including the GitHub auth-failure protocol) is
+in `CONTRIBUTING.md` / `AGENTS.md`. **`origin/master` is stale — never base or merge PRs on it.**
+
 The engine (solver + generators) lives between anchor comments in `src/index.src.html`:
 
 ```html
@@ -118,13 +126,15 @@ the new key is absent and then deleting the old key (both idempotent):
 ```bash
 npm run build                  # rebuild index.html (runs unit tests via prebuild)
 cd tests && node --test        # unit (engine, dict sync, generators, solver, isLevelUnlocked)
+node engine-playthrough.mjs    # headless solver run over generated levels (part of `npm test`)
+node e2e-features.mjs          # name gate, menu, locked campaign, bunny/facing, goal cell, migration
 node e2e-play.mjs              # campaign 1–36 + 50 endless in real Chrome
-node e2e-mobile.mjs           # phone viewports + touch
-node e2e-features.mjs         # name gate, menu, locked campaign, bunny flag/facing, goal flag, migration
-node e2e-serve.mjs            # static-host (http://) smoke test, no external requests
+node e2e-mobile.mjs            # phone viewports + touch
+node e2e-serve.mjs             # static-host (http://) smoke test, no external requests
 ```
 
-All must pass before declaring done.
+`npm test` = `node --test && node engine-playthrough.mjs`; `npm run test:e2e` runs the four e2e
+suites in the order above. All must pass before declaring done.
 
 ## Notes
 
