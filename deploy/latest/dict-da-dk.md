@@ -62,6 +62,9 @@
 | quiz.title | Quiz |
 | quiz.prompt | Hvad er {q}? |
 | quiz.cancel | Luk |
+| quiz.correct | Rigtigt! |
+| quiz.retry | Prøv igen |
+| toast.divNo | {n} går ikke op i {v} |
 | ui.scoreQuiz | Quiz-bonus |
 | tutorial.hintsOn | Skjul introduktion |
 | tutorial.hintsOff | Vis introduktion næste gang |

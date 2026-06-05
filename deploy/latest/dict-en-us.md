@@ -62,6 +62,9 @@
 | quiz.title | Quiz |
 | quiz.prompt | What is {q}? |
 | quiz.cancel | Close |
+| quiz.correct | Correct! |
+| quiz.retry | Try again |
+| toast.divNo | {n} doesn't divide {v} |
 | ui.scoreQuiz | Quiz bonus |
 | tutorial.hintsOn | Hide intro |
 | tutorial.hintsOff | Show intro next time |
