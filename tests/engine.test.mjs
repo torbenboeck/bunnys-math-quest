@@ -192,6 +192,34 @@ test('generator — special levels stay solvable AND the goal quiz is well-forme
     assert.ok(q.options.every(o => Number.isInteger(o) && o >= 0), `level ${n}: options are non-negative ints`);
   }
 });
+test('generator — teleport endpoints respect a minimum path-index gap (F2, iter 13)', () => {
+  // F2: placeSpecials now requires |index gap| >= max(3, round(path.length*0.33)) between the two
+  // teleport path cells (or skips the teleport). The stored sp.gap must therefore always be >= 3,
+  // never an adjacent jump. Sweep several salts across the special-bearing band.
+  let sawTele = 0;
+  for(const salt of [1, 2, 3, 7, 12345]) for(let n = 16; n <= CAMPAIGN_LEN; n++){
+    for(const s of (genCampaignLevel(n, salt).specials || [])){
+      if(s.type !== 'teleport') continue;
+      sawTele++;
+      assert.ok((s.gap | 0) >= 3, `salt ${salt} level ${n}: teleport gap ${s.gap} must be >= 3 (not adjacent)`);
+      assert.ok(!(s.x === s.x2 && s.y === s.y2), `salt ${salt} level ${n}: teleport endpoints must differ`);
+    }
+  }
+  assert.ok(sawTele > 0, 'the sweep actually exercised levels that carry a teleport');
+});
+test('generator — off-path specials carry their BFS path-distance (F3, iter 13)', () => {
+  // F3: each off-path special stores sp.dist = D (steps off the path) so the runtime can refund the
+  // full 2*dist round-trip. Every off-path special must carry an integer dist >= 1.
+  let sawOff = 0;
+  for(const salt of [1, 2, 3, 7, 12345]) for(let n = 10; n <= CAMPAIGN_LEN; n++){
+    for(const s of (genCampaignLevel(n, salt).specials || [])){
+      if(!s.offPath) continue;
+      sawOff++;
+      assert.ok(Number.isInteger(s.dist) && s.dist >= 1, `salt ${salt} level ${n}: off-path ${s.type} dist ${s.dist} must be an int >= 1`);
+    }
+  }
+  assert.ok(sawOff > 0, 'the sweep actually exercised levels that carry off-path specials');
+});
 test('generator — detour budget: base maxMoves covers the solve; off-path specials are never required (§H)', () => {
   const salt = 4242;
   for(let n = 4; n <= 80; n++){

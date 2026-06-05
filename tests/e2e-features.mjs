@@ -657,7 +657,7 @@ function bfsPath(L){
   await p.waitForTimeout(80);
   async function solve(){ let g=0; while(await p.evaluate(()=>cqTest.quizOpen()) && g++<6){ if(await p.evaluate(()=>cqTest.quizMode())==='intro') await p.evaluate(()=>cqTest.introDismiss()); else await p.evaluate(()=>cqTest.quizPickCorrect()); await p.waitForTimeout(280); } }
 
-  // bonus (off-path): awards points AND +2 maxMoves on activation
+  // bonus (off-path): awards points AND refunds the full 2*dist round-trip (F3, iter 13). dist:1 → +2.
   await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:2, target:5, maxMoves:10, quizSeed:9, specials:[{ id:0, type:'bonus', x:0, y:1, offPath:true, dist:1, pts:100 }],
     layout:[['S','+3','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']] }));
   const mm0 = await p.evaluate(()=>cqTest.maxMoves());
@@ -665,8 +665,18 @@ function bfsPath(L){
   await solve();
   const bonus = await p.evaluate(()=>({ pts:cqTest.quizBonus(), mm:cqTest.maxMoves(), done:cqTest.specialCompletedAt(0,1), px:gameState.px, py:gameState.py }));
   ok(bonus.pts===100, 'point-bonus awards its points (into the win total)');
-  ok(bonus.mm===mm0+2, 'an off-path activation grants +2 maxMoves');
+  ok(bonus.mm===mm0+2, 'an off-path activation refunds 2*dist maxMoves (dist=1 → +2)');
   ok(bonus.done===true && bonus.px===0 && bonus.py===1, 'bonus marked done; bunny entered the cell');
+
+  // F3 regression: a dist:2 off-path bonus refunds the FULL +4 (2*dist) so the round-trip never strands.
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:2, target:5, maxMoves:10, quizSeed:9, specials:[{ id:0, type:'bonus', x:0, y:2, offPath:true, dist:2, pts:0 }],
+    layout:[['S','+3','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']] }));
+  const mm2a = await p.evaluate(()=>cqTest.maxMoves());
+  await p.evaluate(()=>{ cqTest.move('D'); cqTest.move('D'); });   // 2 steps off-path to (0,2)
+  await solve();
+  const d2 = await p.evaluate(()=>({ mm:cqTest.maxMoves(), px:gameState.px, py:gameState.py }));
+  ok(d2.mm===mm2a+4, `a dist:2 off-path bonus refunds the full +4 (was ${mm2a}, now ${d2.mm})`);
+  ok(d2.px===0 && d2.py===2, 'bunny reached the dist:2 bonus cell');
 
   // teleport (on-path): correct answer jumps to the pair (+20); a revisit jumps WITHOUT re-awarding
   await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:5, target:5, maxMoves:14, quizSeed:3, specials:[{ id:0, type:'teleport', x:1, y:0, x2:3, y2:0, offPath:false, pts:20 }],
@@ -855,6 +865,140 @@ function bfsPath(L){
   ok(seen.every(s=>s.open===true && !!s.text), 'each goal re-entry opens the quiz with an equation');
   ok(seen[0].opens===1 && seen[1].opens===2 && seen[2].opens===3, `quizOpens advances per open (got ${seen.map(s=>s.opens).join(',')})`);
   ok(seen[1].text!==seen[0].text && seen[2].text!==seen[1].text, `EVERY adjacent re-entry shows a different equation, even on the collision seed (${seen.map(s=>'"'+s.text+'"').join(' → ')})`);
+  await ctx.close();
+}
+
+/* ---------- 32. F1 (iter 13): flavor theme PERSISTS across a level change + four distinct hues ---------- */
+{
+  console.log('\n[32] F1: theme persists across levels (was reset every load) + four distinct colours');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  async function solve(){ let g=0; while(await p.evaluate(()=>cqTest.quizOpen()) && g++<6){ if(await p.evaluate(()=>cqTest.quizMode())==='intro') await p.evaluate(()=>cqTest.introDismiss()); else await p.evaluate(()=>cqTest.quizPickCorrect()); await p.waitForTimeout(280); } }
+  // activate an 'ocean' flavor cell, then load a DIFFERENT plain level — the theme must survive.
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:5, target:5, maxMoves:10, quizSeed:1, specials:[{ id:0, type:'flavor', x:0, y:1, offPath:true, dist:1, pts:25, variant:'ocean' }],
+    layout:[['S','.','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']] }));
+  await p.evaluate(()=>cqTest.move('D')); await solve();
+  ok(await p.evaluate(()=>cqTest.boardTheme())==='ocean', 'flavor cell applies the ocean theme');
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:3, startValue:2, target:5, maxMoves:6, quizSeed:1, specials:[], layout:[['S','+3','G'],['.','.','.'],['.','.','.']] }));
+  ok(await p.evaluate(()=>cqTest.boardTheme())==='ocean', 'the theme PERSISTS onto the next level (the iter-13 fix; it used to reset to none)');
+  // four distinct background colours
+  const colors = await p.evaluate(()=>{ const bd=document.getElementById('board'); const prev=bd.className; const out={}; for(const v of ['forest','ocean','sunset','twilight']){ bd.className='theme-'+v; out[v]=getComputedStyle(bd).backgroundColor; } bd.className=prev; return out; });
+  ok(new Set(Object.values(colors)).size===4, `the four flavor variants render four distinct colours (${Object.values(colors).join(' / ')})`);
+  await ctx.close();
+}
+
+/* ---------- 33. F2 (iter 13): teleport renders the portal art on both endpoints (A/B frames) ---------- */
+{
+  console.log('\n[33] F2: teleport endpoints render the portal sheet (frame A + frame B), separated');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:5, target:5, maxMoves:14, quizSeed:3, specials:[{ id:0, type:'teleport', x:1, y:0, x2:3, y2:0, offPath:false, pts:20 }],
+    layout:[['S','.','.','.'],['.','.','.','.'],['.','.','.','G'],['.','.','.','.']] }));
+  await p.waitForTimeout(40);
+  const art = await p.evaluate(()=>{
+    const a = document.querySelector('.cell.teleport.tele-a .specialMark');
+    const bb = document.querySelector('.cell.teleport.tele-b .specialMark');
+    const bgA = a ? getComputedStyle(a).backgroundImage : '';
+    const posA = a ? getComputedStyle(a).backgroundPosition : '';
+    const posB = bb ? getComputedStyle(bb).backgroundPosition : '';
+    return { hasA:!!a, hasB:!!bb, usesSheet:/portal-pair-sheet/.test(bgA), posA, posB };
+  });
+  ok(art.hasA && art.hasB, 'both teleport endpoints exist with distinct A/B frame classes');
+  ok(art.usesSheet, 'the portal sheet image is the marker background');
+  ok(art.posA !== art.posB, `frame A and frame B show different sheet halves (A "${art.posA}" vs B "${art.posB}")`);
+  await ctx.close();
+}
+
+/* ---------- 34. F5 (iter 13): triple-tap reveals the dev panel; a jump bypasses the lock and leaves NO persistent trail (progress, last-played, quiz counter, highscore) even after a win ---------- */
+{
+  console.log('\n[34] F5: dev panel jump bypasses the lock and persists NOTHING — even after winning the jumped level');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  const LS = ['bunnys-math-quest-progress','bunnys-math-quest-last','bunnys-math-quest-quiz-attempts','bunnys-math-quest-highscore'];
+  const snap = () => p.evaluate(keys=>JSON.stringify(keys.map(k=>localStorage.getItem(k))), LS);
+  ok(await p.evaluate(()=>cqTest.devPanelOpen())===false, 'dev panel is hidden by default');
+  ok(await p.evaluate(()=>cqTest.devTripleTapVersion() || cqTest.devPanelOpen())===true, 'triple-tapping the version reveals the dev panel');
+  ok(/\d/.test(await p.evaluate(()=>cqTest.devSaltText())), 'the panel shows the campaignSalt');
+  const before = await p.evaluate(()=>({ reached:cqTest.progress().campaignReached, current:cqTest.progress().campaignCurrent, done:cqTest.progress().completedLevels.slice(), cont:cqTest.shouldShowContinue() }));
+  const lsBefore = await snap();
+  // jump to a LOCKED level (3); campaign <4 has no goal quiz, so a bfs move sequence wins outright.
+  const jump = await p.evaluate(()=>{ cqTest.devJump(3); return { mode:gameState.ref.mode, n:gameState.ref.n, screen:cqTest.screen(), flag:cqTest.devFlag() }; });
+  ok(jump.mode==='campaign' && jump.n===3 && jump.screen==='game', 'the jump loads campaign level 3 (bypassing the lock)');
+  ok(jump.flag===true, 'the devJump flag is set');
+  // load-time persistence must be untouched
+  const midLoad = await p.evaluate(()=>({ reached:cqTest.progress().campaignReached, current:cqTest.progress().campaignCurrent }));
+  ok(midLoad.reached===before.reached && midLoad.current===before.current, 'a dev jump does NOT move campaignReached/campaignCurrent at load');
+  ok(await snap()===lsBefore, 'a dev jump writes NOTHING to localStorage at load (no last-played, no quiz-counter advance, no progress save)');
+  // drive the jumped level to a win (compute the move sequence Node-side from the live level)
+  const level = await p.evaluate(()=>JSON.parse(JSON.stringify(gameState.level)));
+  const moves = bfsPath(level);
+  ok(Array.isArray(moves) && moves.length>0, 'found a winning move sequence for the dev-jumped level');
+  for(const m of moves){ await p.evaluate(d=>cqTest.move(d), m); await p.waitForTimeout(30); }
+  const won = await p.evaluate(()=>gameState.status);
+  ok(won==='won', `the dev-jumped level was driven to a win (status ${won})`);
+  // post-win persistence must STILL be untouched — no medal, no unlock, no Continue trail
+  const after = await p.evaluate(()=>({ reached:cqTest.progress().campaignReached, current:cqTest.progress().campaignCurrent, done:cqTest.progress().completedLevels.slice(), cont:cqTest.shouldShowContinue() }));
+  ok(after.reached===before.reached, `winning a dev jump did NOT advance campaignReached (still ${after.reached})`);
+  ok(after.done.indexOf(3)===-1, 'winning a dev jump did NOT mark level 3 completed');
+  ok(after.cont===false && before.cont===false, 'no Continue trail to the locked level after a dev-jumped win');
+  ok(await snap()===lsBefore, 'after a dev-jumped WIN, localStorage is still byte-identical (no highscore/medal, no progress, no last-played)');
+  await ctx.close();
+}
+
+/* ---------- 34b. F5 (iter 13, round-2 fix): a dev jump onto a SPECIAL level persists no intro-seen flag and no theme, while still SHOWING both ---------- */
+{
+  console.log('\n[34b] F5: dev-jumped special flows leave no trail — intro-seen + THEME_KEY stay unwritten, visuals still apply');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  const KEYS = ['bunnys-math-quest-intro-mystery-seen','bunnys-math-quest-intro-teleport-seen','bunnys-math-quest-theme'];
+  const snap = () => p.evaluate(keys=>JSON.stringify(keys.map(k=>localStorage.getItem(k))), KEYS);
+  await p.evaluate(()=>cqTest.clearIntros());          // ensure the mystery intro WOULD fire (not already seen)
+  const before = await snap();
+  // simulate the dev-jump session flag, then load a crafted flavor-special level (mystery intro + theme swap)
+  await p.evaluate(()=>cqTest.setDevFlag(true));
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:5, target:5, maxMoves:10, quizSeed:1, specials:[{ id:0, type:'flavor', x:0, y:1, offPath:true, dist:1, pts:25, variant:'sunset' }],
+    layout:[['S','.','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']] }));
+  await p.evaluate(()=>cqTest.move('D'));               // onto the flavor special → first-contact mystery intro
+  const introShown = await p.evaluate(()=>({ open:cqTest.quizOpen(), mode:cqTest.quizMode() }));
+  ok(introShown.open===true && introShown.mode==='intro', 'the first-time mystery intro STILL shows during a dev jump (in-memory flow intact)');
+  await p.evaluate(()=>cqTest.introDismiss());          // markIntroSeen — must be a no-op under devJump
+  // solve the quiz → activateSpecial → applyFlavor (theme swap, must show but not persist)
+  let g=0; while(await p.evaluate(()=>cqTest.quizOpen()) && g++<6){ await p.evaluate(()=>cqTest.quizPickCorrect()); await p.waitForTimeout(280); }
+  const themed = await p.evaluate(()=>cqTest.boardTheme());
+  ok(themed==='sunset', 'the flavor theme is visually applied during the dev jump');
+  ok(await p.evaluate(()=>cqTest.introSeen('mystery'))===false, 'dismissing the intro under a dev jump did NOT persist intro-mystery-seen');
+  ok(await snap()===before, 'a dev-jumped special flow writes NEITHER intro-seen NOR THEME_KEY (localStorage byte-identical)');
+  await p.evaluate(()=>cqTest.setDevFlag(false));
+  await ctx.close();
+}
+
+/* ---------- 35. F6 (iter 13): an impossible division shows an explanatory toast ---------- */
+{
+  console.log('\n[35] F6: an impossible division explains why (toast.divNo) instead of a silent red flash');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:3, startValue:5, target:5, maxMoves:6, quizSeed:1, specials:[], layout:[['S','/2','G'],['.','.','.'],['.','.','.']] }));
+  await p.evaluate(()=>cqTest.move('R'));   // onto /2 with value 5 → 5%2!=0 → blocked
+  const t = await p.evaluate(()=>({ toast:cqTest.toastText(), value:gameState.value, px:gameState.px }));
+  ok(t.px===0 && t.value===5, 'the impossible division blocks the move (value + position unchanged)');
+  ok(/2/.test(t.toast) && /5/.test(t.toast), `the toast names the divisor and the current value (got "${t.toast}")`);
+  await ctx.close();
+}
+
+/* ---------- 36. F7 (iter 13): the quiz shows textual right/wrong feedback in the modal ---------- */
+{
+  console.log('\n[36] F7: quiz feedback line — "Prøv igen" on wrong, "Rigtigt!" on correct');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  // test-mode level always has a goal quiz; start value === target so the goal entry opens it.
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:3, startValue:5, target:5, maxMoves:6, quizSeed:1, specials:[], layout:[['S','G','.'],['.','.','.'],['.','.','.']] }));
+  await p.evaluate(()=>cqTest.move('R'));   // enter goal with value===target → goal quiz
+  ok(await p.evaluate(()=>cqTest.quizOpen())===true, 'the goal quiz opened');
+  const wrong = await p.evaluate(()=>{ cqTest.quizPickWrong(); return cqTest.quizFeedbackText(); });
+  ok(wrong==='Prøv igen', `a wrong answer shows the retry feedback (got "${wrong}")`);
+  await p.waitForTimeout(360);   // renderQuiz re-rolls the question (clears feedback, re-enables input)
+  const correct = await p.evaluate(()=>{ cqTest.quizPickCorrect(); return cqTest.quizFeedbackText(); });
+  ok(correct==='Rigtigt!', `a correct answer shows the correct feedback (got "${correct}")`);
   await ctx.close();
 }
 
