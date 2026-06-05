@@ -65,6 +65,20 @@
 | quiz.correct | Correct! |
 | quiz.retry | Try again |
 | toast.divNo | {n} doesn't divide {v} |
+| help.button | Help |
+| help.title | How to work it out |
+| help.setup | Set it up: {a} {op} {b} |
+| help.line | {place}: {expr} = {r} |
+| help.write | write {d} |
+| help.carry | carry {d} |
+| help.borrow | {place}: borrow 10 → {x} − {y} = {r} |
+| help.result | Result: {r} |
+| help.column.ones | ones |
+| help.column.tens | tens |
+| help.column.hundreds | hundreds |
+| help.column.thousands | thousands |
+| help.next | Next |
+| help.close | Close |
 | ui.scoreQuiz | Quiz bonus |
 | tutorial.hintsOn | Hide intro |
 | tutorial.hintsOff | Show intro next time |

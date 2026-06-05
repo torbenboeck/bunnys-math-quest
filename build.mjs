@@ -20,7 +20,7 @@ const VERSION = PKG.version;
 const RESERVED = [
   'getLevel', 'loadLevelRef', 'makeRandomRef', 'nextRef', 'setLanguage',
   'gameState', 'progress', 'isLevelUnlocked', 'showMenu', 'startMode', 'cqTest',
-  'BMQ_VERSION', 'shouldShowContinue'
+  'BMQ_VERSION', 'shouldShowContinue', 'explainEquation'
 ];
 
 const SEO_META = [

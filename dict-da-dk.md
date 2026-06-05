@@ -65,6 +65,20 @@
 | quiz.correct | Rigtigt! |
 | quiz.retry | Prøv igen |
 | toast.divNo | {n} går ikke op i {v} |
+| help.button | Hjælp |
+| help.title | Sådan regner du det ud |
+| help.setup | Stil op: {a} {op} {b} |
+| help.line | {place}: {expr} = {r} |
+| help.write | skriv {d} |
+| help.carry | {d} i mente |
+| help.borrow | {place}: lån 10 → {x} − {y} = {r} |
+| help.result | Resultat: {r} |
+| help.column.ones | enere |
+| help.column.tens | tiere |
+| help.column.hundreds | hundreder |
+| help.column.thousands | tusinder |
+| help.next | Næste |
+| help.close | Luk |
 | ui.scoreQuiz | Quiz-bonus |
 | tutorial.hintsOn | Skjul introduktion |
 | tutorial.hintsOff | Vis introduktion næste gang |

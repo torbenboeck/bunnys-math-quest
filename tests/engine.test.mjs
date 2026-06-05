@@ -8,7 +8,7 @@ const {
   INLINE_DICTS, solveLevel, genLevel, genFromDSeed, difficultyParams,
   CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams,
   genDailyLevel, isLevelUnlocked, scoreLevel, genQuizQuestion, genQuizQuestionAvoiding, quizAnswer,
-  quizCategory, quizDifficulty
+  quizCategory, quizDifficulty, explainEquation
 } = E;
 const ADD = [{op:'+'}];   // common category shorthands for tests
 const SUBADD = [{op:'+'},{op:'-'}];
@@ -303,6 +303,64 @@ test('quiz — re-seed per attempt varies the equation; each stays internally co
     assert.equal(q.options[q.correctIndex], quizAnswer(+x, +y, qOp(q.text)), `attempt ${a}: correct option = a∘b`);
   }
   assert.ok(texts.size > 1, `expected >=2 distinct equations across 5 attempts, got ${texts.size}`);
+});
+
+/* ---------------- W1 (iter 14): worked-example decomposition engine ---------------- */
+const PLACE_VAL = { ones: 1, tens: 10, hundreds: 100, thousands: 1000 };
+const SYM = { "+": "+", "-": "-", "*": "×", "/": "÷" };   // matches quizSym(): +,- stay ASCII; *,/ → ×,÷
+// Validate explainEquation(a,b,op): structure (setup/result), every column's digit + carry/borrow, and
+// that the WRITTEN digits reconstruct exactly to a∘b (the heart of the correctness surface).
+function checkExplain(a, b, op){
+  const where = `${a}${SYM[op]}${b}`;
+  const steps = explainEquation(a, b, op);
+  assert.ok(Array.isArray(steps) && steps.length >= 2, `${where}: returns a step list`);
+  assert.equal(steps[0].kind, "setup", `${where}: first step is setup`);
+  assert.deepEqual(steps[0].vals, { a, op: SYM[op], b }, `${where}: setup vals echo a,op,b`);
+  const last = steps[steps.length - 1];
+  assert.equal(last.kind, "result", `${where}: last step is result`);
+  assert.equal(last.vals.r, quizAnswer(a, b, op), `${where}: result step === a∘b`);
+  let recon = 0;
+  for(const s of steps.slice(1, -1)){
+    const v = s.vals;
+    assert.ok(v.place in PLACE_VAL, `${where}: column step has a known place (${v.place})`);
+    if(op === "+"){
+      if(v.ad !== undefined){ const sum = v.ad + v.bd + v.carryIn; assert.equal(v.r, sum, `${where} ${v.place}: column sum`); assert.equal(v.write, sum % 10, `${where} ${v.place}: written digit`); assert.equal(v.carry, Math.floor(sum / 10), `${where} ${v.place}: carry`); }
+      recon += v.write * PLACE_VAL[v.place];
+    } else if(op === "*"){
+      if(v.ad !== undefined){ const prod = v.ad * v.b + v.carryIn; assert.equal(v.r, prod, `${where} ${v.place}: column product`); assert.equal(v.write, prod % 10, `${where} ${v.place}: written digit`); assert.equal(v.carry, Math.floor(prod / 10), `${where} ${v.place}: carry`); }
+      recon += v.write * PLACE_VAL[v.place];
+    } else if(op === "-"){
+      if(s.kind === "borrow"){ assert.equal(v.x, (v.ad - v.borrowIn) + 10, `${where} ${v.place}: borrow minuend`); assert.equal(v.r, v.x - v.y, `${where} ${v.place}: borrow result`); }
+      else { assert.equal(v.r, (v.ad - v.borrowIn) - v.bd, `${where} ${v.place}: subtract result`); }
+      recon += v.r * PLACE_VAL[v.place];
+    } else { // "/"
+      assert.equal(v.r, Math.floor(v.cur / v.b), `${where} ${v.place}: quotient digit`);
+      recon += v.r * PLACE_VAL[v.place];
+    }
+  }
+  assert.equal(recon, quizAnswer(a, b, op), `${where}: written digits reconstruct to a∘b`);
+}
+test('explainEquation — the four signature cases (21−7, 27+15, 23×3, 84÷4)', () => {
+  checkExplain(21, 7, "-");
+  checkExplain(27, 15, "+");
+  checkExplain(23, 3, "*");
+  checkExplain(84, 4, "/");
+});
+test('explainEquation — carry/borrow boundaries: chains, multi-borrow across zeros, place-label edges', () => {
+  // addition carry chains (incl. thousands column + final carry-down)
+  checkExplain(99, 1, "+"); checkExplain(5, 5, "+"); checkExplain(950, 950, "+"); checkExplain(999, 999, "+"); checkExplain(555, 555, "+");
+  // subtraction: single + multi-borrow across one and several zero columns; a==b → 0
+  checkExplain(100, 7, "-"); checkExplain(200, 199, "-"); checkExplain(500, 123, "-"); checkExplain(9, 9, "-"); checkExplain(300, 45, "-");
+  // multiplication: product gains a digit; 3-digit operand; thousands carry
+  checkExplain(27, 4, "*"); checkExplain(99, 9, "*"); checkExplain(234, 3, "*"); checkExplain(125, 8, "*");
+  // division: leading-zero AND interior-zero quotient digits; 3-digit quotient
+  checkExplain(12, 4, "/"); checkExplain(105, 5, "/"); checkExplain(816, 8, "/"); checkExplain(936, 4, "/"); checkExplain(504, 4, "/");
+});
+test('explainEquation — exhaustive sweep: every column reconstructs to a∘b across the full 1–3 digit range', () => {
+  for(let a = 1; a <= 130; a++) for(let b = 1; b <= 130; b++) checkExplain(a, b, "+");   // sums reach the hundreds column
+  for(let a = 1; a <= 130; a++) for(let b = 0; b <= a; b++) checkExplain(a, b, "-");      // a ≥ b ≥ 0; multi-borrow across columns
+  for(let a = 1; a <= 130; a++) for(let m = 2; m <= 9; m++) checkExplain(a, m, "*");      // products reach the thousands column (130×9=1170)
+  for(let b = 2; b <= 9; b++) for(let q = 1; q <= 120; q++) checkExplain(q * b, b, "/");  // clean 3-digit dividends, leading/interior zeros
 });
 
 /* ---------------- dictionaries ---------------- */

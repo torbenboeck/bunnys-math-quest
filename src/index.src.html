@@ -377,6 +377,16 @@
   .quizFeedback.correct{ color:#7fe0a3; }
   .quizFeedback.wrong{ color:#f0998c; }
   #quizCancel{ margin-top:10px; }
+  /* W1 (iter 14): worked-example tutor. "Hjælp" button on the quiz; reveal overlay layered ABOVE it. */
+  .quizHelpBtn{ margin-top:12px; }
+  #helpBack{ z-index:25; }   /* above the quiz modal (.modalBack z-index:20) — modal-over-modal */
+  .helpModal{ width:min(440px, 96vw); text-align:left; }
+  #helpTitle{ text-align:center; margin-bottom:12px; }
+  .helpSteps{ display:flex; flex-direction:column; gap:8px; max-height:54vh; overflow-y:auto; }
+  .helpStep{ background:#262636; border:1px solid #3a3a52; border-radius:10px; padding:9px 12px;
+    font-size:clamp(14px,3.6vw,17px); font-variant-numeric:tabular-nums; line-height:1.35; }
+  .helpStep:first-child{ background:#2c2c40; font-weight:800; }
+  .helpControls{ display:flex; gap:10px; justify-content:center; align-items:center; margin-top:14px; }
   /* F5 (iter 13): obscure dev panel (triple-tap the version). English literals — dev-only, not user-facing. */
   #devPanel .modal{ width:min(320px,94vw); text-align:center; }
   #devSalt{ font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px; color:var(--muted);
@@ -581,7 +591,20 @@
       <h2 id="quizPrompt"></h2>
       <div id="quizOptions" class="quizOptions"></div>
       <div id="quizFeedback" class="quizFeedback"></div>
+      <button id="quizHelp" class="hubBtn quizHelpBtn" type="button"></button>
       <button id="quizCancel" class="linkBtn"></button>
+    </div>
+  </div>
+
+  <!-- ===== W1 (iter 14) worked-example tutor: a modal-over-modal reveal layered above the quiz ===== -->
+  <div id="helpBack" class="modalBack">
+    <div class="modal helpModal">
+      <div id="helpTitle" class="quizTag"></div>
+      <div id="helpSteps" class="helpSteps"></div>
+      <div class="helpControls">
+        <button id="helpNext" class="hubBtn primary" type="button"></button>
+        <button id="helpClose" class="linkBtn" type="button"></button>
+      </div>
     </div>
   </div>
 
@@ -605,9 +628,9 @@
 
 /* ===== embedded dictionaries (content-identical with dict-*.md) ===== */
 const INLINE_DICTS = {
-  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","ui.score":"POINT","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Færre træk","ui.scoreStreakBonus":"Stime-bonus","ui.scoreTotal":"I alt","ui.newBest":"Ny rekord!","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.result":"Dit tal står på skiltet over kaninen og følger med, når du hopper. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.score":"Vind for at samle point. Færre træk og hurtige løsninger giver bonus og flere stjerner ★","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne","quiz.title":"Quiz","quiz.prompt":"Hvad er {q}?","quiz.cancel":"Luk","quiz.correct":"Rigtigt!","quiz.retry":"Prøv igen","toast.divNo":"{n} går ikke op i {v}","ui.scoreQuiz":"Quiz-bonus","tutorial.hintsOn":"Skjul introduktion","tutorial.hintsOff":"Vis introduktion næste gang","toast.points":"+{n} point","toast.hint":"Tip! Den hurtigste vej lyser op.","toast.extraMoves":"+{n} træk","toast.flavor":"Nyt tema!","intro.mystery.title":"Hemmelige felter","intro.mystery.body":"Felter med ? gemmer en bonus. Tryk for at åbne — du skal svare på et matematik-spørgsmål først.","intro.teleport.title":"Teleporter","intro.teleport.body":"Teleporteren flytter dig over til sin parring — nogle gange er det den hurtigste vej til det rigtige tal! Du skal stadig svare på et matematik-spørgsmål først.","intro.dismiss":"OK"} },
-  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","ui.score":"SCORE","ui.scoreBase":"Base","ui.scoreFewerMoves":"Fewer moves","ui.scoreStreakBonus":"Streak bonus","ui.scoreTotal":"Total","ui.newBest":"New best!","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.score":"Win to earn points. Fewer moves and quick solves earn bonuses and more stars ★","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replayConfirm":"Intro will show next time you start the Campaign","quiz.title":"Quiz","quiz.prompt":"What is {q}?","quiz.cancel":"Close","quiz.correct":"Correct!","quiz.retry":"Try again","toast.divNo":"{n} doesn't divide {v}","ui.scoreQuiz":"Quiz bonus","tutorial.hintsOn":"Hide intro","tutorial.hintsOff":"Show intro next time","toast.points":"+{n} points","toast.hint":"Hint! The fastest path lights up.","toast.extraMoves":"+{n} moves","toast.flavor":"New look!","intro.mystery.title":"Mystery cells","intro.mystery.body":"Cells with a ? hide a bonus. Tap to open — but you must answer a math question first.","intro.teleport.title":"Teleporter","intro.teleport.body":"The teleporter sends you to its pair — sometimes that's the fastest route to the right number! You still have to answer a math question first.","intro.dismiss":"OK"} },
-  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Ebenen","ui.modeDaily":"Heutige Ebene","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","ui.score":"PUNKTE","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Weniger Züge","ui.scoreStreakBonus":"Serien-Bonus","ui.scoreTotal":"Gesamt","ui.newBest":"Neuer Rekord!","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.result":"Deine Zahl steht auf dem Schild über dem Hasen und folgt dir beim Hüpfen. Tritt auf die gelben Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.score":"Gewinne, um Punkte zu sammeln. Weniger Züge und schnelle Lösungen bringen Boni und mehr Sterne ★","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt","quiz.title":"Quiz","quiz.prompt":"Was ist {q}?","quiz.cancel":"Schließen","quiz.correct":"Richtig!","quiz.retry":"Nochmal","toast.divNo":"{n} geht nicht in {v} auf","ui.scoreQuiz":"Quiz-Bonus","tutorial.hintsOn":"Anleitung ausblenden","tutorial.hintsOff":"Anleitung nächstes Mal zeigen","toast.points":"+{n} Punkte","toast.hint":"Tipp! Der schnellste Weg leuchtet auf.","toast.extraMoves":"+{n} Züge","toast.flavor":"Neues Thema!","intro.mystery.title":"Geheime Felder","intro.mystery.body":"Felder mit ? verbergen einen Bonus. Tippe zum Öffnen — aber du musst zuerst eine Matheaufgabe lösen.","intro.teleport.title":"Teleporter","intro.teleport.body":"Der Teleporter versetzt dich zu seinem Paar — manchmal ist das der schnellste Weg zur richtigen Zahl! Du musst trotzdem zuerst eine Matheaufgabe lösen.","intro.dismiss":"OK"} }
+  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","ui.score":"POINT","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Færre træk","ui.scoreStreakBonus":"Stime-bonus","ui.scoreTotal":"I alt","ui.newBest":"Ny rekord!","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.result":"Dit tal står på skiltet over kaninen og følger med, når du hopper. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.score":"Vind for at samle point. Færre træk og hurtige løsninger giver bonus og flere stjerner ★","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne","quiz.title":"Quiz","quiz.prompt":"Hvad er {q}?","quiz.cancel":"Luk","quiz.correct":"Rigtigt!","quiz.retry":"Prøv igen","toast.divNo":"{n} går ikke op i {v}","help.button":"Hjælp","help.title":"Sådan regner du det ud","help.setup":"Stil op: {a} {op} {b}","help.line":"{place}: {expr} = {r}","help.write":"skriv {d}","help.carry":"{d} i mente","help.borrow":"{place}: lån 10 → {x} − {y} = {r}","help.result":"Resultat: {r}","help.column.ones":"enere","help.column.tens":"tiere","help.column.hundreds":"hundreder","help.column.thousands":"tusinder","help.next":"Næste","help.close":"Luk","ui.scoreQuiz":"Quiz-bonus","tutorial.hintsOn":"Skjul introduktion","tutorial.hintsOff":"Vis introduktion næste gang","toast.points":"+{n} point","toast.hint":"Tip! Den hurtigste vej lyser op.","toast.extraMoves":"+{n} træk","toast.flavor":"Nyt tema!","intro.mystery.title":"Hemmelige felter","intro.mystery.body":"Felter med ? gemmer en bonus. Tryk for at åbne — du skal svare på et matematik-spørgsmål først.","intro.teleport.title":"Teleporter","intro.teleport.body":"Teleporteren flytter dig over til sin parring — nogle gange er det den hurtigste vej til det rigtige tal! Du skal stadig svare på et matematik-spørgsmål først.","intro.dismiss":"OK"} },
+  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","ui.score":"SCORE","ui.scoreBase":"Base","ui.scoreFewerMoves":"Fewer moves","ui.scoreStreakBonus":"Streak bonus","ui.scoreTotal":"Total","ui.newBest":"New best!","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.score":"Win to earn points. Fewer moves and quick solves earn bonuses and more stars ★","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replayConfirm":"Intro will show next time you start the Campaign","quiz.title":"Quiz","quiz.prompt":"What is {q}?","quiz.cancel":"Close","quiz.correct":"Correct!","quiz.retry":"Try again","toast.divNo":"{n} doesn't divide {v}","help.button":"Help","help.title":"How to work it out","help.setup":"Set it up: {a} {op} {b}","help.line":"{place}: {expr} = {r}","help.write":"write {d}","help.carry":"carry {d}","help.borrow":"{place}: borrow 10 → {x} − {y} = {r}","help.result":"Result: {r}","help.column.ones":"ones","help.column.tens":"tens","help.column.hundreds":"hundreds","help.column.thousands":"thousands","help.next":"Next","help.close":"Close","ui.scoreQuiz":"Quiz bonus","tutorial.hintsOn":"Hide intro","tutorial.hintsOff":"Show intro next time","toast.points":"+{n} points","toast.hint":"Hint! The fastest path lights up.","toast.extraMoves":"+{n} moves","toast.flavor":"New look!","intro.mystery.title":"Mystery cells","intro.mystery.body":"Cells with a ? hide a bonus. Tap to open — but you must answer a math question first.","intro.teleport.title":"Teleporter","intro.teleport.body":"The teleporter sends you to its pair — sometimes that's the fastest route to the right number! You still have to answer a math question first.","intro.dismiss":"OK"} },
+  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Ebenen","ui.modeDaily":"Heutige Ebene","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","ui.score":"PUNKTE","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Weniger Züge","ui.scoreStreakBonus":"Serien-Bonus","ui.scoreTotal":"Gesamt","ui.newBest":"Neuer Rekord!","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.result":"Deine Zahl steht auf dem Schild über dem Hasen und folgt dir beim Hüpfen. Tritt auf die gelben Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.score":"Gewinne, um Punkte zu sammeln. Weniger Züge und schnelle Lösungen bringen Boni und mehr Sterne ★","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt","quiz.title":"Quiz","quiz.prompt":"Was ist {q}?","quiz.cancel":"Schließen","quiz.correct":"Richtig!","quiz.retry":"Nochmal","toast.divNo":"{n} geht nicht in {v} auf","help.button":"Hilfe","help.title":"So rechnest du es aus","help.setup":"Stell auf: {a} {op} {b}","help.line":"{place}: {expr} = {r}","help.write":"schreib {d}","help.carry":"{d} im Übertrag","help.borrow":"{place}: 10 borgen → {x} − {y} = {r}","help.result":"Ergebnis: {r}","help.column.ones":"Einer","help.column.tens":"Zehner","help.column.hundreds":"Hunderter","help.column.thousands":"Tausender","help.next":"Weiter","help.close":"Schließen","ui.scoreQuiz":"Quiz-Bonus","tutorial.hintsOn":"Anleitung ausblenden","tutorial.hintsOff":"Anleitung nächstes Mal zeigen","toast.points":"+{n} Punkte","toast.hint":"Tipp! Der schnellste Weg leuchtet auf.","toast.extraMoves":"+{n} Züge","toast.flavor":"Neues Thema!","intro.mystery.title":"Geheime Felder","intro.mystery.body":"Felder mit ? verbergen einen Bonus. Tippe zum Öffnen — aber du musst zuerst eine Matheaufgabe lösen.","intro.teleport.title":"Teleporter","intro.teleport.body":"Der Teleporter versetzt dich zu seinem Paar — manchmal ist das der schnellste Weg zur richtigen Zahl! Du musst trotzdem zuerst eine Matheaufgabe lösen.","intro.dismiss":"OK"} }
 };
 
 /* ===== engine: BFS solver + seeded procedural generator (shared) ===== */
@@ -1122,6 +1145,67 @@ function quizOperands(category, effLevel, rng){
   }
   return { a: ri(1, mag), b: ri(1, mag), op: "+" };           // "+" (and universal default)
 }
+// W1 (iter 14): worked-example tutor — PURE, deterministic decomposition of a∘b into the standard
+// folkeskole column algorithm. Returns an ordered list of step descriptors { kind, vals }; the UI
+// (renderHelpStep) renders each via dict templates, so the math is locale-independent and only the
+// phrasing is translated. Covers +, −, ×, ÷ across 1–3 digit operands (in-game divisions are clean:
+// no remainder). The LAST step is always { kind:"result" } with vals.r === a∘b. Main correctness
+// surface — unit-tested per column (digit + carry/borrow) and final result. No game state touched.
+//   kinds: "setup" {a,op,b} · "line" {place,expr,r,[write],[carry]} · "borrow" {place,x,y,r} · "result" {r}
+function explainEquation(a, b, op){
+  a = a | 0; b = b | 0;
+  const PLACES = ["ones", "tens", "hundreds", "thousands"];
+  const digitsLE = (n) => { n = Math.abs(n | 0); const d = []; if(n === 0) return [0]; while(n > 0){ d.push(n % 10); n = Math.floor(n / 10); } return d; };
+  const steps = [{ kind: "setup", vals: { a, op: quizSym(op), b } }];
+  if(op === "+"){
+    const da = digitsLE(a), db = digitsLE(b), ncol = Math.max(da.length, db.length);
+    let carry = 0;
+    for(let i = 0; i < ncol; i++){
+      const ad = da[i] || 0, bd = db[i] || 0, sum = ad + bd + carry;
+      const digit = sum % 10, carryOut = (sum - digit) / 10;
+      const expr = ad + " + " + bd + (carry ? " + " + carry : "");
+      steps.push({ kind: "line", vals: { place: PLACES[i], ad, bd, carryIn: carry, expr, r: sum, write: digit, carry: carryOut } });
+      carry = carryOut;
+    }
+    if(carry > 0) steps.push({ kind: "line", vals: { place: PLACES[ncol], expr: String(carry), r: carry, write: carry, carry: 0 } });
+  } else if(op === "-"){
+    const da = digitsLE(a), db = digitsLE(b), ncol = Math.max(da.length, db.length);
+    let borrow = 0;
+    for(let i = 0; i < ncol; i++){
+      const adRaw = da[i] || 0, bd = db[i] || 0, ad = adRaw - borrow;
+      if(ad < bd){
+        const x = ad + 10, r = x - bd;
+        steps.push({ kind: "borrow", vals: { place: PLACES[i], ad: adRaw, borrowIn: borrow, x, y: bd, r, borrowed: 1 } });
+        borrow = 1;
+      } else {
+        const r = ad - bd;
+        steps.push({ kind: "line", vals: { place: PLACES[i], ad: adRaw, bd, borrowIn: borrow, expr: ad + " − " + bd, r } });
+        borrow = 0;
+      }
+    }
+  } else if(op === "*"){
+    const da = digitsLE(a), m = b;
+    let carry = 0, i = 0;
+    for(; i < da.length; i++){
+      const ad = da[i], prod = ad * m + carry;
+      const digit = prod % 10, carryOut = (prod - digit) / 10;
+      const expr = ad + " × " + m + (carry ? " + " + carry : "");
+      steps.push({ kind: "line", vals: { place: PLACES[i], ad, b: m, carryIn: carry, expr, r: prod, write: digit, carry: carryOut } });
+      carry = carryOut;
+    }
+    if(carry > 0) steps.push({ kind: "line", vals: { place: PLACES[i], expr: String(carry), r: carry, write: carry, carry: 0 } });
+  } else { // "/" — short division, MSB→LSB, clean (no remainder shown)
+    const da = digitsLE(a);
+    let rem = 0;
+    for(let i = da.length - 1; i >= 0; i--){
+      const cur = rem * 10 + da[i], q = Math.floor(cur / b);
+      rem = cur - q * b;
+      steps.push({ kind: "line", vals: { place: PLACES[i], cur, b, rem, expr: cur + " ÷ " + b, r: q } });
+    }
+  }
+  steps.push({ kind: "result", vals: { r: quizAnswer(a, b, op) } });
+  return steps;
+}
 // effLevel by mode → curriculum band (spec table): Campaign uses its level number; Endless maps tier;
 // Daily is fixed mid-level. Used to scale operand magnitude where the target alone doesn't.
 function quizDifficulty(ref){
@@ -1153,7 +1237,7 @@ function buildQuizQuestion(a, b, op, rng){
   for(const d of pool){ if(opts.length >= 4) break; if(d >= 0 && opts.indexOf(d) === -1) opts.push(d); }
   for(let pad = ans + 3; opts.length < 4; pad++) if(pad >= 0 && opts.indexOf(pad) === -1) opts.push(pad);
   for(let i = opts.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); const t = opts[i]; opts[i] = opts[j]; opts[j] = t; }
-  return { text: a + " " + quizSym(op) + " " + b, options: opts, correctIndex: opts.indexOf(ans) };
+  return { text: a + " " + quizSym(op) + " " + b, options: opts, correctIndex: opts.indexOf(ans), a, b, op };   // W1: a,b,op for the worked-example tutor
 }
 function genQuizQuestion(cellId, attemptNumber, effLevel, category, rngSeed){
   const rng = quizSeedRng(cellId, attemptNumber, effLevel, rngSeed);
@@ -1308,6 +1392,13 @@ const elQuizPrompt = document.getElementById("quizPrompt");
 const elQuizOptions = document.getElementById("quizOptions");
 const elQuizFeedback = document.getElementById("quizFeedback");   // F7 (iter 13): in-modal right/wrong line
 const elQuizCancel = document.getElementById("quizCancel");
+// W1 (iter 14): worked-example tutor
+const elQuizHelp = document.getElementById("quizHelp");
+const elHelpBack = document.getElementById("helpBack");
+const elHelpTitle = document.getElementById("helpTitle");
+const elHelpSteps = document.getElementById("helpSteps");
+const elHelpNext = document.getElementById("helpNext");
+const elHelpClose = document.getElementById("helpClose");
 
 let cells = [];
 
@@ -2200,6 +2291,7 @@ function openIntro(kind, key, next){
   elQuizPrompt.textContent = t("intro." + kind + ".body");
   elQuizOptions.innerHTML = "";
   setQuizFeedback("", "");   // F7: the info-only intro has no right/wrong state
+  if(elQuizHelp) elQuizHelp.style.display = "none";   // W1: no worked example for an info-only intro
   elQuizCancel.textContent = t("intro.dismiss");
   elQuizBack.classList.add("show");
 }
@@ -2209,6 +2301,45 @@ function dismissIntro(){
   gameState.introNext = null; gameState.introKey = null; gameState.quizMode = "quiz";
   if(next) next(); else closeQuiz();   // next() (openQuiz) re-skins the still-open modal as a question
 }
+// W1 (iter 14): worked-example tutor — a reveal overlay layered above the still-open quiz. It SHOWS the
+// column-method steps for the current equation; it never fills the answer (the child returns and picks).
+let helpSteps = [], helpRevealed = 0, helpOpen = false;
+// Render one step descriptor to a display string via dict templates (math is locale-independent).
+function renderHelpStep(step){
+  const v = step.vals;
+  if(step.kind === "setup") return t("help.setup").replace("{a}", v.a).replace("{op}", v.op).replace("{b}", v.b);
+  if(step.kind === "borrow") return t("help.borrow").replace("{place}", t("help.column." + v.place)).replace("{x}", v.x).replace("{y}", v.y).replace("{r}", v.r);
+  if(step.kind === "result") return t("help.result").replace("{r}", v.r);
+  // "line": place: expr = r  [— skriv {write}] [— {carry} i mente]
+  let s = t("help.line").replace("{place}", t("help.column." + v.place)).replace("{expr}", v.expr).replace("{r}", v.r);
+  if(v.write !== undefined) s += " — " + t("help.write").replace("{d}", v.write);
+  if(v.carry) s += " — " + t("help.carry").replace("{d}", v.carry);
+  return s;
+}
+function renderHelpSteps(){
+  elHelpSteps.innerHTML = "";
+  for(let i = 0; i < helpRevealed; i++){
+    const d = document.createElement("div"); d.className = "helpStep";
+    d.textContent = renderHelpStep(helpSteps[i]);
+    elHelpSteps.appendChild(d);
+  }
+  const more = helpRevealed < helpSteps.length;
+  elHelpNext.textContent = t("help.next");
+  elHelpNext.style.display = more ? "" : "none";
+  elHelpClose.textContent = t("help.close");
+}
+function openHelp(){
+  const q = gameState.quizQuestion;
+  if(!q || q.a === undefined || gameState.quizMode !== "quiz") return;   // only with a live question
+  helpSteps = explainEquation(q.a, q.b, q.op);
+  helpRevealed = 1;                                  // reveal the "setup" step first; "Næste" reveals the rest
+  helpOpen = true;
+  elHelpTitle.textContent = t("help.title");
+  renderHelpSteps();
+  elHelpBack.classList.add("show");
+}
+function helpNext(){ if(helpRevealed < helpSteps.length){ helpRevealed++; renderHelpSteps(); } }
+function closeHelp(){ helpOpen = false; elHelpBack.classList.remove("show"); }   // returns to the open quiz; answer NOT filled
 function openQuiz(action){
   if(gameState.quizTimer){ clearTimeout(gameState.quizTimer); gameState.quizTimer = null; }
   gameState.quizOpen = true; gameState.quizMode = "quiz";
@@ -2239,6 +2370,7 @@ function renderQuiz(){
   elQuizTag.textContent = t("quiz.title");
   elQuizPrompt.textContent = t("quiz.prompt").replace("{q}", q.text);
   elQuizCancel.textContent = t("quiz.cancel");
+  if(elQuizHelp){ elQuizHelp.textContent = t("help.button"); elQuizHelp.style.display = ""; }   // W1: always offer the tutor on a question
   setQuizFeedback("", "");   // F7: clear any prior right/wrong line when a fresh question is shown
   elQuizOptions.innerHTML = "";
   q.options.forEach((opt, i) => {
@@ -2281,6 +2413,7 @@ function closeQuiz(){
   gameState.quizOpen = false; gameState.quizMode = "quiz"; gameState.quizAction = null;
   gameState.quizAttempt = 0; gameState.quizQuestion = null; gameState.introNext = null; gameState.introKey = null;
   setQuizFeedback("", "");   // F7: never carry a right/wrong line into the next open
+  closeHelp();               // W1: never leave the tutor overlay open across a quiz close
   hideQuiz();
 }
 function hideQuiz(){ if(elQuizBack) elQuizBack.classList.remove("show"); }
@@ -2294,6 +2427,11 @@ function setQuizFeedback(msg, kind){
 
 document.addEventListener("keydown", (e) => {
   if(nameOpen) return;
+  if(helpOpen){                               // W1: the tutor overlay is on top — it owns the keys
+    if(e.key === "Escape"){ e.preventDefault(); closeHelp(); }
+    else if(e.key === "Enter" || e.key === " "){ e.preventDefault(); if(helpRevealed < helpSteps.length) helpNext(); else closeHelp(); }
+    return;
+  }
   if(gameState.quizOpen){
     if(gameState.quizMode === "intro"){       // intro modal: Enter/Space/Esc dismiss → proceeds to the quiz
       if(e.key === "Enter" || e.key === " " || e.key === "Escape"){ e.preventDefault(); dismissIntro(); }
@@ -2318,6 +2456,10 @@ document.addEventListener("keydown", (e) => {
   move(DIRS[dir][0], DIRS[dir][1]);
 });
 elQuizCancel.addEventListener("click", onModalCancel);   // intro → dismiss (→ quiz); quiz → cancel (no penalty)
+// W1 (iter 14): worked-example tutor controls
+elQuizHelp.addEventListener("click", openHelp);
+elHelpNext.addEventListener("click", helpNext);
+elHelpClose.addEventListener("click", closeHelp);
 /* tap/click an adjacent cell (Manhattan distance 1) to move there; ignore non-adjacent */
 elBoard.addEventListener("click", (e) => {
   if(screen !== "game" || gameState.status !== "playing") return;
@@ -2632,6 +2774,7 @@ function init(){
 init();
 
 /* ===== test/e2e exposure (after init; kept stable across obfuscation via reservedNames in build.mjs) ===== */
+window.explainEquation = explainEquation;   // W1 (iter 14): pure decomposition (also extracted by engine.test.mjs)
 window.getLevel = getLevel;
 window.loadLevelRef = loadLevelRef;
 window.makeRandomRef = makeRandomRef;
@@ -2724,9 +2867,20 @@ window.cqTest = {
   devJump(n){ devJump(n); },                                                                 // F5: jump without recording progress
   devFlag(){ return !!gameState.devJump; },                                                  // F5
   setDevFlag(on){ gameState.devJump = !!on; },                                               // F5: drive the dev-jump persistence guards deterministically in e2e
+  // W1 (iter 14): worked-example tutor hooks
+  helpButtonShown(){ return !!(elQuizHelp && elQuizHelp.style.display !== "none" && gameState.quizOpen && gameState.quizMode === "quiz"); },
+  openHelp(){ openHelp(); },
+  helpNext(){ helpNext(); },
+  closeHelp(){ closeHelp(); },
+  helpOpen(){ return helpOpen; },
+  helpStepCount(){ return helpSteps.length; },
+  helpRevealedCount(){ return helpRevealed; },
+  helpRevealAll(){ while(helpRevealed < helpSteps.length) helpNext(); return helpStepsText(); },
+  helpStepsText(){ return helpStepsText(); },
   progress(){ return progress; },
   daily(){ return daily; }
 };
+function helpStepsText(){ return Array.from(elHelpSteps.querySelectorAll(".helpStep")).map(d => d.textContent); }
 
 </script>
 </body>

@@ -1002,6 +1002,45 @@ function bfsPath(L){
   await ctx.close();
 }
 
+/* ---------- 37. W1 (iter 14): worked-example tutor — engine probe + Hjælp reveal flow ---------- */
+{
+  console.log('\n[37] W1: worked-example tutor — explainEquation (obfuscated) + Hjælp overlay reveal');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  // (a) probe the OBFUSCATED engine directly for the required equations
+  const PLACE = { ones:1, tens:10, hundreds:100, thousands:1000 };
+  for(const [a,b,op,res] of [[21,7,'-',14],[27,15,'+',42],[23,3,'*',69],[84,4,'/',21],[234,3,'*',702]]){
+    const steps = await p.evaluate(([a,b,op])=>window.explainEquation(a,b,op), [a,b,op]);
+    ok(Array.isArray(steps) && steps[0].kind==='setup', `${a}${op}${b}: explainEquation returns steps (setup first)`);
+    const last = steps[steps.length-1];
+    ok(last.kind==='result' && last.vals.r===res, `${a}${op}${b}: result step === ${res} (got ${last.vals.r})`);
+    // reconstruct from the written/quotient/result digits per column
+    let recon = 0;
+    for(const s of steps.slice(1,-1)){ const v=s.vals; const d = (op==='+'||op==='*') ? v.write : v.r; recon += d * PLACE[v.place]; }
+    ok(recon===res, `${a}${op}${b}: column digits reconstruct to ${res} (got ${recon})`);
+  }
+  // (b) the Hjælp button reveal flow on a live goal quiz — must NOT fill the answer
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:3, startValue:5, target:5, maxMoves:6, quizSeed:1, specials:[], layout:[['S','G','.'],['.','.','.'],['.','.','.']] }));
+  await p.evaluate(()=>cqTest.move('R'));   // open the goal quiz
+  ok(await p.evaluate(()=>cqTest.quizOpen())===true, 'goal quiz opened');
+  ok(await p.evaluate(()=>cqTest.helpButtonShown())===true, 'the Hjælp button is shown on the quiz');
+  const q = await p.evaluate(()=>{ const qq=gameState.quizQuestion; return { a:qq.a, b:qq.b, op:qq.op }; });
+  const expected = q.op==='+'?q.a+q.b:q.op==='-'?q.a-q.b:q.op==='*'?q.a*q.b:q.a/q.b;
+  await p.evaluate(()=>cqTest.openHelp());
+  ok(await p.evaluate(()=>cqTest.helpOpen())===true, 'Hjælp opens the tutor overlay');
+  const n = await p.evaluate(()=>cqTest.helpStepCount());
+  ok(n>=2 && await p.evaluate(()=>cqTest.helpRevealedCount())===1, `only the setup step is revealed first (count ${n})`);
+  const lines = await p.evaluate(()=>cqTest.helpRevealAll());
+  ok(await p.evaluate(()=>cqTest.helpRevealedCount())===n, 'stepping reveals every step');
+  ok(lines[0].includes(String(q.a)) && lines[0].includes(String(q.b)), `the setup line shows the operands (${lines[0]})`);
+  ok(lines[lines.length-1].includes(String(expected)), `the final line shows the result ${expected} (${lines[lines.length-1]})`);
+  // close → returns to the still-open quiz, answer NOT filled
+  await p.evaluate(()=>cqTest.closeHelp());
+  const after = await p.evaluate(()=>({ help:cqTest.helpOpen(), quiz:cqTest.quizOpen(), status:gameState.status }));
+  ok(after.help===false && after.quiz===true && after.status==='playing', 'closing the tutor returns to the open quiz without filling the answer');
+  await ctx.close();
+}
+
 await b.close();
 console.log(`\nFEATURE PROBLEMS: ${problems}`);
 process.exit(problems>0?1:0);

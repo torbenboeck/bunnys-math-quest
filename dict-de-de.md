@@ -65,6 +65,20 @@
 | quiz.correct | Richtig! |
 | quiz.retry | Nochmal |
 | toast.divNo | {n} geht nicht in {v} auf |
+| help.button | Hilfe |
+| help.title | So rechnest du es aus |
+| help.setup | Stell auf: {a} {op} {b} |
+| help.line | {place}: {expr} = {r} |
+| help.write | schreib {d} |
+| help.carry | {d} im Übertrag |
+| help.borrow | {place}: 10 borgen → {x} − {y} = {r} |
+| help.result | Ergebnis: {r} |
+| help.column.ones | Einer |
+| help.column.tens | Zehner |
+| help.column.hundreds | Hunderter |
+| help.column.thousands | Tausender |
+| help.next | Weiter |
+| help.close | Schließen |
 | ui.scoreQuiz | Quiz-Bonus |
 | tutorial.hintsOn | Anleitung ausblenden |
 | tutorial.hintsOff | Anleitung nächstes Mal zeigen |
