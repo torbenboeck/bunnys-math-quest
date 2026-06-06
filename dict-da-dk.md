@@ -79,6 +79,11 @@
 | help.column.thousands | tusinder |
 | help.next | Næste |
 | help.close | Luk |
+| help.stuck | Sidder du fast? |
+| help.progress | Spørgsmål {i} af {n} |
+| help.revealed | Her er vejen! |
+| help.noStars | Ingen stjerner denne gang |
+| help.noRoute | Ingen vej herfra |
 | ui.scoreQuiz | Quiz-bonus |
 | tutorial.hintsOn | Skjul introduktion |
 | tutorial.hintsOff | Vis introduktion næste gang |

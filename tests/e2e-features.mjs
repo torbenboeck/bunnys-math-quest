@@ -1041,6 +1041,75 @@ function bfsPath(L){
   await ctx.close();
 }
 
+/* ---------- 38. W2 (iter 14): "Sidder du fast?" rescue — button per mode, N correct reveals red route, special needs N=5, cancel free, win after hint = 0 stars ---------- */
+{
+  console.log('\n[38] W2: rescue button + red path reveal + 0-star penalty');
+  const { ctx, p } = await fresh(named);
+  await p.waitForTimeout(80);
+  // (a) the button is visible during active play in every mode
+  await p.evaluate(()=>cqTest.startCampaign(2, true));
+  ok(await p.evaluate(()=>cqTest.stuckButtonShown())===true, 'rescue button visible in Campaign');
+  await p.evaluate(()=>cqTest.startEndless('easy'));
+  ok(await p.evaluate(()=>cqTest.stuckButtonShown())===true, 'rescue button visible in Endless');
+  await p.evaluate(()=>cqTest.startDaily());
+  ok(await p.evaluate(()=>cqTest.stuckButtonShown())===true, 'rescue button visible in Daily');
+  // (b) N=3 with no special; answering 3 correct reveals the RED route and sets pathHintUsed
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:3, startValue:2, target:5, maxMoves:6, quizSeed:1, specials:[], layout:[['S','+3','G'],['.','.','.'],['.','.','.']] }));
+  ok(await p.evaluate(()=>cqTest.stuckButtonShown())===true, 'rescue button visible on a test level');
+  await p.evaluate(()=>cqTest.startRescue());
+  ok(await p.evaluate(()=>cqTest.quizOpen())===true && await p.evaluate(()=>cqTest.rescueNeed())===3, 'rescue opens the quiz needing N=3 (no special)');
+  ok(await p.evaluate(()=>cqTest.stuckButtonShown())===false, 'the rescue button hides while the rescue quiz is up');
+  for(let i=0;i<3;i++){ await p.evaluate(()=>cqTest.quizPickCorrect()); await p.waitForTimeout(260); }
+  const rev = await p.evaluate(()=>({ used:cqTest.pathHintUsed(), glow:cqTest.pathHintGlowCount(), quiz:cqTest.quizOpen(), toast:cqTest.toastText() }));
+  ok(rev.used===true && rev.glow>0, `3 correct answers reveal the red route (glow ${rev.glow}) and set pathHintUsed`);
+  ok(rev.quiz===false, 'the rescue modal closes after the route is revealed');
+  // (c) win after the reveal → 0 stars
+  await p.evaluate(()=>{ cqTest.move('R'); });   // S→+3 (value 5)
+  await p.evaluate(()=>cqTest.move('R'));        // enter goal value===target → goal quiz
+  let g=0; while(await p.evaluate(()=>cqTest.quizOpen()) && g++<6){ await p.evaluate(()=>cqTest.quizPickCorrect()); await p.waitForTimeout(260); }
+  const won = await p.evaluate(()=>({ status:gameState.status, stars:cqTest.lastScore() ? cqTest.lastScore().stars : null }));
+  ok(won.status==='won' && won.stars===0, `a win after using the rescue scores 0 stars (got ${won.stars})`);
+  // (d) a special level needs N=5
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:2, target:5, maxMoves:10, quizSeed:9, specials:[{ id:0, type:'bonus', x:0, y:1, offPath:true, dist:1, pts:50 }], layout:[['S','+3','G','.'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']] }));
+  await p.evaluate(()=>cqTest.startRescue());
+  ok(await p.evaluate(()=>cqTest.rescueNeed())===5, 'a level with a special requires N=5');
+  // (e) cancelling the rescue costs nothing — no reveal, no penalty
+  await p.evaluate(()=>cqTest.quizCancel());
+  const cancelled = await p.evaluate(()=>({ used:cqTest.pathHintUsed(), glow:cqTest.pathHintGlowCount(), active:cqTest.rescueActive(), quiz:cqTest.quizOpen() }));
+  ok(cancelled.used===false && cancelled.glow===0 && cancelled.active===false && cancelled.quiz===false, 'cancelling the rescue reveals nothing and costs nothing');
+  ok(await p.evaluate(()=>cqTest.stuckButtonShown())===true, 'the rescue button returns after cancel');
+  // (f) Codex review fix: rescue solves from the CURRENT state — after an off-optimal move, the red
+  // trail must start from where the bunny IS, not the pristine from-start route.
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:3, startValue:2, target:5, maxMoves:9, quizSeed:1, specials:[], layout:[['S','.','+3'],['.','.','.'],['.','.','G']] }));
+  await p.evaluate(()=>cqTest.move('D'));   // step off the top row to (0,1); no operator spent
+  const here = await p.evaluate(()=>({ px:gameState.px, py:gameState.py }));
+  ok(here.px===0 && here.py===1, 'bunny moved off the optimal row to (0,1)');
+  await p.evaluate(()=>cqTest.startRescue());
+  for(let i=0;i<3;i++){ await p.evaluate(()=>cqTest.quizPickCorrect()); await p.waitForTimeout(260); }
+  const cur = await p.evaluate(()=>({ used:cqTest.pathHintUsed(), here:cqTest.pathHintGlowAt(0,1) }));
+  // The from-START optimal route never touches (0,1); only a current-state solve seeds the trail there.
+  ok(cur.used===true && cur.here===true, 'the revealed route is glowed FROM the current cell (0,1) — a current-state solve, not the pristine from-start route');
+  // (g) Codex review fix: if no winnable route exists from the current state, the rescue costs nothing
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:3, startValue:2, target:5, maxMoves:9, quizSeed:1, specials:[], layout:[['S','+3','G'],['+9','.','.'],['.','.','.']] }));
+  await p.evaluate(()=>cqTest.move('D'));   // onto +9 → value 11; now 11→5 is impossible (+3 only) → no route
+  await p.evaluate(()=>cqTest.startRescue());
+  for(let i=0;i<3;i++){ await p.evaluate(()=>cqTest.quizPickCorrect()); await p.waitForTimeout(260); }
+  const noRoute = await p.evaluate(()=>({ used:cqTest.pathHintUsed(), glow:cqTest.pathHintGlowCount(), toast:cqTest.toastText() }));
+  ok(noRoute.used===false && noRoute.glow===0, 'no winnable route from here → no reveal and NO star penalty');
+  // (h) Codex round-2 fix: a route that exists geometrically but is too LONG for the remaining move
+  // budget must NOT be revealed/charged. maxMoves=4; after 2 wasted moves the shortest route from the
+  // corner back to +3 then the goal is 5 moves > remaining 2 → help.noRoute, no penalty.
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:4, startValue:2, target:5, maxMoves:4, quizSeed:1, specials:[], layout:[['S','.','+3','G'],['.','.','.','.'],['.','.','.','.'],['.','.','.','.']] }));
+  await p.evaluate(()=>{ cqTest.move('D'); cqTest.move('D'); });   // waste 2 moves to (0,2); no operator spent
+  const budget = await p.evaluate(()=>({ moves:gameState.moves, max:cqTest.maxMoves() }));
+  ok(budget.moves===2 && budget.max===4, `2 moves wasted, remaining budget ${budget.max-budget.moves}`);
+  await p.evaluate(()=>cqTest.startRescue());
+  for(let i=0;i<3;i++){ await p.evaluate(()=>cqTest.quizPickCorrect()); await p.waitForTimeout(260); }
+  const overBudget = await p.evaluate(()=>({ used:cqTest.pathHintUsed(), glow:cqTest.pathHintGlowCount() }));
+  ok(overBudget.used===false && overBudget.glow===0, 'a geometric route that exceeds the remaining budget → no reveal, no star penalty');
+  await ctx.close();
+}
+
 await b.close();
 console.log(`\nFEATURE PROBLEMS: ${problems}`);
 process.exit(problems>0?1:0);

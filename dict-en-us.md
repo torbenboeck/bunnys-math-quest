@@ -79,6 +79,11 @@
 | help.column.thousands | thousands |
 | help.next | Next |
 | help.close | Close |
+| help.stuck | Stuck? |
+| help.progress | Question {i} of {n} |
+| help.revealed | Here's the way! |
+| help.noStars | No stars this time |
+| help.noRoute | No way from here |
 | ui.scoreQuiz | Quiz bonus |
 | tutorial.hintsOn | Hide intro |
 | tutorial.hintsOff | Show intro next time |

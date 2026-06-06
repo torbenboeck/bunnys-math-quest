@@ -175,6 +175,9 @@
   /* hint-reveal: the optimal path glows for ~3s */
   .cell.hintGlow{ animation:hintGlow 1s ease-in-out infinite; }
   @keyframes hintGlow{ 0%,100%{ box-shadow:inset 0 0 0 2px rgba(255,230,120,.45), 0 0 8px rgba(255,220,90,.45); } 50%{ box-shadow:inset 0 0 0 2px rgba(255,230,120,.85), 0 0 16px rgba(255,220,90,.85); } }
+  /* W2 (iter 14): rescue route reveal — RED glow, brighter/longer-lived than the yellow hint (~8s via JS timer) */
+  .cell.pathHintGlow{ animation:pathHintGlow .9s ease-in-out infinite; }
+  @keyframes pathHintGlow{ 0%,100%{ box-shadow:inset 0 0 0 2px rgba(255,110,90,.55), 0 0 10px rgba(235,70,55,.55); } 50%{ box-shadow:inset 0 0 0 3px rgba(255,120,100,.95), 0 0 20px rgba(235,70,55,.95); } }
   /* point-bonus float */
   .floatPts{ position:absolute; inset:0; display:grid; place-items:center; z-index:7; pointer-events:none;
     color:#ffe46b; font-weight:800; font-size:calc(var(--cell)*.34); text-shadow:0 1px 2px rgba(0,0,0,.5);
@@ -358,6 +361,10 @@
   .hubBtn.primary{ background:#3f6f4a; border-color:#56935f; }
   .hubBtn.primary:hover{ background:#4a8157; }
   .hubBtn:disabled{ opacity:.45; cursor:not-allowed; }
+  /* W2 (iter 14): always-visible rescue button row under the HUD */
+  #stuckRow{ display:flex; justify-content:center; margin:2px 0 6px; }
+  #stuckBtn{ font-size:13px; padding:7px 14px; }
+  #stuckRow.hidden{ display:none; }
   /* ---------- quiz modal (B4) ---------- */
   .quizModal{ width:min(420px, 96vw); text-align:center; }
   .quizTag{ font-size:11px; letter-spacing:3px; font-weight:800; color:var(--accent); text-transform:uppercase; margin-bottom:8px; }
@@ -508,6 +515,8 @@
       <div id="hudScore"></div>
       <div id="hudMoves"></div>
     </div>
+    <!-- W2 (iter 14): always-visible rescue button during play -->
+    <div id="stuckRow"><button id="stuckBtn" class="hubBtn" type="button"></button></div>
 
     <div id="boardWrap">
       <!-- corner icons anchored to the gameboard (F6) -->
@@ -628,9 +637,9 @@
 
 /* ===== embedded dictionaries (content-identical with dict-*.md) ===== */
 const INLINE_DICTS = {
-  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","ui.score":"POINT","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Færre træk","ui.scoreStreakBonus":"Stime-bonus","ui.scoreTotal":"I alt","ui.newBest":"Ny rekord!","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.result":"Dit tal står på skiltet over kaninen og følger med, når du hopper. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.score":"Vind for at samle point. Færre træk og hurtige løsninger giver bonus og flere stjerner ★","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne","quiz.title":"Quiz","quiz.prompt":"Hvad er {q}?","quiz.cancel":"Luk","quiz.correct":"Rigtigt!","quiz.retry":"Prøv igen","toast.divNo":"{n} går ikke op i {v}","help.button":"Hjælp","help.title":"Sådan regner du det ud","help.setup":"Stil op: {a} {op} {b}","help.line":"{place}: {expr} = {r}","help.write":"skriv {d}","help.carry":"{d} i mente","help.borrow":"{place}: lån 10 → {x} − {y} = {r}","help.result":"Resultat: {r}","help.column.ones":"enere","help.column.tens":"tiere","help.column.hundreds":"hundreder","help.column.thousands":"tusinder","help.next":"Næste","help.close":"Luk","ui.scoreQuiz":"Quiz-bonus","tutorial.hintsOn":"Skjul introduktion","tutorial.hintsOff":"Vis introduktion næste gang","toast.points":"+{n} point","toast.hint":"Tip! Den hurtigste vej lyser op.","toast.extraMoves":"+{n} træk","toast.flavor":"Nyt tema!","intro.mystery.title":"Hemmelige felter","intro.mystery.body":"Felter med ? gemmer en bonus. Tryk for at åbne — du skal svare på et matematik-spørgsmål først.","intro.teleport.title":"Teleporter","intro.teleport.body":"Teleporteren flytter dig over til sin parring — nogle gange er det den hurtigste vej til det rigtige tal! Du skal stadig svare på et matematik-spørgsmål først.","intro.dismiss":"OK"} },
-  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","ui.score":"SCORE","ui.scoreBase":"Base","ui.scoreFewerMoves":"Fewer moves","ui.scoreStreakBonus":"Streak bonus","ui.scoreTotal":"Total","ui.newBest":"New best!","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.score":"Win to earn points. Fewer moves and quick solves earn bonuses and more stars ★","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replayConfirm":"Intro will show next time you start the Campaign","quiz.title":"Quiz","quiz.prompt":"What is {q}?","quiz.cancel":"Close","quiz.correct":"Correct!","quiz.retry":"Try again","toast.divNo":"{n} doesn't divide {v}","help.button":"Help","help.title":"How to work it out","help.setup":"Set it up: {a} {op} {b}","help.line":"{place}: {expr} = {r}","help.write":"write {d}","help.carry":"carry {d}","help.borrow":"{place}: borrow 10 → {x} − {y} = {r}","help.result":"Result: {r}","help.column.ones":"ones","help.column.tens":"tens","help.column.hundreds":"hundreds","help.column.thousands":"thousands","help.next":"Next","help.close":"Close","ui.scoreQuiz":"Quiz bonus","tutorial.hintsOn":"Hide intro","tutorial.hintsOff":"Show intro next time","toast.points":"+{n} points","toast.hint":"Hint! The fastest path lights up.","toast.extraMoves":"+{n} moves","toast.flavor":"New look!","intro.mystery.title":"Mystery cells","intro.mystery.body":"Cells with a ? hide a bonus. Tap to open — but you must answer a math question first.","intro.teleport.title":"Teleporter","intro.teleport.body":"The teleporter sends you to its pair — sometimes that's the fastest route to the right number! You still have to answer a math question first.","intro.dismiss":"OK"} },
-  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Ebenen","ui.modeDaily":"Heutige Ebene","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","ui.score":"PUNKTE","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Weniger Züge","ui.scoreStreakBonus":"Serien-Bonus","ui.scoreTotal":"Gesamt","ui.newBest":"Neuer Rekord!","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.result":"Deine Zahl steht auf dem Schild über dem Hasen und folgt dir beim Hüpfen. Tritt auf die gelben Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.score":"Gewinne, um Punkte zu sammeln. Weniger Züge und schnelle Lösungen bringen Boni und mehr Sterne ★","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt","quiz.title":"Quiz","quiz.prompt":"Was ist {q}?","quiz.cancel":"Schließen","quiz.correct":"Richtig!","quiz.retry":"Nochmal","toast.divNo":"{n} geht nicht in {v} auf","help.button":"Hilfe","help.title":"So rechnest du es aus","help.setup":"Stell auf: {a} {op} {b}","help.line":"{place}: {expr} = {r}","help.write":"schreib {d}","help.carry":"{d} im Übertrag","help.borrow":"{place}: 10 borgen → {x} − {y} = {r}","help.result":"Ergebnis: {r}","help.column.ones":"Einer","help.column.tens":"Zehner","help.column.hundreds":"Hunderter","help.column.thousands":"Tausender","help.next":"Weiter","help.close":"Schließen","ui.scoreQuiz":"Quiz-Bonus","tutorial.hintsOn":"Anleitung ausblenden","tutorial.hintsOff":"Anleitung nächstes Mal zeigen","toast.points":"+{n} Punkte","toast.hint":"Tipp! Der schnellste Weg leuchtet auf.","toast.extraMoves":"+{n} Züge","toast.flavor":"Neues Thema!","intro.mystery.title":"Geheime Felder","intro.mystery.body":"Felder mit ? verbergen einen Bonus. Tippe zum Öffnen — aber du musst zuerst eine Matheaufgabe lösen.","intro.teleport.title":"Teleporter","intro.teleport.body":"Der Teleporter versetzt dich zu seinem Paar — manchmal ist das der schnellste Weg zur richtigen Zahl! Du musst trotzdem zuerst eine Matheaufgabe lösen.","intro.dismiss":"OK"} }
+  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","ui.score":"POINT","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Færre træk","ui.scoreStreakBonus":"Stime-bonus","ui.scoreTotal":"I alt","ui.newBest":"Ny rekord!","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at flytte","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne","tutorial.result":"Dit tal står på skiltet over kaninen og følger med, når du hopper. Gå på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.score":"Vind for at samle point. Færre træk og hurtige løsninger giver bonus og flere stjerner ★","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replayConfirm":"Introduktion vises næste gang du starter Kampagne","quiz.title":"Quiz","quiz.prompt":"Hvad er {q}?","quiz.cancel":"Luk","quiz.correct":"Rigtigt!","quiz.retry":"Prøv igen","toast.divNo":"{n} går ikke op i {v}","help.button":"Hjælp","help.title":"Sådan regner du det ud","help.setup":"Stil op: {a} {op} {b}","help.line":"{place}: {expr} = {r}","help.write":"skriv {d}","help.carry":"{d} i mente","help.borrow":"{place}: lån 10 → {x} − {y} = {r}","help.result":"Resultat: {r}","help.column.ones":"enere","help.column.tens":"tiere","help.column.hundreds":"hundreder","help.column.thousands":"tusinder","help.next":"Næste","help.close":"Luk","help.stuck":"Sidder du fast?","help.progress":"Spørgsmål {i} af {n}","help.revealed":"Her er vejen!","help.noStars":"Ingen stjerner denne gang","help.noRoute":"Ingen vej herfra","ui.scoreQuiz":"Quiz-bonus","tutorial.hintsOn":"Skjul introduktion","tutorial.hintsOff":"Vis introduktion næste gang","toast.points":"+{n} point","toast.hint":"Tip! Den hurtigste vej lyser op.","toast.extraMoves":"+{n} træk","toast.flavor":"Nyt tema!","intro.mystery.title":"Hemmelige felter","intro.mystery.body":"Felter med ? gemmer en bonus. Tryk for at åbne — du skal svare på et matematik-spørgsmål først.","intro.teleport.title":"Teleporter","intro.teleport.body":"Teleporteren flytter dig over til sin parring — nogle gange er det den hurtigste vej til det rigtige tal! Du skal stadig svare på et matematik-spørgsmål først.","intro.dismiss":"OK"} },
+  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","ui.score":"SCORE","ui.scoreBase":"Base","ui.scoreFewerMoves":"Fewer moves","ui.scoreStreakBonus":"Streak bonus","ui.scoreTotal":"Total","ui.newBest":"New best!","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.score":"Win to earn points. Fewer moves and quick solves earn bonuses and more stars ★","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replayConfirm":"Intro will show next time you start the Campaign","quiz.title":"Quiz","quiz.prompt":"What is {q}?","quiz.cancel":"Close","quiz.correct":"Correct!","quiz.retry":"Try again","toast.divNo":"{n} doesn't divide {v}","help.button":"Help","help.title":"How to work it out","help.setup":"Set it up: {a} {op} {b}","help.line":"{place}: {expr} = {r}","help.write":"write {d}","help.carry":"carry {d}","help.borrow":"{place}: borrow 10 → {x} − {y} = {r}","help.result":"Result: {r}","help.column.ones":"ones","help.column.tens":"tens","help.column.hundreds":"hundreds","help.column.thousands":"thousands","help.next":"Next","help.close":"Close","help.stuck":"Stuck?","help.progress":"Question {i} of {n}","help.revealed":"Here's the way!","help.noStars":"No stars this time","help.noRoute":"No way from here","ui.scoreQuiz":"Quiz bonus","tutorial.hintsOn":"Hide intro","tutorial.hintsOff":"Show intro next time","toast.points":"+{n} points","toast.hint":"Hint! The fastest path lights up.","toast.extraMoves":"+{n} moves","toast.flavor":"New look!","intro.mystery.title":"Mystery cells","intro.mystery.body":"Cells with a ? hide a bonus. Tap to open — but you must answer a math question first.","intro.teleport.title":"Teleporter","intro.teleport.body":"The teleporter sends you to its pair — sometimes that's the fastest route to the right number! You still have to answer a math question first.","intro.dismiss":"OK"} },
+  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"STUFE","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Ebenen","ui.modeDaily":"Heutige Ebene","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","ui.score":"PUNKTE","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Weniger Züge","ui.scoreStreakBonus":"Serien-Bonus","ui.scoreTotal":"Gesamt","ui.newBest":"Neuer Rekord!","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf eine Zelle neben mir um zu ziehen","tutorial.move.pointer":"Klicke auf eine Zelle neben mir — oder benutze die Pfeiltasten","tutorial.result":"Deine Zahl steht auf dem Schild über dem Hasen und folgt dir beim Hüpfen. Tritt auf die gelben Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.score":"Gewinne, um Punkte zu sammeln. Weniger Züge und schnelle Lösungen bringen Boni und mehr Sterne ★","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replayConfirm":"Anleitung wird beim nächsten Start der Kampagne gezeigt","quiz.title":"Quiz","quiz.prompt":"Was ist {q}?","quiz.cancel":"Schließen","quiz.correct":"Richtig!","quiz.retry":"Nochmal","toast.divNo":"{n} geht nicht in {v} auf","help.button":"Hilfe","help.title":"So rechnest du es aus","help.setup":"Stell auf: {a} {op} {b}","help.line":"{place}: {expr} = {r}","help.write":"schreib {d}","help.carry":"{d} im Übertrag","help.borrow":"{place}: 10 borgen → {x} − {y} = {r}","help.result":"Ergebnis: {r}","help.column.ones":"Einer","help.column.tens":"Zehner","help.column.hundreds":"Hunderter","help.column.thousands":"Tausender","help.next":"Weiter","help.close":"Schließen","help.stuck":"Steckst du fest?","help.progress":"Frage {i} von {n}","help.revealed":"Hier ist der Weg!","help.noStars":"Keine Sterne diesmal","help.noRoute":"Kein Weg von hier","ui.scoreQuiz":"Quiz-Bonus","tutorial.hintsOn":"Anleitung ausblenden","tutorial.hintsOff":"Anleitung nächstes Mal zeigen","toast.points":"+{n} Punkte","toast.hint":"Tipp! Der schnellste Weg leuchtet auf.","toast.extraMoves":"+{n} Züge","toast.flavor":"Neues Thema!","intro.mystery.title":"Geheime Felder","intro.mystery.body":"Felder mit ? verbergen einen Bonus. Tippe zum Öffnen — aber du musst zuerst eine Matheaufgabe lösen.","intro.teleport.title":"Teleporter","intro.teleport.body":"Der Teleporter versetzt dich zu seinem Paar — manchmal ist das der schnellste Weg zur richtigen Zahl! Du musst trotzdem zuerst eine Matheaufgabe lösen.","intro.dismiss":"OK"} }
 };
 
 /* ===== engine: BFS solver + seeded procedural generator (shared) ===== */
@@ -784,8 +793,11 @@ function solveLevel(level, opts){
   return {solvable:minMoves!==null, minMoves, solutionCount};
 }
 // Path-returning shortest solve (models operators + teleport), used by the hint-reveal special to
-// glow the optimal route. Returns an array of {x,y} from start to goal, or null.
-function solvePath(level){
+// glow the optimal route. Returns an array of {x,y} from the seed to goal, or null.
+// W2 (iter 14): an optional `from` = { x, y, value, spent (Set of "x,y") } seeds the BFS from the CURRENT
+// runtime state instead of the pristine start — so the rescue reveals a route the stuck player can actually
+// follow from where they are (spent operators are baked into the initial mask). Omit `from` → from start.
+function solvePath(level, from){
   const N=level.gridSize, layout=level.layout, target=level.target;
   const opRe=/^[+\-*/]\d+$/; let start=null, goal=null, nbits=0; const opBit={}, opInfo={};
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){ const c=layout[y][x];
@@ -794,8 +806,12 @@ function solvePath(level){
   const tele={}; for(const sp of (level.specials||[])){ if(sp.type==="teleport"){ tele[sp.x+","+sp.y]=[sp.x2,sp.y2]; tele[sp.x2+","+sp.y2]=[sp.x,sp.y]; } }
   const isWall=(x,y)=> x<0||y<0||x>=N||y>=N||layout[y][x]==="#";
   const dirs=[[1,0],[-1,0],[0,1],[0,-1]]; const VMAX=110, VMIN=-5, MASKS=1<<nbits, goalC=goal.y*N+goal.x;
-  const seen=new Set([MASKS*((level.startValue-VMIN)+116*(start.y*N+start.x))]);
-  const q=[{x:start.x,y:start.y,value:level.startValue,mask:0,par:null}]; let h=0;
+  // seed cell/value/mask: current state when `from` given (spent ops → initial mask), else the level start.
+  let sx=start.x, sy=start.y, sval=level.startValue, smask=0;
+  if(from){ sx=from.x|0; sy=from.y|0; sval=from.value|0; if(from.spent && from.spent.forEach) from.spent.forEach(k => { const b=opBit[k]; if(b!==undefined) smask |= (1<<b); }); }
+  if(sval>VMAX||sval<VMIN) return null;
+  const seen=new Set([smask+MASKS*((sval-VMIN)+116*(sy*N+sx))]);
+  const q=[{x:sx,y:sy,value:sval,mask:smask,par:null}]; let h=0;
   while(h<q.length){ const s=q[h++];
     for(const d of dirs){ const nx=s.x+d[0], ny=s.y+d[1]; if(isWall(nx,ny)) continue;
       const ck=nx+","+ny, bit=opBit[ck]; let nval=s.value, nmask=s.mask;
@@ -1334,7 +1350,9 @@ const gameState = {
   quizBonus: 0, quizOpen: false, quizMode: "quiz", quizAction: null, quizAttempt: 0, quizBase: 0, quizOpens: 0, quizLastText: null, quizQuestion: null, quizTimer: null,
   specials: [], specialMap: {}, hintTimer: null,
   theme: null,        // F1 (iter 13): active flavor variant; re-applied on every level load, persisted in THEME_KEY
-  devJump: false      // F5 (iter 13): true while a dev-panel level jump is loaded → onWin must NOT record progress
+  devJump: false,     // F5 (iter 13): true while a dev-panel level jump is loaded → onWin must NOT record progress
+  // W2 (iter 14): "Sidder du fast?" rescue — answer N quiz questions to reveal the optimal route in red.
+  pathHintUsed: false, pathHintTimer: null, rescueActive: false, rescueCount: 0, rescueNeed: 0
 };
 function detectDevice(){
   try{ return (window.matchMedia && window.matchMedia("(pointer:coarse)").matches) ? "touch" : "pointer"; }
@@ -1364,6 +1382,8 @@ const elHudTop = document.getElementById("hudTop");
 const elHudScore = document.getElementById("hudScore");       // A2: points-score HUD row
 const elBunnyScore = document.getElementById("bunnyScore");   // G2: floating running-total badge
 const elHudMoves = document.getElementById("hudMoves");
+const elStuckRow = document.getElementById("stuckRow");        // W2 (iter 14): rescue button row
+const elStuckBtn = document.getElementById("stuckBtn");
 const elToast = document.getElementById("toast");   // 12.1 #4: special-activation reward toast
 const elBackIcon = document.getElementById("backIcon");
 const elRestartIcon = document.getElementById("restartIcon");
@@ -1892,7 +1912,7 @@ function renderOverlay(){
     if(gameState.ref.mode === "campaign" && gameState.ref.n >= CAMPAIGN_LEN) msg = t("ui.campaignDone");
     else msg = t("ui.wellDone") + (playerName ? ", " + playerName : "") + "!";
     elOverlayText.textContent = msg;
-    elOverlayHint.textContent = "";                   // CTA is now a button, not a hint
+    elOverlayHint.textContent = gameState.pathHintUsed ? t("help.noStars") : "";   // W2: note the forfeited medal
     renderOverlayScore();                             // A3: star band + points breakdown
     const showNext = hasNextLevel();
     elOverlayNextBtn.hidden = !showNext;              // NÆSTE only when there is a next level
@@ -1935,7 +1955,7 @@ function advanceFromWin(){
   if(hasNextLevel()){ const nr = nextRef(gameState.ref); if(nr){ loadLevelRef(nr); return; } }
   showMenu();
 }
-function render(){ renderFigure(); renderCells(); renderHud(); renderOverlay(); updateGoalLockClass(); updateLangToggle(); }
+function render(){ renderFigure(); renderCells(); renderHud(); renderOverlay(); updateGoalLockClass(); updateStuckButton(); updateLangToggle(); }
 
 /* ---- screens ---- */
 function showGame(){
@@ -1974,6 +1994,9 @@ function loadLevelRef(ref, fresh){
   // reset quiz + special state for the new level (clear any pending answer-flash / hint timers first).
   if(gameState.quizTimer){ clearTimeout(gameState.quizTimer); gameState.quizTimer = null; }
   if(gameState.hintTimer){ clearTimeout(gameState.hintTimer); gameState.hintTimer = null; }
+  // W2: a new level starts with no rescue penalty and no red trail (clears the ~8s timer + glow).
+  gameState.pathHintUsed = false; gameState.rescueActive = false; gameState.rescueCount = 0; gameState.rescueNeed = 0;
+  clearPathHint();
   gameState.quizBonus = 0;
   gameState.quizOpen = false; gameState.quizMode = "quiz"; gameState.quizAction = null; gameState.quizAttempt = 0; gameState.quizQuestion = null;
   // runtime clone of the level's specials (with `completed`), plus an index of every special cell
@@ -2213,6 +2236,54 @@ function showHint(){
   if(gameState.hintTimer) clearTimeout(gameState.hintTimer);
   gameState.hintTimer = setTimeout(() => { gameState.hintTimer = null; for(const row of cells) for(const cell of row) cell.el.classList.remove("hintGlow"); }, 3000);
 }
+/* ---- W2 (iter 14): "Sidder du fast?" rescue — answer N quiz questions to reveal the optimal route in red ---- */
+// N = 3, +2 when the level carries any special cell (specials are campaign-only → always 3 in Endless/Daily).
+function rescueNeededCount(){ return 3 + ((gameState.specials && gameState.specials.length) ? 2 : 0); }
+// The rescue button is offered only during active, unobstructed play (not while a quiz/overlay is up).
+function updateStuckButton(){
+  if(!elStuckRow) return;
+  const show = screen === "game" && gameState.status === "playing" && !gameState.quizOpen && !tutorialOpen;
+  elStuckRow.classList.toggle("hidden", !show);
+  elStuckBtn.textContent = t("help.stuck");
+}
+function startRescue(){
+  if(gameState.quizOpen || gameState.status !== "playing" || screen !== "game") return;   // not during a quiz/overlay
+  gameState.rescueActive = true;
+  gameState.rescueCount = 0;
+  gameState.rescueNeed = rescueNeededCount();
+  openQuiz({ kind: "rescue" });   // reuses the quiz modal; renderQuiz shows the "Spørgsmål i af n" progress
+}
+function finishRescue(){
+  gameState.rescueActive = false;
+  // Solve from the CURRENT runtime state (position/value/spent operators) so the revealed route is
+  // followable from here — not the pristine from-start route (which a player who moved off-optimally
+  // could not use). Only charge the star penalty when a usable route actually exists.
+  const path = solvePath(gameState.level, { x: gameState.px, y: gameState.py, value: gameState.value, spent: gameState.spent });
+  const remaining = (gameState.level.maxMoves | 0) - (gameState.moves | 0);
+  closeQuiz();
+  // Only reveal (and charge the star penalty) when the route is FOLLOWABLE within the remaining move
+  // budget. solvePath is unbounded shortest-path, so a route can exist geometrically yet be too long to
+  // finish after wasted moves — revealing that would be a misleading rescue. path.length-1 = edges/moves.
+  if(path && path.length && (path.length - 1) <= remaining){
+    gameState.pathHintUsed = true;   // scoring penalty (NOT gated by devJump — it's a gameplay choice, stars=0 must apply)
+    revealPathHint(path);
+    showToast(t("help.revealed"));
+  } else {
+    showToast(t("help.noRoute"));     // no route winnable within the remaining budget → no reveal, no penalty (be honest, don't punish)
+  }
+}
+function revealPathHint(path){
+  if(!path) return;
+  clearPathHint();
+  for(const c of path){ const cell = cells[c.y] && cells[c.y][c.x]; if(cell && cell.el) cell.el.classList.add("pathHintGlow"); }
+  if(gameState.pathHintTimer) clearTimeout(gameState.pathHintTimer);
+  // ~8s — longer than the 3s yellow special-hint, so a stuck player can act on it (or until the level ends).
+  gameState.pathHintTimer = setTimeout(() => { gameState.pathHintTimer = null; clearPathHint(); }, 8000);
+}
+function clearPathHint(){
+  if(gameState.pathHintTimer){ clearTimeout(gameState.pathHintTimer); gameState.pathHintTimer = null; }
+  for(const row of cells) for(const cell of row) cell.el.classList.remove("pathHintGlow");
+}
 // F1 (iter 13): set the board's theme class (clearing any prior one). null/empty → no theme.
 function applyBoardTheme(variant){
   if(!elBoard) return;
@@ -2243,6 +2314,9 @@ function onWin(){
   // detour bonus inflates by +2 per activation). The detour bonus extends the lose budget only;
   // the star tier and efficiency points stay moves-only so a special can never alter the medal.
   const sc = scoreLevel({ maxMoves: gameState.baseMaxMoves, moves: gameState.moves, streak: gameState.streak, early });
+  // W2 (iter 14): using the rescue route forfeits the MEDAL — force 0 stars for this win (points may stand;
+  // the medal is the integrity cost). Applied AFTER scoreLevel (which stays unaware) and NOT gated by devJump.
+  if(gameState.pathHintUsed) sc.stars = 0;
   sc.quiz = gameState.quizBonus | 0;     // B4: quiz bonuses earned this level fold into the win total
   sc.total += sc.quiz;
   gameState.sessionScore = (gameState.sessionScore | 0) + sc.total;
@@ -2348,6 +2422,7 @@ function openQuiz(action){
   gameState.quizOpens = (gameState.quizOpens | 0) + 1;   // 12.2 B: each fresh open re-seeds the question
   renderQuiz();
   elQuizBack.classList.add("show");
+  updateStuckButton();   // W2: hide the rescue button while any quiz (incl. a rescue) is up
 }
 function renderQuiz(){
   gameState.quizTimer = null;
@@ -2363,11 +2438,14 @@ function renderQuiz(){
   // chance (a bare seed change can still collide in a tiny operand space). A single open renders once,
   // so it stays stable. Independent of quizBase, so 12.1 #5 (per-entry reseed) is preserved.
   const attemptNumber = (gameState.quizBase | 0) + gameState.quizAttempt;
-  const cellId = a.kind + ":" + a.x + "," + a.y + "@" + (gameState.quizOpens | 0);
+  // W2: rescue questions seed off the answered-count (each correct → a fresh one); goal/special off the cell.
+  const cellId = a.kind === "rescue" ? ("rescue@" + (gameState.rescueCount | 0)) : (a.kind + ":" + a.x + "," + a.y + "@" + (gameState.quizOpens | 0));
   const q = genQuizQuestionAvoiding(cellId, attemptNumber, quizDifficulty(gameState.ref), quizCategory(gameState.level), seed, gameState.quizLastText);
   gameState.quizLastText = q.text;
   gameState.quizQuestion = q;
-  elQuizTag.textContent = t("quiz.title");
+  elQuizTag.textContent = a.kind === "rescue"
+    ? t("help.progress").replace("{i}", (gameState.rescueCount | 0) + 1).replace("{n}", gameState.rescueNeed | 0)   // W2: "Spørgsmål i af n"
+    : t("quiz.title");
   elQuizPrompt.textContent = t("quiz.prompt").replace("{q}", q.text);
   elQuizCancel.textContent = t("quiz.cancel");
   if(elQuizHelp){ elQuizHelp.textContent = t("help.button"); elQuizHelp.style.display = ""; }   // W1: always offer the tutor on a question
@@ -2389,17 +2467,24 @@ function answerQuiz(idx){
   if(idx === q.correctIndex){
     if(btn) btn.classList.add("correct");
     setQuizFeedback(t("quiz.correct"), "correct");   // F7: textual confirmation (the modal covers the board, so no toast)
-    gameState.quizTimer = setTimeout(completeQuiz, 240);
+    if(gameState.quizAction && gameState.quizAction.kind === "rescue"){
+      // W2: each correct answer advances the rescue; on the Nth, completeQuiz reveals the route.
+      gameState.rescueCount += 1;
+      gameState.quizTimer = setTimeout(gameState.rescueCount >= gameState.rescueNeed ? completeQuiz : renderQuiz, 240);
+    } else {
+      gameState.quizTimer = setTimeout(completeQuiz, 240);
+    }
   } else {
     if(btn) btn.classList.add("wrong");      // wrong = no move, no streak change; a fresh question follows
     setQuizFeedback(t("quiz.retry"), "wrong");       // F7: "try again" — renderQuiz then re-rolls the question
     gameState.quizAttempt += 1;
-    gameState.quizTimer = setTimeout(renderQuiz, 320);   // renderQuiz repopulates quizQuestion → re-enables input
+    gameState.quizTimer = setTimeout(renderQuiz, 320);   // renderQuiz repopulates quizQuestion → re-enables input (rescue: forgiving, no penalty)
   }
 }
 function completeQuiz(){
   gameState.quizTimer = null;
   const a = gameState.quizAction;
+  if(a && a.kind === "rescue"){ finishRescue(); return; }   // W2: Nth correct → reveal the red route (finishRescue closes the modal)
   closeQuiz();
   if(!a) return;                              // level changed during the flash → nothing to complete
   if(a.kind === "goal") enterCell(a.x, a.y, a.dir, {});                                  // correct → win
@@ -2412,9 +2497,11 @@ function closeQuiz(){
   if(gameState.quizTimer){ clearTimeout(gameState.quizTimer); gameState.quizTimer = null; }
   gameState.quizOpen = false; gameState.quizMode = "quiz"; gameState.quizAction = null;
   gameState.quizAttempt = 0; gameState.quizQuestion = null; gameState.introNext = null; gameState.introKey = null;
+  gameState.rescueActive = false;   // W2: closing/cancelling a rescue costs nothing (pathHintUsed stays false unless finishRescue ran)
   setQuizFeedback("", "");   // F7: never carry a right/wrong line into the next open
   closeHelp();               // W1: never leave the tutor overlay open across a quiz close
   hideQuiz();
+  updateStuckButton();       // W2: re-show the rescue button when the quiz closes (if still in play)
 }
 function hideQuiz(){ if(elQuizBack) elQuizBack.classList.remove("show"); }
 // F7 (iter 13): show a short right/wrong line inside the quiz modal (kind ∈ "correct" | "wrong" | "").
@@ -2460,6 +2547,8 @@ elQuizCancel.addEventListener("click", onModalCancel);   // intro → dismiss (�
 elQuizHelp.addEventListener("click", openHelp);
 elHelpNext.addEventListener("click", helpNext);
 elHelpClose.addEventListener("click", closeHelp);
+// W2 (iter 14): "Sidder du fast?" rescue
+elStuckBtn.addEventListener("click", startRescue);
 /* tap/click an adjacent cell (Manhattan distance 1) to move there; ignore non-adjacent */
 elBoard.addEventListener("click", (e) => {
   if(screen !== "game" || gameState.status !== "playing") return;
@@ -2877,6 +2966,15 @@ window.cqTest = {
   helpRevealedCount(){ return helpRevealed; },
   helpRevealAll(){ while(helpRevealed < helpSteps.length) helpNext(); return helpStepsText(); },
   helpStepsText(){ return helpStepsText(); },
+  // W2 (iter 14): "Sidder du fast?" rescue hooks
+  stuckButtonShown(){ return !!(elStuckRow && !elStuckRow.classList.contains("hidden")); },
+  startRescue(){ startRescue(); },
+  rescueActive(){ return !!gameState.rescueActive; },
+  rescueNeed(){ return gameState.rescueNeed | 0; },
+  rescueProgress(){ return { count: gameState.rescueCount | 0, need: gameState.rescueNeed | 0 }; },
+  pathHintUsed(){ return !!gameState.pathHintUsed; },
+  pathHintGlowCount(){ let n = 0; for(const row of cells) for(const c of row) if(c.el.classList.contains("pathHintGlow")) n++; return n; },
+  pathHintGlowAt(x, y){ const c = cells[y] && cells[y][x]; return !!(c && c.el && c.el.classList.contains("pathHintGlow")); },
   progress(){ return progress; },
   daily(){ return daily; }
 };

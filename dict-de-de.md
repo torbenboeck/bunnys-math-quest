@@ -79,6 +79,11 @@
 | help.column.thousands | Tausender |
 | help.next | Weiter |
 | help.close | Schließen |
+| help.stuck | Steckst du fest? |
+| help.progress | Frage {i} von {n} |
+| help.revealed | Hier ist der Weg! |
+| help.noStars | Keine Sterne diesmal |
+| help.noRoute | Kein Weg von hier |
 | ui.scoreQuiz | Quiz-Bonus |
 | tutorial.hintsOn | Anleitung ausblenden |
 | tutorial.hintsOff | Anleitung nächstes Mal zeigen |
