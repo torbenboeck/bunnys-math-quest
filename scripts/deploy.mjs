@@ -28,6 +28,10 @@ function copyDirRecursive(src, dst) {
 }
 
 function deploy() {
+  // Hardening (audit #10): truly idempotent — wipe the version folder first so a re-run cannot leave
+  // stale files (e.g. an asset removed since the last deploy of this version). DEST is a plain
+  // directory (deploy/latest is the only link, handled separately below), so this is safe.
+  fs.rmSync(DEST, { recursive: true, force: true });
   fs.mkdirSync(DEST, { recursive: true });
 
   let copied = 0;

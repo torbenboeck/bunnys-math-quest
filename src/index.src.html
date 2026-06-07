@@ -780,6 +780,10 @@ function solveLevel(level, opts){
       const moves=s.moves+1;
       if(fc===goalC && nval===target){
         if(minMoves===null) minMoves=moves;
+        // NOTE (audit #5): solutionCount counts distinct winning OPERATOR-SETS (nmask), not distinct
+        // board GEOMETRIES — so minSolutionPaths guarantees route variety only as far as operator-set
+        // variety implies it. True geometric path-distinctness is the campaign-linearity work (iter-15,
+        // see docs/design/campaign-linearity.md); this remains an operator-set count by design.
         if(!winMasks.has(nmask)){ winMasks.add(nmask); solutionCount++; }
         if(stopFirst) return {solvable:true, minMoves, solutionCount:1};
         if(enough && solutionCount>=enough) return {solvable:true, minMoves, solutionCount};
@@ -1080,6 +1084,40 @@ function genEndlessLevel(diff, seed){ return generateCore(endlessParams(diff), s
 function dailyParams(){ return { grid:5, nOps:4, nDecoys:2, slack:3, palette:["+","-","*"], fill:0.36, wallP:0.10, minSolutionPaths:2 }; }
 function dateSeed(dateStr){ let h=2166136261>>>0; for(let i=0;i<dateStr.length;i++){ h^=dateStr.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
 function genDailyLevel(dateStr){ return generateCore(dailyParams(), dateSeed(dateStr)); }
+// Hardening (audit #2): daily streak math is PURE + deterministic so it is unit-testable across UTC
+// day boundaries. It is driven by the SOLVED board's own date (`solvedDate`), NOT the wall-clock
+// "today": opening the June-5 daily and answering it after UTC rolls to June 6 still credits June 5 —
+// it neither skips June 5's streak nor falsely consumes June 6's board. Like dateSeed, the only Date
+// use is input-driven (parsing the passed string), so it stays wall-clock-free. Dates are UTC
+// "YYYY-MM-DD". Returns the next {date, streak}; re-recording an already-counted date is a no-op.
+function prevUtcDay(dateStr){ const t = Date.parse(String(dateStr) + "T00:00:00Z"); if(!Number.isFinite(t)) return ""; return new Date(t - 86400000).toISOString().slice(0, 10); }
+// review r2: strict UTC-day validator — exactly "YYYY-MM-DD" AND a real calendar day (round-trip
+// rejects 2026-13-40 etc.). Used to keep corrupt/garbage persisted dates out of the streak logic.
+function isValidDay(s){
+  if(typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const t = Date.parse(s + "T00:00:00Z");
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === s;
+}
+// review r2: sanitise persisted daily state. A corrupt or FUTURE date (e.g. "9999-01-01") must never
+// be adopted — combined with the monotonic guard it would permanently block today's daily from being
+// credited (a regression from main, which overwrote bad dates). Drop anything that isn't a real day
+// at or before `today`; non-negative streak. Pure → unit-testable.
+function sanitizeDaily(d, today){
+  if(d && typeof d === "object" && isValidDay(d.date) && (!isValidDay(today) || d.date <= today))
+    return { date: d.date, streak: Math.max(0, d.streak | 0) };
+  return { date: "", streak: 0 };
+}
+function nextDaily(prevDate, prevStreak, solvedDate){
+  prevStreak = prevStreak | 0;
+  if(!solvedDate) return { date: prevDate, streak: prevStreak };               // nothing to record
+  if(prevDate === solvedDate) return { date: prevDate, streak: prevStreak };   // already counted that day → idempotent
+  // MONOTONIC (review r1): never move daily progress BACKWARDS. If a stale/older board is solved after
+  // a newer daily was already credited (e.g. a multi-tab or left-open board), keep the existing record
+  // instead of un-consuming the newer day and resetting the streak. "YYYY-MM-DD" sorts chronologically.
+  if(prevDate && solvedDate < prevDate) return { date: prevDate, streak: prevStreak };
+  const streak = (prevDate && prevDate === prevUtcDay(solvedDate)) ? prevStreak + 1 : 1;
+  return { date: solvedDate, streak };
+}
 function isLevelUnlocked(n, prog){ if(n<=1) return true; const c=(prog&&prog.completedLevels)||[]; return c.indexOf(n-1)!==-1; }
 // Points score (A1): the gamification score, SEPARATE from the bunny's running total (`value`).
 // All tuning lives in these named constants so future balancing is a one-line change.
@@ -1106,6 +1144,25 @@ function scoreLevel(opts){
   const t2 = early ? STAR_2_RATIO_EARLY : STAR_2_RATIO;
   const stars = ratio <= t3 ? 3 : ratio <= t2 ? 2 : 1;       // a win is always >= 1 star
   return { base, efficiency, streak: streakBonus, total, stars };
+}
+// Hardening (audit #4 / review r3): never trust the persisted highscore blob. A tampered entry could
+// (a) reach "★".repeat(stars) in renderPicker and throw/hang it, or (b) poison recordBest. We DROP
+// any corrupt/out-of-range entry entirely rather than clamping it to the ceiling — clamping a bogus
+// 1e309→Infinity to {score:1e9, stars:3} would pin an UNBEATABLE best, blocking every future legit
+// win from registering. A dropped entry leaves the level with no record → fully replaceable by a real
+// win. Valid entries are stars 0..3 and a finite score in [0, SCORE_MAX]. Pure → unit-testable.
+const HIGHSCORE_MAX = 1e9;   // far above any legit run; a stored score beyond this is corrupt
+function sanitizeHighscores(h){
+  const out = {};
+  if(!h || typeof h !== "object") return out;
+  for(const k of Object.keys(h)){
+    const v = h[k]; if(!v || typeof v !== "object") continue;
+    const score = Number(v.score), stars = Number(v.stars);
+    if(!Number.isFinite(score) || !Number.isFinite(stars)) continue;          // drop non-finite (Infinity/NaN)
+    if(score < 0 || score > HIGHSCORE_MAX || stars < 0 || stars > 3) continue; // drop out-of-range → replaceable
+    out[k] = { score: Math.floor(score), stars: Math.floor(stars) };
+  }
+  return out;
 }
 /* ---- Goal/special quiz (iter 12; reworked 12.2 A): generative, deterministic multiple-choice ----
    The quiz gates GOAL entry (with value === target) and SPECIAL-cell activation. The question CATEGORY
@@ -1467,8 +1524,8 @@ function loadAll(){
   }catch(e){ progress.campaignSalt = newSalt(); }
   if(!progress.campaignSalt) progress.campaignSalt = newSalt();
   try{
-    const d = JSON.parse(localStorage.getItem(DAILY_KEY));
-    if(d && typeof d === "object") daily = { date: d.date || "", streak: d.streak | 0 };
+    const d = JSON.parse(localStorage.getItem(DAILY_KEY));   // review r2: drop corrupt/future dates on load
+    daily = sanitizeDaily(d, todayStr());
   }catch(e){}
   try{
     const l = JSON.parse(localStorage.getItem(LAST_KEY));
@@ -1476,7 +1533,7 @@ function loadAll(){
   }catch(e){}
   try{
     const h = JSON.parse(localStorage.getItem(HIGHSCORE_KEY));   // A1: per-level best { id: {score, stars} }
-    if(h && typeof h === "object") highscores = h;
+    if(h && typeof h === "object") highscores = sanitizeHighscores(h);
   }catch(e){}
   try{
     const qa = JSON.parse(localStorage.getItem(QUIZ_ATTEMPTS_KEY));   // 12.1 #5: per-level entry counts
@@ -1531,24 +1588,27 @@ function setLastPlayed(ref){
 // integers — NOT the `last.levelId` / `campaign-<n>` string shape the iteration-5 spec sketched;
 // the logic below mirrors the spec's intent against the real data model.
 function shouldShowContinue(){
-  const raw = localStorage.getItem(LAST_KEY);
-  if(!raw) return false;
-  let last;
-  try{ last = JSON.parse(raw); }catch(e){ return false; }
-  if(!last || last.mode !== "campaign") return false;
-  const lvl = Number(last.n);
-  if(!Number.isInteger(lvl) || lvl < 1 || lvl > CAMPAIGN_LEN) return false;
-  const progRaw = localStorage.getItem(PROGRESS_KEY);
-  if(progRaw){
-    try{
-      const prog = JSON.parse(progRaw);
-      if(Array.isArray(prog.completedLevels)){
-        if(prog.completedLevels.indexOf(lvl) === -1) return true;     // current level still in progress
-        return prog.completedLevels.length < CAMPAIGN_LEN;            // done — show only if levels remain
-      }
-    }catch(e){ /* fall through */ }
-  }
-  return true;
+  // Hardening (audit #1/#7): fully guarded against a storage-denied browser, AND it never offers a
+  // level that is LOCKED under the current progress. Without the unlock check a stale LAST_KEY left
+  // by restartCampaign (which re-locks everything but used to keep last-played) would surface a
+  // Continue card that bypasses the lock and loads a now-locked board. Read progress in-memory first
+  // (already loaded), falling back to localStorage only as a cross-check.
+  try{
+    const raw = localStorage.getItem(LAST_KEY);
+    if(!raw) return false;
+    let last;
+    try{ last = JSON.parse(raw); }catch(e){ return false; }
+    if(!last || last.mode !== "campaign") return false;
+    const lvl = Number(last.n);
+    if(!Number.isInteger(lvl) || lvl < 1 || lvl > CAMPAIGN_LEN) return false;
+    let prog = progress;
+    const progRaw = localStorage.getItem(PROGRESS_KEY);
+    if(progRaw){ try{ const p = JSON.parse(progRaw); if(p && typeof p === "object") prog = p; }catch(e){ /* use in-memory */ } }
+    if(!isLevelUnlocked(lvl, prog)) return false;                 // never resume a locked level (post-restart safety)
+    const done = Array.isArray(prog.completedLevels) ? prog.completedLevels : [];
+    if(done.indexOf(lvl) === -1) return true;                     // current level still in progress
+    return done.length < CAMPAIGN_LEN;                            // completed — show only while levels remain
+  }catch(e){ return false; }
 }
 
 /* ---- level resolution ---- */
@@ -2045,7 +2105,13 @@ function devJump(n){
 }
 function continueLast(){
   if(!lastPlayed) return;
-  if(lastPlayed.mode === "campaign") startCampaign(lastPlayed.n || 1, false);   // Continue never shows the tutorial
+  if(lastPlayed.mode === "campaign"){
+    // Hardening (audit #1): never resume a locked campaign level (e.g. a stale last-played from before
+    // a restart). Clamp to the stored level only when it is unlocked, else fall back to level 1.
+    let n = lastPlayed.n || 1;
+    if(!isLevelUnlocked(n, progress)) n = 1;
+    startCampaign(n, false);   // Continue never shows the tutorial
+  }
   else if(lastPlayed.mode === "endless") startEndless(lastPlayed.diff || "medium");
   else startDaily();
 }
@@ -2066,6 +2132,10 @@ function restartCampaign(){
   // apply — clear them (endless/daily bests live under other keys and are kept).
   for(const k of Object.keys(highscores)) if(k[0] === "c") delete highscores[k];
   saveHighscores();
+  // Hardening (audit #1): a restart re-locks every level, so a stale last-played campaign level must
+  // not survive — otherwise the Continue card could resume (and unlock-bypass) a now-locked board.
+  lastPlayed = null;
+  try{ localStorage.removeItem(LAST_KEY); }catch(e){}
   saveProgress();
   renderPicker();
 }
@@ -2341,11 +2411,22 @@ function onLose(){
   setTimeout(() => elHudMoves.classList.remove("flash"), 600);
 }
 function markDailySolved(){
-  const today = todayStr();
-  if(daily.date === today) return;            // already counted today
-  const y = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-  daily.streak = (daily.date === y) ? (daily.streak | 0) + 1 : 1;
-  daily.date = today;
+  // Hardening (audit #2): credit the SOLVED board's date (gameState.ref.date), not the wall-clock
+  // "today" — a daily opened before UTC midnight and answered after it must still count for its own
+  // date. nextDaily() owns the streak math (pure + unit-tested); markDailySolved only wires state.
+  const solvedDate = (gameState.ref && gameState.ref.mode === "daily" && gameState.ref.date) ? gameState.ref.date : todayStr();
+  // Multi-tab safety (review r1): re-read the persisted daily and adopt it if another tab recorded a
+  // NEWER date, so a stale in-memory streak can't clobber newer progress. nextDaily() is monotonic.
+  try{
+    const d = JSON.parse(localStorage.getItem(DAILY_KEY));
+    // adopt a persisted date only when it is a REAL day, newer than in-memory, and not after the board
+    // being solved — so a corrupt/future value can't get adopted and lock out today's credit (r2).
+    if(d && typeof d === "object" && isValidDay(d.date) && d.date > (daily.date || "") && d.date <= solvedDate) daily = { date: d.date, streak: Math.max(0, d.streak | 0) };
+  }catch(e){}
+  if(daily.date === solvedDate) return;       // already counted that board
+  const next = nextDaily(daily.date, daily.streak, solvedDate);
+  daily.date = next.date;
+  daily.streak = next.streak;
   saveDaily();
 }
 function dailySolvedToday(){ return daily.date === todayStr(); }
@@ -2705,7 +2786,7 @@ function renderPicker(){
       if(done){
         b.classList.add("done");
         const best = bestScoreFor({ mode: "campaign", n });   // A6: medal from the stored best run
-        const stars = best ? (best.stars | 0) : 0;
+        const stars = Math.max(0, Math.min(3, best ? (best.stars | 0) : 0));   // audit #4: clamp before "★".repeat (defense in depth)
         if(stars > 0) b.insertAdjacentHTML("beforeend", '<span class="pstars" aria-hidden="true">' + "★".repeat(stars) + '</span>');
       }
       b.addEventListener("click", () => { closePicker(); startCampaign(n); });

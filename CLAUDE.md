@@ -69,6 +69,16 @@ protection enforces this server-side). Branch from up-to-date `main`, make one s
 green CI **and** user approval. The full procedure (including the GitHub auth-failure protocol) is
 in `CONTRIBUTING.md` / `AGENTS.md`. **`origin/master` is stale — never base or merge PRs on it.**
 
+#### Codex review cycle cap — up to 5 autonomous cycles before blocking
+
+Claude Code sends the work to Codex itself and **auto-iterates up to 5 review+fix cycles per PR**
+before pausing for the human (superseded the old "exactly ONE fix-cycle then escalate" rule). Stop
+and ask the human only if (a) Codex still rejects after the 5th cycle, or (b) a finding raises a
+spec/design question rather than an ordinary code bug (design contradictions still pause-and-ask).
+Safety net for the up-to-5 unsupervised rounds: summarise **each round's findings + fixes** in
+`docs/reviews/<branch>.md` so the human can audit the trail, and the final **human squash-merge** is
+the gate. Don't expand scope mid-loop. (Global `~/.claude/commands/ship.md` mirrors this cap.)
+
 The engine (solver + generators) lives between anchor comments in `src/index.src.html`:
 
 ```html

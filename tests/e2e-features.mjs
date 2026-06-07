@@ -155,6 +155,55 @@ function bfsPath(L){
   await ctx.close();
 }
 
+/* ---------- 5b. restart clears Continue; never resumes a locked level (hardening audit #1) ---------- */
+{
+  console.log('\n[5b] restart clears Continue + locked-level resume guard');
+  const { ctx, p } = await fresh(()=>{
+    localStorage.setItem('bunnys-math-quest-name','Bo'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0');
+    localStorage.setItem('bunnys-math-quest-progress', JSON.stringify({campaignSalt:5, completedLevels:[1,2,3], campaignReached:4, campaignCurrent:3, endlessDiff:'easy'}));
+    localStorage.setItem('bunnys-math-quest-last', JSON.stringify({mode:'campaign',n:3}));
+  });
+  await p.waitForTimeout(80);
+  const before = await p.evaluate(()=>cqTest.shouldShowContinue());
+  ok(before===true, 'Continue shown for an in-progress campaign before restart');
+  const after = await p.evaluate(()=>{
+    cqTest.resetCampaign();                                   // re-locks everything (salt re-roll)
+    const clearedLast = localStorage.getItem('bunnys-math-quest-last');
+    const clearedAfterRestart = cqTest.shouldShowContinue();  // no last → false
+    // force a STALE last-played for a now-locked level back in: the unlock guard must still reject it
+    localStorage.setItem('bunnys-math-quest-last', JSON.stringify({mode:'campaign',n:3}));
+    return { clearedLast, clearedAfterRestart, forcedLocked: cqTest.shouldShowContinue(), u3: isLevelUnlocked(3, progress) };
+  });
+  ok(after.clearedLast===null, 'restart removes the last-played key (no stale resume target)');
+  ok(after.clearedAfterRestart===false, 'no Continue card immediately after restart');
+  ok(after.u3===false, 'level 3 is locked after restart');
+  ok(after.forcedLocked===false, 'a stale last-played pointing at a now-locked level never re-shows Continue (lock-bypass closed)');
+  await ctx.close();
+}
+
+/* ---------- 5c. corrupt highscore never crashes the picker; stars clamp (hardening audit #4) ---------- */
+{
+  console.log('\n[5c] corrupt highscore → picker renders, stars clamp to 0..3');
+  const { ctx, p, errs } = await fresh(()=>{
+    localStorage.setItem('bunnys-math-quest-name','Bo'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0');
+    localStorage.setItem('bunnys-math-quest-progress', JSON.stringify({campaignSalt:5, completedLevels:[1,2], campaignReached:3, campaignCurrent:2, endlessDiff:'easy'}));
+    // c1 = tampered/corrupt (stars:1e9 would otherwise feed "★".repeat() and freeze/throw the picker)
+    // → must be DROPPED (no unbeatable ceiling best). c2 = a valid entry → must survive + render.
+    localStorage.setItem('bunnys-math-quest-highscore', JSON.stringify({ c1:{score:1e12, stars:1000000000}, c2:{score:1500, stars:3} }));
+  });
+  await p.waitForTimeout(80);
+  const r = await p.evaluate(()=>{
+    cqTest.openPicker();
+    const grid = document.getElementById('pickerGrid');
+    const starsOf = (i)=>{ const c = grid.children[i]; const s = c && c.querySelector('.pstars'); return s ? s.textContent.length : 0; };
+    return { s1: starsOf(0), s2: starsOf(1) };
+  });
+  ok(r.s1===0, 'corrupt highscore entry dropped → no stars, no crash (not pinned at the ceiling)');
+  ok(r.s2===3, 'a valid highscore survives sanitisation and renders its stars');
+  ok(errs.length===0, 'no page errors while rendering the picker with a corrupt highscore blob');
+  await ctx.close();
+}
+
 /* ---------- 6. bunny: flag value + facing rotation only on direction change ---------- */
 {
   console.log('\n[6] bunny flag value + facing');
@@ -366,6 +415,10 @@ function bfsPath(L){
   await p.waitForTimeout(80);
   const copy = await p.evaluate(()=>{
     setLanguage('da-DK');
+    // Hardening audit #1: Continue now requires the level to be genuinely UNLOCKED, so set up a
+    // realistic in-progress profile (level 1 completed → level 2 unlocked) before resuming level 2.
+    progress.completedLevels = [1]; progress.campaignReached = 2;
+    localStorage.setItem('bunnys-math-quest-progress', JSON.stringify(progress));   // shouldShowContinue reads storage
     cqTest.startCampaign(2); cqTest.showMenu();   // campaign in progress → Fortsæt present for its caption (B7)
     return {
       campaign:document.querySelector('#cardCampaign .cardTitle').textContent,

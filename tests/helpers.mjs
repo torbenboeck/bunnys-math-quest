@@ -16,7 +16,7 @@ export function extractEngine(){
   const e = html.indexOf('// @@ENGINE_END@@');
   if(s < 0 || e < 0) throw new Error('extractEngine: markers not found in source');
   return new Function(html.slice(s,e) +
-    '\nreturn {INLINE_DICTS,solveLevel,genLevel,genFromDSeed,difficultyParams,detSeed,generateCore,makeRng,CAMPAIGN_LEN,campaignD,campaignParams,campaignSeed,genCampaignLevel,endlessParams,genEndlessLevel,dailyParams,dateSeed,genDailyLevel,isLevelUnlocked,scoreLevel,genQuizQuestion,genQuizQuestionAvoiding,quizOperandSpace,buildQuizQuestion,quizAnswer,quizCategory,quizDifficulty,placeSpecials,explainEquation};')();
+    '\nreturn {INLINE_DICTS,solveLevel,genLevel,genFromDSeed,difficultyParams,detSeed,generateCore,makeRng,CAMPAIGN_LEN,campaignD,campaignParams,campaignSeed,genCampaignLevel,endlessParams,genEndlessLevel,dailyParams,dateSeed,genDailyLevel,isLevelUnlocked,scoreLevel,genQuizQuestion,genQuizQuestionAvoiding,quizOperandSpace,buildQuizQuestion,quizAnswer,quizCategory,quizDifficulty,placeSpecials,explainEquation,nextDaily,prevUtcDay,isValidDay,sanitizeDaily,sanitizeHighscores,fallbackLevel};')();
 }
 export const isOp = t => /^[+\-*/]\d+$/.test(t);
 

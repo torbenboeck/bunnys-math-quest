@@ -8,7 +8,8 @@ const {
   INLINE_DICTS, solveLevel, genLevel, genFromDSeed, difficultyParams,
   CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams,
   genDailyLevel, isLevelUnlocked, scoreLevel, genQuizQuestion, genQuizQuestionAvoiding, quizAnswer,
-  quizCategory, quizDifficulty, explainEquation
+  quizCategory, quizDifficulty, explainEquation, nextDaily, prevUtcDay, isValidDay, sanitizeDaily,
+  sanitizeHighscores
 } = E;
 const ADD = [{op:'+'}];   // common category shorthands for tests
 const SUBADD = [{op:'+'},{op:'-'}];
@@ -492,6 +493,135 @@ test('daily — deterministic per date, solvable, winnable', () => {
   assert.notEqual(JSON.stringify(L1), JSON.stringify(genDailyLevel('2026-05-29')));
   assert.ok(solveLevel(L1,{stopFirst:true}).solvable);
   assert.equal(replay(L1,bfsPath(L1)).status,'won');
+});
+/* daily streak math — hardening audit #2 (credits the SOLVED board's date, not wall-clock today) */
+test('nextDaily — consecutive UTC days extend the streak', () => {
+  // solving 06-05 the day after solving 06-04 → streak +1
+  const r = nextDaily('2026-06-04', 3, '2026-06-05');
+  assert.deepEqual(r, { date: '2026-06-05', streak: 4 });
+});
+test('nextDaily — a gap (missed day) resets the streak to 1', () => {
+  const r = nextDaily('2026-06-03', 9, '2026-06-05');   // 06-04 missed
+  assert.deepEqual(r, { date: '2026-06-05', streak: 1 });
+});
+test('nextDaily — first ever solve starts the streak at 1', () => {
+  assert.deepEqual(nextDaily('', 0, '2026-06-05'), { date: '2026-06-05', streak: 1 });
+});
+test('nextDaily — re-recording the same date is idempotent (no double count)', () => {
+  assert.deepEqual(nextDaily('2026-06-05', 4, '2026-06-05'), { date: '2026-06-05', streak: 4 });
+});
+test('nextDaily — solving an OLD board after UTC rolled over credits the board date, not today', () => {
+  // The June-5 board opened pre-midnight and answered after UTC flips to June 6: it must record
+  // 2026-06-05 (and extend from 2026-06-04), NOT consume 2026-06-06. (The bug recorded today.)
+  const r = nextDaily('2026-06-04', 2, '2026-06-05');
+  assert.equal(r.date, '2026-06-05', 'records the solved board date, not the wall-clock day');
+  assert.equal(r.streak, 3);
+});
+test('nextDaily — MONOTONIC: an older board solved after a newer day never moves progress backwards (review r1)', () => {
+  // The bug: nextDaily('2026-06-06', 5, '2026-06-05') used to return {date:'2026-06-05', streak:1},
+  // un-consuming June 6 and destroying the streak. It must keep the newer record unchanged.
+  assert.deepEqual(nextDaily('2026-06-06', 5, '2026-06-05'), { date: '2026-06-06', streak: 5 });
+  assert.deepEqual(nextDaily('2026-06-06', 5, '2026-01-01'), { date: '2026-06-06', streak: 5 });   // months older
+  assert.deepEqual(nextDaily('2026-06-06', 5, ''), { date: '2026-06-06', streak: 5 });             // no date → no-op
+});
+test('nextDaily — handles a month/year boundary correctly (Feb 28→29 leap, Dec 31→Jan 1)', () => {
+  assert.deepEqual(nextDaily('2024-02-28', 1, '2024-02-29'), { date: '2024-02-29', streak: 2 });  // 2024 leap
+  assert.deepEqual(nextDaily('2025-12-31', 5, '2026-01-01'), { date: '2026-01-01', streak: 6 });
+});
+test('isValidDay — accepts real UTC days, rejects garbage/impossible dates (review r2)', () => {
+  for(const s of ['2026-06-07', '2024-02-29', '2025-12-31']) assert.equal(isValidDay(s), true, s);
+  for(const s of ['', 'garbage', '2026-13-40', '2026-02-30', '9999-1-1', '20260607', null, 42, '2026-06-07T00:00:00Z'])
+    assert.equal(isValidDay(s), false, String(s));
+});
+test('sanitizeDaily — drops corrupt/FUTURE persisted dates so today can recover (review r2)', () => {
+  const today = '2026-06-07';
+  assert.deepEqual(sanitizeDaily({ date: '2026-06-06', streak: 4 }, today), { date: '2026-06-06', streak: 4 }, 'valid past day kept');
+  assert.deepEqual(sanitizeDaily({ date: today, streak: 2 }, today), { date: today, streak: 2 }, 'today kept');
+  assert.deepEqual(sanitizeDaily({ date: '9999-01-01', streak: 5 }, today), { date: '', streak: 0 }, 'future date dropped (no permanent lock)');
+  assert.deepEqual(sanitizeDaily({ date: 'garbage', streak: 5 }, today), { date: '', streak: 0 }, 'garbage dropped');
+  assert.deepEqual(sanitizeDaily(null, today), { date: '', streak: 0 }, 'null dropped');
+  assert.deepEqual(sanitizeDaily({ date: '2026-06-06', streak: -3 }, today), { date: '2026-06-06', streak: 0 }, 'negative streak clamped');
+});
+test('sanitizeDaily + nextDaily — a poisoned future date recovers on the next solve (review r2)', () => {
+  // simulate the reported attack: localStorage holds {date:"9999-01-01"}; on load it is dropped, so
+  // solving today credits normally instead of being permanently blocked by the monotonic guard.
+  const cleaned = sanitizeDaily({ date: '9999-01-01', streak: 5 }, '2026-06-07');
+  assert.deepEqual(nextDaily(cleaned.date, cleaned.streak, '2026-06-07'), { date: '2026-06-07', streak: 1 });
+});
+test('prevUtcDay — exact UTC predecessor across boundaries', () => {
+  assert.equal(prevUtcDay('2026-06-05'), '2026-06-04');
+  assert.equal(prevUtcDay('2026-01-01'), '2025-12-31');
+  assert.equal(prevUtcDay('2024-03-01'), '2024-02-29');   // leap
+  assert.equal(prevUtcDay('garbage'), '');                // unparseable → empty (streak resets, never throws)
+});
+
+/* highscore robustness — hardening audit #4 / review r3 */
+test('sanitizeHighscores — keeps valid entries, drops corrupt/out-of-range ones', () => {
+  const out = sanitizeHighscores({
+    c1: { score: 1500, stars: 3 },        // valid
+    c2: { score: 1e309, stars: 1e309 },   // Infinity → drop
+    c3: { score: -5, stars: 2 },          // negative score → drop
+    c4: { score: 200, stars: 7 },         // stars out of range → drop
+    c5: { score: 2e9, stars: 2 },         // score beyond ceiling → drop
+    c6: 'nope', c7: null,                 // non-objects → drop
+    c8: { score: 800.9, stars: 2.9 }      // valid-ish → floored
+  });
+  assert.deepEqual(out.c1, { score: 1500, stars: 3 });
+  assert.deepEqual(out.c8, { score: 800, stars: 2 });
+  for(const k of ['c2','c3','c4','c5','c6','c7']) assert.equal(out[k], undefined, `${k} dropped`);
+});
+test('sanitizeHighscores — a corrupt best is DROPPED so a real win can replace it (not pinned at ceiling)', () => {
+  const out = sanitizeHighscores({ c1: { score: 1e309, stars: 1e309 } });
+  assert.equal(out.c1, undefined, 'corrupt entry removed (no unbeatable ceiling best)');
+  // recordBest logic: isBest = !prev || total > prev.score || stars > prev.stars. With the entry gone,
+  // prev is undefined → a normal modest win registers as a new best (replaceability restored).
+  const prev = out.c1;
+  const isBest = !prev || 1200 > prev.score || 3 > (prev.stars || 0);
+  assert.equal(isBest, true, 'a normal win becomes the new best after the corrupt entry is dropped');
+});
+/* generator robustness — hardening audit #6: every generated level (the fallback escape hatch
+   included) must satisfy its declared minSolutionPaths across the SHIPPED bands. A sweep over all
+   100 campaign levels × several salts + endless/daily seeds — if generateCore ever drops to
+   fallbackLevel() (a single corridor) for a multi-path band, this fails loudly instead of silently
+   shipping a degenerate level. `enough` early-stops so no truncation/perf issue. */
+test('generator — minSolutionPaths honoured across all campaign levels and several salts (no fallback escape)', () => {
+  const salts = [1, 7, 12345, 0x9e3779b9 >>> 0, 4242, 99999];
+  let checked = 0, multi = 0, fails = 0;
+  for(const salt of salts){
+    for(let n = 1; n <= CAMPAIGN_LEN; n++){
+      const need = (campaignParams(n).minSolutionPaths || 1);
+      const L = genCampaignLevel(n, salt);
+      assert.ok(solveLevel(L, { stopFirst: true }).solvable, `campaign n${n} salt${salt} solvable`);
+      assert.equal(strandedOps(L), 0, `campaign n${n} salt${salt} no stranded ops`);
+      assert.ok(L.target >= 2 && L.target <= 100, `campaign n${n} salt${salt} target in [2,100]`);
+      checked++;
+      if(need >= 2){
+        multi++;
+        const r = solveLevel(L, { enough: need });
+        if(!(r.solvable && r.solutionCount >= need)) fails++;
+      }
+    }
+  }
+  assert.ok(checked >= 600, `expected a full campaign×salts sweep, got ${checked}`);
+  assert.ok(multi >= 100, `expected many multi-path levels in the sweep, got ${multi}`);
+  assert.equal(fails, 0, `${fails} multi-path campaign levels fell below their minSolutionPaths (fallback escape?)`);
+});
+test('generator — endless/daily honour minSolutionPaths across a deterministic seed sweep', () => {
+  const seeds = Array.from({ length: 40 }, (_, i) => (Math.imul(i + 1, 2654435761) + 1013904223) >>> 0);
+  for(const seed of seeds){
+    for(const diff of ['easy', 'medium', 'hard']){
+      const need = endlessParams(diff).minSolutionPaths || 1;
+      const L = genEndlessLevel(diff, seed);
+      assert.ok(solveLevel(L, { stopFirst: true }).solvable, `endless ${diff} seed${seed} solvable`);
+      if(need >= 2) assert.ok(solveLevel(L, { enough: need }).solutionCount >= need, `endless ${diff} seed${seed} >=${need} paths`);
+    }
+  }
+  for(const date of ['2026-06-05', '2026-12-31', '2027-02-28', '2025-01-01']){
+    const need = 2;   // dailyParams sets minSolutionPaths:2
+    const L = genDailyLevel(date);
+    assert.ok(solveLevel(L, { stopFirst: true }).solvable, `daily ${date} solvable`);
+    assert.ok(solveLevel(L, { enough: need }).solutionCount >= need, `daily ${date} >=${need} paths`);
+  }
 });
 
 /* ---------------- locked progression ---------------- */

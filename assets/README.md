@@ -8,48 +8,49 @@ Static assets shipped with each deployment of the game. The build pipeline
 
 | File | Dimensions | Role |
 |------|-----------|------|
-| `bunny-spritesheet.png` | 1536 × 1024 px | 10-frame horizontal sprite strip for the player bunny |
+| `bunny-spritesheet.png` | 1536 × 1024 px | 7-frame horizontal sprite strip for the player bunny (red bandana, no flag) |
 
 ## `bunny-spritesheet.png`
 
-Horizontal sprite strip with **10 equal-width frames** (each frame ≈ 153.6 px
-wide × 1024 px tall, though the bunny art occupies only the central
-horizontal band — roughly the middle 40-50% of each frame's height).
+Horizontal sprite strip with **7 frames**. The bunny wears a **red bandana**
+(the old flag-carrying art is retired). The bunny art occupies only the central
+horizontal band of each frame — roughly the middle 40-50% of the height
+(`SPRITE_CROP` in `src/index.src.html`).
 
-### Frame map (left → right, 0-indexed)
+**The 7 bunnies are NOT evenly tiled** (`naturalWidth / 7 = 219.43 px` is a
+non-integer pitch and their true x-centers drift). The authoritative per-frame
+crop boxes are the **measured `FRAME_X` table** in `src/index.src.html` (see the
+G1 / iteration-9 comment there) — that table, not `naturalWidth / 7`, is the
+source of truth for slicing. The "bunny splits in two" bug came from cropping at
+the even pitch; do not reintroduce it.
+
+### Frame map (left → right, 0-indexed) — mirrors `FRAME_X`
 
 | # | State | Used for |
 |---|-------|----------|
-| 0 | Side-facing idle, looking left | `facing = "L"` idle pose |
-| 1 | Front-facing, eyes-down (shy) | `facing = "D"` breath frame B (or pose B) |
-| 2 | Front-facing, neutral | `facing = "D"` breath frame A (or pose A) |
-| 3 | Hop apex (mid-air, curled body) | Move-in-progress, apex |
-| 4 | Hop landing / forward lean | Move-in-progress, transition |
-| 5 | Happy small (eyes closed smile) | Post-move success, mild reward |
-| 6 | Celebration with sparkles | Win-screen idle |
-| 7 | Happy mouth-open, flag raised | Win-screen alt frame |
-| 8 | Front-facing happy | Tutorial / menu hover |
-| 9 | Side-facing idle, looking right | `facing = "R"` idle pose |
+| 0 | Side idle A (faces left) | `facing = "L"` idle (mirrored for `"R"`) |
+| 1 | Side idle B | side idle breath frame |
+| 2 | Front idle A | `facing = "D"` / `"U"` idle pose A |
+| 3 | Front idle B | front idle breath frame B |
+| 4 | Mid-hop | shown while moving |
+| 5 | Win A (eyes-closed cheer) | win-screen idle |
+| 6 | Win B (waving arm + sparkles; widest) | win-screen alt frame |
 
-`facing = "U"` reuses frame 2 or 8 (no back-view exists by design).
+`facing = "U"` reuses a front-idle frame (no back-view exists by design).
 
 ### Render approach
 
 - Load once at game start (`<img>` element + `load` event)
-- Slice via canvas `ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh)` or
-  via `<img>` with `object-fit: none` + dynamic `object-position`
+- Slice via canvas `ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh)` using the
+  measured `FRAME_X[frame]` x/width fractions × `naturalWidth` (NOT an even pitch)
 - Always apply `image-rendering: pixelated` to preserve crisp pixel edges
-- Frame width in source pixels: `img.naturalWidth / 10` (allow for sub-pixel
-  rounding by using floor or canvas drawImage with float sx)
 
-### Score overlay on the flag
+### Score badge (not a flag)
 
-The red flag occupies approximately the right 30-35% of each frame, vertically
-centered. The flag stays roughly in the same position across all frames (small
-tilt variance in celebration frames 6-7 is acceptable).
-
-Render the current value as a DOM element positioned absolutely over the
-flag area. See `docs/bunny-reference.md` for the suggested CSS.
+The running total rides in a floating **score badge** (`#bunnyScore`) pinned just
+above the bunny that snaps with her on every move — it is a DOM element, not part
+of the sheet. (The SVG fallback bunny still carries a small flag with the value,
+used only when this PNG can't load.) See `docs/bunny-reference.md` for details.
 
 ### Fallback
 

@@ -90,6 +90,14 @@ All code work flows through pull requests on `main` — no direct commits to `ma
 See `CONTRIBUTING.md` for the summary and `iteration-3.3-prompt.md` for the full workflow and
 the GitHub authentication-failure protocol.
 
+**Codex review cycle cap — up to 5 autonomous cycles before blocking.** Claude Code sends the work
+to Codex itself and auto-iterates **up to 5 review+fix cycles per PR** before pausing for the human
+(this supersedes the old "exactly one fix-cycle then escalate" rule). Pause only if Codex still
+rejects after the 5th cycle, or a finding raises a spec/design question (design contradictions still
+pause-and-ask — ordinary code findings do not). Safety net: log **each round's findings + fixes** in
+`docs/reviews/<branch>.md`, and the human squash-merge is the final gate. The global
+`~/.claude/commands/ship.md` mirrors this cap.
+
 ## Done signal
 
 `verification.md`'s **last non-empty line** must be exactly `DONE` (no punctuation, no trailing
