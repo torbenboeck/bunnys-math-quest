@@ -655,6 +655,7 @@ function makeRng(seed){
 }
 // ---- iter-12 special cells: config ----
 const GENERATOR_SLACK = 3;                       // base_maxMoves = solverPath (specials-free, teleport-modeled) + this
+const ROUTE_CAP = 64;                            // iter-15: saturating cap on the shortest-geometric-route count (report >=64)
 // F1 (iter 13): four visibly distinct hues (was forest/meadow/twilight — two greens, near-identical
 // to the dark board). CSS theme-<variant> backgrounds live next to the board styles.
 const FLAVOR_VARIANTS = ["forest", "ocean", "sunset", "twilight"];
@@ -722,6 +723,13 @@ function solveLevel(level, opts){
   opts = opts || {};
   const stopFirst = !!opts.stopFirst;
   const enough = opts.enough | 0;   // early-stop once this many distinct winning operator-sets are found
+  // iter-15 (Stage A): countRoutes fuses the GEOMETRIC shortest-route count + junctions INTO this one BFS
+  // (no separate DFS that could drift from the decoding, no NODE_CAP starvation). A "route" = a distinct
+  // cell-sequence S→G of MINIMUM length (depth===minMoves) winning with value===target. Because
+  // value/opMask are deterministic functions of the cell sequence, distinct (opMask,value,cell) state-paths
+  // ≡ distinct cell-paths — so the standard shortest-path count (saturating sum over equal-depth
+  // predecessors, ROUTE_CAP) counts geometric routes exactly, INCLUDING backtracking optimals.
+  const countRoutes = !!opts.countRoutes;
   const N = level.gridSize, layout = level.layout, target = level.target, maxMoves = level.maxMoves;
   const opRe=/^[+\-*/]\d+$/;
   // index operator cells -> bit positions; spent-set is a single integer mask (fast)
@@ -742,20 +750,31 @@ function solveLevel(level, opts){
   for(const sp of (level.specials || [])){
     if(sp.type === "teleport"){ tele[sp.x+","+sp.y]=[sp.x2,sp.y2]; tele[sp.x2+","+sp.y2]=[sp.x,sp.y]; }
   }
-  if(!start||!goal || nbits>24) return {solvable:false, minMoves:null, solutionCount:0};
+  if(!start||!goal || nbits>24) return countRoutes
+    ? {solvable:false, minMoves:null, solutionCount:0, routes:0, junctions:0}
+    : {solvable:false, minMoves:null, solutionCount:0};
   const isWall=(x,y)=> x<0||y<0||x>=N||y>=N || layout[y][x]==="#";   // specials sit on "." floor → passable
   const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
   const VMAX=110, VMIN=-5;  // tight band: a path to a 2..100 target never needs values far outside it
   const MASKS = 1<<nbits;
   // numeric state key: opMask + MASKS*((value-VMIN) + 116*cellIndex) — faster than strings
-  const goalC = goal.y*N + goal.x;
-  const visited=new Set();
-  visited.add(MASKS*((level.startValue - VMIN) + 116*(start.y*N+start.x)));
-  const queue=[{x:start.x,y:start.y,value:level.startValue,mask:0,moves:0}]; let head=0;
+  const goalC = goal.y*N + goal.x, startC = start.y*N+start.x;
+  // default mode dedupes on a Set; countRoutes mode keeps a key->node map so it can accumulate the
+  // shortest-path count (pc) and record solution-DAG predecessor edges across equal-depth predecessors.
+  const visited = countRoutes ? null : new Set();
+  const stateMap = countRoutes ? new Map() : null;
+  const goalNodes = [];
+  const startNode = countRoutes
+    ? {x:start.x,y:start.y,value:level.startValue,mask:0,moves:0,cell:startC,pc:1,preds:[]}
+    : {x:start.x,y:start.y,value:level.startValue,mask:0,moves:0};
+  if(countRoutes) stateMap.set(MASKS*((level.startValue - VMIN) + 116*startC), startNode);
+  else visited.add(MASKS*((level.startValue - VMIN) + 116*startC));
+  const queue=[startNode]; let head=0;
   let minMoves=null, solutionCount=0; const winMasks=new Set(); let nseen=0;
   while(head<queue.length){
     const s=queue[head++];
     if(s.moves>=maxMoves) continue;
+    if(countRoutes && minMoves!==null && s.moves>=minMoves) continue;   // shortest frontier only — never expand past minMoves
     for(const d of dirs){
       const nx=s.x+d[0], ny=s.y+d[1];
       if(isWall(nx,ny)) continue;
@@ -774,16 +793,38 @@ function solveLevel(level, opts){
       const fc = fy*N+fx;
       // goal-lock: the goal is impassable unless the running value matches the target (value-only).
       if(fc===goalC && nval!==target) continue;
+      const moves=s.moves+1;
+      const isGoal = (fc===goalC && nval===target);
       const key = nmask + MASKS*((nval - VMIN) + 116*fc);
+      if(countRoutes){
+        // shortest-path count + solution-DAG predecessor edges, bounded to the minMoves frontier.
+        if(minMoves!==null && moves>minMoves) continue;          // longer than shortest → irrelevant
+        let node = stateMap.get(key);
+        if(node===undefined){
+          node = {x:fx,y:fy,value:nval,mask:nmask,moves,cell:fc,pc:Math.min(s.pc,ROUTE_CAP),preds:[s]};
+          stateMap.set(key, node);
+          if(isGoal){
+            if(minMoves===null) minMoves=moves;
+            goalNodes.push(node);
+            if(!winMasks.has(nmask)){ winMasks.add(nmask); solutionCount++; }
+          } else {
+            queue.push(node);
+          }
+        } else if(node.moves===moves){                           // another equal-depth (shortest) predecessor
+          node.pc = Math.min(node.pc + s.pc, ROUTE_CAP);
+          node.preds.push(s);
+        }
+        continue;
+      }
+      // ---- default mode (behaviour unchanged) ----
       if(visited.has(key)) continue;
       visited.add(key);
-      const moves=s.moves+1;
-      if(fc===goalC && nval===target){
+      if(isGoal){
         if(minMoves===null) minMoves=moves;
         // NOTE (audit #5): solutionCount counts distinct winning OPERATOR-SETS (nmask), not distinct
         // board GEOMETRIES — so minSolutionPaths guarantees route variety only as far as operator-set
-        // variety implies it. True geometric path-distinctness is the campaign-linearity work (iter-15,
-        // see docs/design/campaign-linearity.md); this remains an operator-set count by design.
+        // variety implies it. True geometric path-distinctness is the iter-15 countRoutes pass above /
+        // docs/design/campaign-linearity.md; solutionCount remains an operator-set count by design.
         if(!winMasks.has(nmask)){ winMasks.add(nmask); solutionCount++; }
         if(stopFirst) return {solvable:true, minMoves, solutionCount:1};
         if(enough && solutionCount>=enough) return {solvable:true, minMoves, solutionCount};
@@ -793,6 +834,20 @@ function solveLevel(level, opts){
       // deterministic work cap (numeric-key BFS is fast; same level always truncates identically)
       if((++nseen & 16383)===0 && visited.size>120000) return {solvable:minMoves!==null, minMoves, solutionCount, truncated:true};
     }
+  }
+  if(countRoutes){
+    // routes = saturating sum of shortest-path counts over winning goal states (value===target @ minMoves).
+    let routes=0; for(const g of goalNodes) routes = Math.min(routes + g.pc, ROUTE_CAP);
+    // junctions from the solution DAG: backward-sweep predecessor edges from the goal states to mark
+    // every on-solution state; a cell is a junction when the DAG BRANCHES there — ≥2 distinct on-solution
+    // successor cells (a corridor cell has exactly one continuation → 0). All predecessors of an
+    // on-solution state are themselves on-solution (a shortest S→u plus shortest u→goal is a shortest route).
+    const onSol = new Set(goalNodes); const stack = goalNodes.slice();
+    while(stack.length){ const u=stack.pop(); for(const p of u.preds) if(!onSol.has(p)){ onSol.add(p); stack.push(p); } }
+    const succ = new Map();   // cellIndex -> Set of on-solution successor cellIndices
+    for(const u of onSol) for(const p of u.preds){ if(p.cell===u.cell) continue; let set=succ.get(p.cell); if(!set){ set=new Set(); succ.set(p.cell,set); } set.add(u.cell); }
+    let junctions=0; for(const set of succ.values()) if(set.size>=2) junctions++;
+    return {solvable:minMoves!==null, minMoves, solutionCount, routes, junctions};
   }
   return {solvable:minMoves!==null, minMoves, solutionCount};
 }
@@ -830,6 +885,99 @@ function solvePath(level, from){
     }
   }
   return null;
+}
+// iter-15 (Stage A, revised after the first A6 measurement): distinct SHORTEST geometric routes +
+// junctions, FUSED into solveLevel's BFS (opts.countRoutes) — NOT a separate self-avoiding DFS. The
+// original DFS-with-slack metric starved on grid-8–10 boards (NODE_CAP) and scored backtracking optimals
+// 0; counting shortest-length state-paths (depth===minMoves) instead is polynomial, never truncates,
+// shares the solver decoding by construction, and counts backtracking optimals (distinct states ≡
+// distinct cell-paths). Returns { routes, junctions, minMoves }; ROUTE_CAP=64 saturates the count.
+// opts.minMoves is accepted for caller symmetry but unused — the fused count needs the full shortest
+// frontier BFS regardless. See docs/design/campaign-linearity.md and the iter-15 prompt §A1.
+function countGeoRoutes(level, opts){
+  const r = solveLevel(level, { countRoutes:true });
+  return { routes: r.routes|0, junctions: r.junctions|0, minMoves: r.minMoves };
+}
+// iter-15 (Stage A, A3): single source of truth for the per-band geometric-route targets (spec §5).
+// Both the Stage-B accept-gate and the playthrough invariant read THIS so they can never disagree.
+// L1-4 → gate off (gentle tutorial intro); L5-9 → 2 routes; L10-40 → 2 routes + 1 junction;
+// L41-100 → 2 routes + 2 junctions. Boundaries are tunable against the Stage-A measurement.
+function bandTargets(n){
+  n = n|0;
+  if(n<=4)  return { routes:1, junctions:0 };
+  if(n<=9)  return { routes:2, junctions:0 };
+  if(n<=40) return { routes:2, junctions:1 };
+  return { routes:2, junctions:2 };
+}
+// iter-15 (Stage B): profile the OPTIMAL route (solvePath) for the hard-band difficulty gates + the
+// playthrough difficulty proxy — which operator TYPES the winning solution actually uses, and how
+// non-linear the route is: spatial reversals (a step that increases Manhattan distance to the goal — you
+// must move away before converging) and value non-monotonicity (a step where the running value moves
+// away from the target). Re-walks solvePath applying the same one-shot operator + teleport decoding;
+// non-adjacent consecutive cells = a teleport jump (value-neutral, no operator, not a spatial reversal).
+// Deterministic (solvePath is a fixed-order BFS). Returns null if unsolvable.
+function routeProfile(level){
+  const path = solvePath(level);
+  if(!path || path.length<1) return null;
+  const N=level.gridSize, target=level.target, layout=level.layout, opRe=/^[+\-*/]\d+$/;
+  let gx=0, gy=0; for(let y=0;y<N;y++)for(let x=0;x<N;x++) if(layout[y][x]==="G"){ gx=x; gy=y; }
+  const man=(x,y)=>Math.abs(x-gx)+Math.abs(y-gy);
+  let v=level.startValue; const spent=new Set(); const types=new Set();
+  let opsUsed=0, mulDiv=0, reversals=0, valueNonMono=0;
+  let prevMan=man(path[0].x,path[0].y), prevDist=Math.abs(v-target);
+  for(let i=1;i<path.length;i++){
+    const c=path[i], pc=path[i-1];
+    const adjacent=(Math.abs(c.x-pc.x)+Math.abs(c.y-pc.y))===1;
+    const tok=layout[c.y][c.x];
+    if(adjacent && opRe.test(tok) && !spent.has(c.x+","+c.y)){
+      const op=tok[0], n=parseInt(tok.slice(1),10);
+      if(!(op==="/" && v%n!==0)){ v=op==="+"?v+n:op==="-"?v-n:op==="*"?v*n:v/n; spent.add(c.x+","+c.y); opsUsed++; types.add(op); if(op==="*"||op==="/") mulDiv++; }
+    }
+    if(adjacent){ const m=man(c.x,c.y); if(m>prevMan) reversals++; prevMan=m; } else prevMan=man(c.x,c.y);
+    const dist=Math.abs(v-target); if(dist>prevDist) valueNonMono++; prevDist=dist;
+  }
+  return { minMoves: path.length-1, opsUsed, opTypes: types.size, usesDiv: types.has("/"),
+           mulDivShare: opsUsed? mulDiv/opsUsed : 0, reversals, valueNonMono };
+}
+// iter-15 review fix (single source of truth for the banded accept gate). The generateCore accept loop,
+// the bounded-fallback validation, and the B4 playthrough invariant all read THIS predicate, so they can
+// never drift again — the original defect was exactly that drift (the fallback built a perimeter loop the
+// accept loop would reject). Returns the list of MISSED invariants, each tagged HARD: or SOFT::
+//   HARD = must hold on ANY emitted level — solvable, target ∈ [2,100], bonus-avoidable, requiresOperator.
+//          The fallback is constructed to always satisfy these.
+//   SOFT = the linearity + difficulty band targets (solutionPaths / opTypes / reversals / valueNonMono /
+//          geometric routes / junctions). The accept loop REQUIRES them; the bounded fallback may degrade
+//          GRACEFULLY on a SOFT miss (ship a valid, more-linear level rather than crash a live player on an
+//          unlucky restart salt). The B4 playthrough invariant asserts SOFT for every BAKED-salt banded
+//          level, so CI catches any shipped-config band miss loudly at build time.
+// opts.all=false (default) stops at the first miss — the hot-loop short-circuit, cheap checks first, same
+// order/perf as the original inline gate. opts.all=true collects every miss (invariant + test diagnostics).
+// opts.solved lets the caller pass a prior {stopFirst} solve to avoid a redundant re-solve in the hot loop.
+function bandMisses(level, params, opts){
+  opts = opts || {}; const all = !!opts.all; const miss=[];
+  const hit=(t)=>{ miss.push(t); return !all; };   // returns true ⇒ short-circuit (caller stops)
+  const r = opts.solved || solveLevel(level, {stopFirst:true});
+  if(!r.solvable){ if(hit("HARD:unsolvable")) return miss; }
+  if(level.target<2 || level.target>100){ if(hit("HARD:target-range")) return miss; }
+  const need = params.minSolutionPaths||1;
+  if(need>1){ const fr=solveLevel(level, {enough:need}); if(!fr.solvable || fr.solutionCount<need){ if(hit("SOFT:solutionPaths")) return miss; } }
+  if(!bonusAvoidable(level)){ if(hit("HARD:bonusAvoidable")) return miss; }
+  if(!requiresOperator(level)){ if(hit("HARD:requiresOperator")) return miss; }
+  if(params.minOpTypes || params.minReversals || params.minValueNonMono){
+    const prof = routeProfile(level);
+    if(!prof){ if(hit("SOFT:profile")) return miss; }
+    else {
+      if(params.minOpTypes && !(prof.opTypes>=params.minOpTypes || prof.usesDiv)){ if(hit("SOFT:opTypes")) return miss; }
+      if(params.minReversals && prof.reversals<params.minReversals){ if(hit("SOFT:reversals")) return miss; }
+      if(params.minValueNonMono && prof.valueNonMono<params.minValueNonMono){ if(hit("SOFT:valueNonMono")) return miss; }
+    }
+  }
+  if(params.minGeoRoutes>1 || params.minJunctions>0){
+    const g = countGeoRoutes(level);
+    if(g.routes < (params.minGeoRoutes||0)){ if(hit("SOFT:routes")) return miss; }
+    if((params.minJunctions||0)>0 && g.junctions<params.minJunctions){ if(hit("SOFT:junctions")) return miss; }
+  }
+  return miss;
 }
 function randomWalk(N, rng, targetLen){
   // space-filling self-avoiding walk (Warnsdorff-style: step toward the
@@ -895,7 +1043,9 @@ function generateCore(params, seed){
   const fill=params.fill || 0.3;
   const targetLen=Math.max(minLen, Math.min(Math.round(N*N*fill), N*N-2));
   const need=params.minSolutionPaths||1;
-  const maxAttempts = need>1 ? 700 : 200;
+  // iter-15 Stage B: banded (geo-gated) levels reroll more before falling back — give them headroom.
+  let maxAttempts = need>1 ? 700 : 200;
+  if(params.minGeoRoutes>1 || params.minJunctions>0) maxAttempts = 1200;
   for(let attempt=0; attempt<maxAttempts; attempt++){   // bounded attempts → deterministic, time-independent
     const path=randomWalk(N, rng, targetLen);
     if(path.length-1 < minLen) continue;
@@ -948,19 +1098,18 @@ function generateCore(params, seed){
     // solution-count tests. GENERATOR_SLACK is the small-board floor. The detour net-cost (2D−2) is
     // measured RELATIVE to the optimal solve, so the trade-off mechanic still holds; a looser total
     // budget just makes deep detours less punishing. See spec §B and docs/reviews/.
-    level.maxMoves = r2.minMoves + Math.max(params.slack, GENERATOR_SLACK, Math.round(r2.minMoves*0.3));
-    // F2 (iter 13): the multi-path guarantee was checked on the specials-free core above, against a
-    // LOOSER budget. An on-path teleport (now spanning a wider min-gap) is a forward shortcut that both
-    // tightens maxMoves (above) AND can force a jump that collapses alternate routes — so re-verify the
-    // distinct-solution count on the FINAL level+budget and re-roll if it dropped below `need`.
-    if(need>1){ const fr2=solveLevel(level, {enough:need}); if(!fr2.solvable || fr2.solutionCount<need) continue; }
-    // F5 (review F4 follow-up): BONUS specials must be AVOIDABLE — a winning route within maxMoves must
-    // exist that never steps on a mystery (bonus/hint/flavor) cell, else that cell's quiz would gate the
-    // win. placeSpecials marks them off the *reference* path, but a shorter within-budget route can still
-    // cross one; reject and re-roll those (~0.2% of campaign levels). ROUTE specials (teleport) may be
-    // required, so they stay in place for this probe.
-    if(!bonusAvoidable(level)) continue;
-    if(!requiresOperator(level)) continue;   // 12.1 #2: reject levels winnable without any operator
+    // iter-15 Stage B: the budget floor is band-scalable (params.genSlack overrides the GENERATOR_SLACK
+    // floor, params.slackFactor the 0.30·minMoves term) so hard bands can carry a genuinely tighter budget
+    // — the "fewer moves" difficulty knob that the fixed floor had killed. Defaults reproduce the old budget.
+    level.maxMoves = r2.minMoves + Math.max(params.slack, params.genSlack!==undefined?params.genSlack:GENERATOR_SLACK, Math.round(r2.minMoves*(params.slackFactor!==undefined?params.slackFactor:0.3)));
+    // The FINAL banded accept gate is the shared bandMisses() predicate (iter-15 review fix): solution-
+    // path multiplicity on the FINAL level+budget (F2 — an on-path teleport can tighten maxMoves and
+    // collapse alternate routes), BONUS-avoidability (F5/F4 — a within-budget route must never need a
+    // mystery cell), requiresOperator (12.1 #2), and the Stage-B difficulty/linearity gates (op types /
+    // reversals / value-non-mono on the optimal route + geometric routes / junctions). Cheap checks
+    // short-circuit first; r2 is reused to avoid a redundant solve. The fallback validation and the B4
+    // playthrough invariant read the SAME predicate, so the accept gate and the fallback can never drift.
+    if(bandMisses(level, params, {solved:r2}).length) continue;
     return level;
   }
   return fallbackLevel(params, seed);
@@ -996,6 +1145,34 @@ function bonusAvoidable(level){
 }
 function fallbackLevel(params, seed){
   const N=params.grid; const rng=makeRng((seed^0x55555555)>>>0);
+  // iter-15 review fix: a BANDED fallback must clear the HARD gate (solvable / requiresOperator / target
+  // in range / bonus-avoidable) and as much of the SOFT band as a deterministic template allows. A
+  // perimeter LOOP plus a horizontal MID-CORRIDOR gives THREE equal-length S→G arcs (top→right,
+  // left→bottom, left→mid→right); one +k operator on the UNIQUE segment of each arc yields THREE distinct
+  // winning operator-sets — so minSolutionPaths up to 3 holds (covers endless-hard, the only genuinely
+  // runtime-reachable banded fallback) alongside ≥3 geometric routes and 2 junctions. requiresOperator
+  // holds: with operators walled the bare loop keeps value===startValue≠target (k>0), so every winning
+  // route must activate an arc operator. The OPTIMAL route still activates a SINGLE operator, so the
+  // op-types / reversals gates (campaign L41-100) stay unmet — that band degrades GRACEFULLY (ships this
+  // valid, more-linear level rather than crashing a live player after a restart into an unlucky salt);
+  // the B4 playthrough invariant fails loud if any BAKED-salt banded level ever reaches here. Deterministic.
+  if(params.minGeoRoutes>1 || params.minJunctions>0){
+    const layout=[]; for(let y=0;y<N;y++){ const r=[]; for(let x=0;x<N;x++) r.push("#"); layout.push(r); }
+    for(let x=0;x<N;x++){ layout[0][x]="."; layout[N-1][x]="."; }       // top + bottom rows
+    for(let y=0;y<N;y++){ layout[y][0]="."; layout[y][N-1]="."; }       // left + right cols
+    const mid = Math.max(1, Math.min(N-2, (N>>1)));
+    for(let x=0;x<N;x++) layout[mid][x]=".";                            // mid corridor (the third arc)
+    layout[0][0]="S"; layout[N-1][N-1]="G";
+    const startValue = 2+Math.floor(rng()*5), k = 2+Math.floor(rng()*4), target = startValue+k;   // 4..10
+    const col = Math.max(1, Math.min(N-2, (N>>1)));                     // an interior column (never a corner)
+    layout[0][col]    = "+"+k;     // top row    — unique to the top→right arc
+    layout[N-1][col]  = "+"+k;     // bottom row — unique to the left→bottom arc
+    layout[mid][col]  = "+"+k;     // mid corridor — unique to the left→mid→right arc
+    const level={gridSize:N, layout, startValue, target, maxMoves:99, specials:[], quizSeed: seed>>>0};
+    const r=solveLevel(level,{stopFirst:true});
+    level.maxMoves = (r.minMoves || 2*(N-1)) + Math.max(params.slack||3, 3);
+    return level;
+  }
   const layout=[]; for(let y=0;y<N;y++){ const r=[]; for(let x=0;x<N;x++) r.push("#"); layout.push(r); }
   const path=[]; for(let x=0;x<N;x++) path.push({x,y:0}); for(let y=1;y<N;y++) path.push({x:N-1,y});
   for(const c of path) layout[c.y][c.x]=".";
@@ -1042,6 +1219,29 @@ function campaignParams(n){
   // multi-path is the default for campaign levels 2..30 (feasible once there are >=3 operators);
   // level 1 stays gentle single-path, and level 2 is a fixed multi-path intro (see genCampaignLevel).
   p.minSolutionPaths = ((n>=3 && n<=30) || (p.nOps>=3 && p.grid<=6)) ? 2 : 1;
+  // iter-15 Stage B — GEOMETRIC linearity gate (campaign-only; threaded into generateCore via params).
+  // bandTargets is the single source of truth; L1-4 leave these unset so the gate auto-skips (gentle
+  // tutorial intro + the fixed L1/L2 clones). Model B opens the boards (lower wallP, longer fill →
+  // more branch-off cells) so the gate rerolls less.
+  if(n>=5){
+    const bt = bandTargets(n);
+    p.minGeoRoutes = bt.routes;
+    p.minJunctions = bt.junctions;
+    p.wallP = 0.12;                                  // between endless's 0.10 and the old 0.22 → more open net
+    p.fill = Math.min(p.fill + 0.04, 0.40);          // longer primary path → more side cells to branch through
+    // Difficulty levers (hard bands) — the first A6 measurement showed L41-100 plateaus on a LOOSE budget
+    // (effSlack ~5-6) with the route solvable by a near-straight, low-÷ march. Force real arithmetic + a
+    // genuinely non-linear required route, and TIGHTEN the move budget (the "fewer moves" knob the old
+    // floor had killed). All re-validated against solvability + the existing gates in generateCore.
+    if(n>=41){
+      p.minOpTypes = 2;                              // optimal solution must use >=2 distinct operator types
+      p.minReversals = 2;                            // optimal route must double back >=2 times (non-linear)
+      p.slackFactor = 0.18;                          // tighter budget than the 0.30 default (n>=41 are single-path → safe)
+      p.genSlack = 2;                                // lower the small-board slack floor for the hard bands
+    } else if(n>=10){
+      p.minOpTypes = 2;                              // mid bands: no +-only march
+    }
+  }
   // iter-12 special cells are Campaign-only, gated by progression bands (spec §C). Eligible types
   // ACCUMULATE: flavor from 10, +point-bonus & teleport from 16, +hint from 26. Count is 1–2, rising
   // with the level (sparse flavor intro at 10–15, one 16–40, two from 41). Endless/Daily set no
@@ -1076,7 +1276,10 @@ function genCampaignLevel(n, salt){
   return generateCore(campaignParams(n), campaignSeed(n, salt>>>0));
 }
 function endlessParams(diff){
-  if(diff==="hard")   return { grid:6, nOps:6, nDecoys:3, slack:3, palette:["+","-","*","/"], fill:0.34, wallP:0.10, minSolutionPaths:3 };
+  // iter-15 Stage B: Svær was parametrically SOFTER than late campaign (grid 6, slack 3, minMoves ~10).
+  // Bigger board, campaign-floor budget (genSlack/slackFactor), and a geometric gate (>=2 routes + a
+  // junction) so "svær" genuinely outranks the back third. nOps+nDecoys=9 stays under the solver's <=10 cap.
+  if(diff==="hard")   return { grid:7, nOps:6, nDecoys:3, slack:2, genSlack:2, slackFactor:0.2, palette:["+","-","*","/"], fill:0.32, wallP:0.10, minSolutionPaths:3, minGeoRoutes:2, minJunctions:1 };
   if(diff==="medium") return { grid:5, nOps:4, nDecoys:2, slack:3, palette:["+","-","*"],     fill:0.36, wallP:0.10, minSolutionPaths:2 };
   return                     { grid:4, nOps:3, nDecoys:1, slack:3, palette:["+","*"],         fill:0.42, wallP:0.08, minSolutionPaths:1 };
 }

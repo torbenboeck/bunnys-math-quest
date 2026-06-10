@@ -5,8 +5,8 @@ import { extractEngine, bfsPath, replay, strandedOps } from './helpers.mjs';
 
 const E = extractEngine();
 const {
-  INLINE_DICTS, solveLevel, genLevel, genFromDSeed, difficultyParams,
-  CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams,
+  INLINE_DICTS, solveLevel, solvePath, countGeoRoutes, bandTargets, routeProfile, bandMisses, fallbackLevel, genLevel, genFromDSeed, difficultyParams,
+  CAMPAIGN_LEN, campaignD, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams,
   genDailyLevel, isLevelUnlocked, scoreLevel, genQuizQuestion, genQuizQuestionAvoiding, quizAnswer,
   quizCategory, quizDifficulty, explainEquation, nextDaily, prevUtcDay, isValidDay, sanitizeDaily,
   sanitizeHighscores
@@ -431,6 +431,164 @@ test('solveLevel — counts multiple distinct solution paths', () => {
   assert.equal(re.solutionCount,1, 'enough:1 stops at one');
 });
 
+/* ---------------- iter-15 (Stage A): geometric SHORTEST-route metric (fused into solveLevel BFS) ---------------- */
+test('countGeoRoutes — a pure corridor has exactly one route and no junction', () => {
+  // single forced path S→+3→G; the solution DAG is a chain → no branch
+  const L = {gridSize:3, startValue:2, target:5, maxMoves:5, layout:[['S','+3','G'],['#','#','#'],['#','#','#']]};
+  const g = countGeoRoutes(L);
+  assert.equal(g.routes, 1, 'one geometric route');
+  assert.equal(g.junctions, 0, 'a corridor has no junction (DAG never branches)');
+  assert.equal(g.minMoves, 2);
+});
+test('countGeoRoutes — a fork-and-rejoin of equal length counts two routes and >=1 junction', () => {
+  // a ring (centre walled) gives exactly two equal-length S→G paths (CW / CCW), both reaching 3. The
+  // start cell branches into two on-solution successors → the solution DAG forks there → >=1 junction.
+  const L = {gridSize:3, startValue:1, target:3, maxMoves:8, layout:[
+    ['S','+1','.'],
+    ['+1','#','+1'],
+    ['.','+1','G']]};
+  const g = countGeoRoutes(L);
+  assert.equal(g.routes, 2, 'CW and CCW around the ring');
+  assert.ok(g.junctions >= 1, `expected >=1 junction (the fork), got ${g.junctions}`);
+  assert.equal(g.minMoves, 4);
+});
+test('countGeoRoutes — an open grid saturates ROUTE_CAP at 64 (no truncated field, returns promptly)', () => {
+  // 5×5 wide-open, startValue===target so every shortest corner-to-corner staircase wins. C(8,4)=70
+  // shortest paths exceed the cap → routes pegs at exactly 64; the fused BFS has no truncation flag.
+  const layout = Array.from({length:5}, () => Array.from({length:5}, () => '.'));
+  layout[0][0]='S'; layout[4][4]='G';
+  const g = countGeoRoutes({gridSize:5, startValue:5, target:5, maxMoves:30, layout});
+  assert.equal(g.routes, 64, 'saturates at ROUTE_CAP');
+  assert.equal(g.truncated, undefined, 'no truncated field in the fused metric');
+});
+test('countGeoRoutes — counts a BACKTRACKING optimal (revisited cell) the old simple-path metric scored 0', () => {
+  // the only shortest win must enter the dead-end operator and step back over (1,0): 2→2→+5→7→7→G.
+  // The two visits to (1,0) are distinct (opMask/value) states, so the fused state-path count sees one route.
+  const L = {gridSize:3, startValue:2, target:7, maxMoves:8, layout:[['S','.','G'],['#','+5','#'],['#','#','#']]};
+  const g = countGeoRoutes(L);
+  assert.equal(g.minMoves, 4, 'forced detour through the operator');
+  assert.ok(g.routes >= 1, `backtracking optimal must count, got routes=${g.routes}`);
+});
+test('countGeoRoutes — shortest-only: a spare-move there-and-back wiggle adds no route', () => {
+  // S→+3→G is the unique 2-move win; the open row below admits length-4 wiggles, but only depth===minMoves
+  // routes count, so the wiggle is ignored despite the loose maxMoves.
+  const L = {gridSize:3, startValue:2, target:5, maxMoves:10, layout:[['S','+3','G'],['.','.','.'],['#','#','#']]};
+  const g = countGeoRoutes(L);
+  assert.equal(g.routes, 1, 'shortest-only count excludes there-and-back detours');
+  assert.equal(g.minMoves, 2);
+});
+test('countGeoRoutes — deterministic: two calls return identical results', () => {
+  const L = genCampaignLevel(20, 1);
+  assert.deepEqual(countGeoRoutes(L), countGeoRoutes(L));
+  // the fused metric agrees with solveLevel(countRoutes) and reports the solver's minMoves
+  const r = solveLevel(L, {countRoutes:true});
+  assert.equal(countGeoRoutes(L).minMoves, r.minMoves);
+  assert.equal(countGeoRoutes(L).routes, Math.min(r.routes, 64));
+});
+test('bandTargets — per-band route/junction targets (spec §5)', () => {
+  for(const n of [1, 4]) assert.deepEqual(bandTargets(n), {routes:1, junctions:0}, `L${n} gate off`);
+  for(const n of [5, 9]) assert.deepEqual(bandTargets(n), {routes:2, junctions:0}, `L${n}`);
+  for(const n of [10, 40]) assert.deepEqual(bandTargets(n), {routes:2, junctions:1}, `L${n}`);
+  for(const n of [41, 100]) assert.deepEqual(bandTargets(n), {routes:2, junctions:2}, `L${n}`);
+});
+test('routeProfile — op-types + route-shape of the OPTIMAL route', () => {
+  // straight S→×2→G: one op type, no division, marches straight (no reversals / value-non-monotonicity)
+  const L = {gridSize:3, startValue:3, target:6, maxMoves:6, layout:[['S','*2','G'],['#','#','#'],['#','#','#']]};
+  const p = routeProfile(L);
+  assert.equal(p.opTypes, 1); assert.equal(p.usesDiv, false);
+  assert.equal(p.reversals, 0); assert.equal(p.valueNonMono, 0); assert.equal(p.minMoves, 2);
+});
+
+/* ---------------- iter-15 Stage B: gate threading + difficulty levers ---------------- */
+test('campaignParams — geo gate threaded per band; L1-4 unset (Stage B B1)', () => {
+  for(const n of [1, 2, 3, 4]){ const p = campaignParams(n); assert.equal(p.minGeoRoutes, undefined, `L${n} gate off`); assert.equal(p.minJunctions, undefined); }
+  for(const n of [5, 9]){ const p = campaignParams(n); assert.equal(p.minGeoRoutes, 2); assert.equal(p.minJunctions, 0); }
+  for(const n of [10, 40]){ const p = campaignParams(n); assert.equal(p.minGeoRoutes, 2); assert.equal(p.minJunctions, 1); }
+  for(const n of [41, 100]){ const p = campaignParams(n); assert.equal(p.minGeoRoutes, 2); assert.equal(p.minJunctions, 2); }
+});
+test('campaignParams — Model B opens L5+ boards; difficulty levers on hard bands (Stage B B2 + levers)', () => {
+  for(const n of [5, 20, 80]){ const p = campaignParams(n); assert.equal(p.wallP, 0.12, `L${n} wallP`); assert.ok(p.fill > difficultyParams(campaignD(n)).fill, `L${n} fill opened`); assert.ok(p.fill <= 0.40); }
+  for(const n of [41, 70, 100]){ const p = campaignParams(n); assert.equal(p.minOpTypes, 2); assert.equal(p.minReversals, 2); assert.equal(p.slackFactor, 0.18); assert.equal(p.genSlack, 2); }
+  for(const n of [10, 30]){ const p = campaignParams(n); assert.equal(p.minOpTypes, 2); assert.equal(p.slackFactor, undefined, `L${n} keeps the default budget (single-path safety)`); }
+  assert.equal(campaignParams(4).wallP, undefined, 'L1-4 boards untouched');
+});
+test('generated campaign levels meet their geo band across salts (Stage B gate has effect)', () => {
+  for(const salt of [1, 7]) for(const n of [6, 20, 60]){
+    const L = genCampaignLevel(n, salt), g = countGeoRoutes(L), w = bandTargets(n);
+    assert.ok(g.routes >= w.routes, `n${n} salt${salt}: routes ${g.routes} >= ${w.routes}`);
+    assert.ok(g.junctions >= w.junctions, `n${n} salt${salt}: junctions ${g.junctions} >= ${w.junctions}`);
+  }
+});
+test('endless Svær carries a geo gate + tighter budget so it outranks late campaign (Stage B)', () => {
+  const h = endlessParams('hard');
+  assert.equal(h.minGeoRoutes, 2); assert.ok(h.minJunctions >= 1);
+  assert.ok(h.grid >= 7, 'bigger board than the old grid 6');
+  assert.ok(h.genSlack <= 2 && h.slackFactor <= 0.2, 'campaign-floor budget');
+  assert.equal(endlessParams('easy').minGeoRoutes, undefined, 'easy/med unchanged → gate skips');
+});
+test('countGeoRoutes — has teeth: a single-route level would fail the Stage-B gate', () => {
+  const L = {gridSize:3, startValue:2, target:5, maxMoves:6, layout:[['S','+3','G'],['#','#','#'],['#','#','#']]};
+  assert.equal(countGeoRoutes(L).routes, 1);
+  assert.ok(countGeoRoutes(L).routes < bandTargets(10).routes, 'the L10-40 gate would reject it (routes 1 < 2)');
+});
+
+/* ---------------- iter-15 review fix: shared band gate (bandMisses) + bounded-fallback validity ----------------
+   The accept loop, the fallback validation, and the B4 playthrough invariant all read bandMisses() — these
+   tests pin the predicate AND prove the banded fallback always clears HARD (so a live player never gets an
+   unsolvable / mathless level) and that endless-hard — the only genuinely runtime-reachable banded fallback —
+   clears the FULL gate (incl. minSolutionPaths>=3). Campaign hard bands may SOFT-degrade (graceful) by design. */
+test('bandMisses — agrees with the accept gate: a generated banded level has no misses (no drift)', () => {
+  for(const salt of [1, 7, 4242]) for(const n of [6, 12, 30, 55, 90]){
+    const L = genCampaignLevel(n, salt);
+    assert.deepEqual(bandMisses(L, campaignParams(n), { all: true }), [], `campaign n${n} salt${salt} accepted ⇒ no band miss`);
+  }
+  for(const seed of [1, 17, 9999]){
+    const L = genEndlessLevel('hard', seed);
+    assert.deepEqual(bandMisses(L, endlessParams('hard'), { all: true }), [], `endless hard seed${seed} accepted ⇒ no band miss`);
+  }
+});
+test('bandMisses — classifies a sub-gate level: tags the SOFT misses, never a HARD one when solvable+mathful', () => {
+  // A single straight corridor: solvable, requires its operator, target in range (HARD ok) but only ONE
+  // route / zero junctions — the L41-100 SOFT band must be flagged (routes/junctions/opTypes/reversals).
+  const L = {gridSize:3, startValue:2, target:5, maxMoves:6, layout:[['S','+3','G'],['#','#','#'],['#','#','#']]};
+  const miss = bandMisses(L, campaignParams(41), { all: true });
+  assert.ok(miss.length > 0 && miss.every(m => m.startsWith('SOFT:')), `all SOFT, got ${JSON.stringify(miss)}`);
+  assert.ok(miss.includes('SOFT:junctions') || miss.includes('SOFT:routes'), 'geometric SOFT miss flagged');
+  assert.equal(bandMisses(L, {}, { all: true }).length, 0, 'no params ⇒ nothing required ⇒ no miss');
+});
+test('fallbackLevel — ALWAYS clears the HARD gate for every band (solvable / target / mathful)', () => {
+  const cases = [...[5, 9, 10, 40, 41, 70, 100].map(n => ['campaign L' + n, campaignParams(n)]),
+                 ...['hard'].map(d => ['endless ' + d, endlessParams(d)])];
+  for(const [label, params] of cases){
+    for(const seed of [1, 2, 123, 777, 0x9e3779b9 >>> 0]){
+      const L = fallbackLevel(params, seed);
+      const hard = bandMisses(L, params, { all: true }).filter(m => m.startsWith('HARD:'));
+      assert.deepEqual(hard, [], `${label} seed${seed} fallback must clear HARD, got ${JSON.stringify(hard)}`);
+      assert.equal(strandedOps(L), 0, `${label} seed${seed} fallback no stranded ops`);
+    }
+  }
+});
+test('fallbackLevel — endless-hard fallback clears the FULL gate incl. minSolutionPaths>=3 (runtime-reachable)', () => {
+  // Endless re-rolls per session on runtime seeds, so its fallback is the one path a real player could hit.
+  // The enriched 3-arc template must satisfy EVERY endless-hard invariant — no graceful degradation here.
+  const params = endlessParams('hard');
+  assert.equal(params.minSolutionPaths, 3);
+  for(const seed of [1, 2, 42, 1000, 65535, 0x55555555 >>> 0]){
+    const L = fallbackLevel(params, seed);
+    assert.deepEqual(bandMisses(L, params, { all: true }), [], `endless-hard fallback seed${seed} must clear the full gate`);
+    assert.ok(solveLevel(L, { enough: 3 }).solutionCount >= 3, `endless-hard fallback seed${seed} has >=3 distinct solutions`);
+  }
+});
+test('fallbackLevel — banded fallback satisfies its routes+junctions floor for every band', () => {
+  for(const n of [5, 10, 41, 100]){
+    for(const seed of [3, 314, 271828]){
+      const g = countGeoRoutes(fallbackLevel(campaignParams(n), seed));
+      assert.ok(g.routes >= 2, `campaign L${n} seed${seed}: fallback routes ${g.routes} >= 2`);
+      assert.ok(g.junctions >= bandTargets(n).junctions, `campaign L${n} seed${seed}: fallback junctions ${g.junctions} >= ${bandTargets(n).junctions}`);
+    }
+  }
+});
+
 /* ---------------- campaign generator ---------------- */
 test('campaign — 100 levels solvable, winnable, no stranded ops, valid ranges', () => {
   assert.equal(CAMPAIGN_LEN, 100);
@@ -462,7 +620,7 @@ test('campaign — multi-path bands have >=2 solutions (gentle start single-path
 
 /* ---------------- endless generator ---------------- */
 test('endless — easy/medium/hard solvable, no stranded, grid sizes', () => {
-  const grids={easy:4,medium:5,hard:6};
+  const grids={easy:4,medium:5,hard:7};   // iter-15 Stage B: Svær board raised 6→7 to outrank late campaign
   for (const diff of ['easy','medium','hard']){
     for (let i=0;i<20;i++){
       const L=genEndlessLevel(diff,(Math.random()*4294967296)>>>0);
