@@ -134,6 +134,44 @@ Format: short title, date, status, context, decision, consequences.
 
 ---
 
+## ADR-009 — A generator safety net degrades gracefully at runtime, fails loud at build time
+
+**Date:** 2026-06-10
+**Status:** Accepted
+
+**Context.** iter-15 Codex review (HIGH) found that `generateCore`'s bounded-accept escape hatch,
+`fallbackLevel`, built a banded level that could not satisfy the very band gate the accept loop enforces
+(campaign L41-100 junctions/op-types/reversals; endless-hard `minSolutionPaths≥3`). Root cause: the accept
+gate and the fallback each defined the band **independently** and had drifted. The fallback is measured
+**never reached** for shipped content (0/96 campaign, 0/300 endless-hard), so this was a latent defect — but
+a safety net that emits an out-of-spec level is not a safety net. The remediation forked on a real question:
+should an unreachable-but-incorrect net **throw loudly** (the repo's hardening-#6 pattern) or **degrade**?
+A runtime throw is unsafe here because **campaign re-rolls a fresh salt on restart**, so the build-time seed
+sweep only proves unreachability for the *baked* salt — a throw could crash a live player who restarts into
+an unlucky salt.
+
+**Decision.** Split the band gate into **HARD** invariants (solvable / target ∈ [2,100] / bonus-avoidable /
+requiresOperator — must hold on *any* emitted level) and **SOFT** invariants (the linearity + difficulty band
+targets: routes / junctions / op-types / reversals / value-non-mono / solution-paths). A single shared
+predicate, `bandMisses(level, params, opts)`, is the **only** definition of the gate — read by the accept
+loop, the fallback validation, and the B4 playthrough invariant, so they can never drift again. At runtime
+the fallback **must** satisfy HARD and **degrades gracefully** on a SOFT miss (ships a valid, more-linear
+level rather than throwing). The **loud** failure lives in the build-time B4 invariant, which asserts the full
+SOFT gate for **shipped configs only** (the baked campaign salt + the endless runtime sweep); non-baked restart
+salts are exempt from SOFT. The banded fallback was also enriched (perimeter loop + a mid-corridor third arc)
+so endless-hard — the one genuinely runtime-reachable banded fallback — satisfies the FULL gate
+(`minSolutionPaths≥3`) with no degradation.
+
+**Consequences.**
+- No runtime crash path in level generation; a real player always gets a solvable, math-requiring level.
+- A sub-gate (more-linear) level can *theoretically* ship after an unlucky campaign restart salt — accepted as
+  graceful degradation (still valid and age-appropriate; the iter-14 worked-example + path-hint are the net).
+- CI catches any **shipped-config** band miss loudly at build time, where a crash is the right signal.
+- One predicate ⇒ no future drift between the accept gate and its fallback; "fail loud at build, degrade at
+  runtime" is now the house rule for generator safety nets (cf. hardening-#6's build-time seed sweep).
+
+---
+
 ## Template
 
 When adding a new ADR, copy this:
