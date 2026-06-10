@@ -15,6 +15,31 @@ the full spec, and `docs/bunny-reference.md` for the bunny aesthetic.
 
 ## Tasks
 
+**Active launch wave — iterations 16–19 + PWA (T-3xx band).** Work top-down; each task = one PR per the
+PR + Codex-5-cycle + auto-merge-on-PASS policy. Tasks marked _(visual sign-off)_ do the work and open the
+PR with screenshots, then **pause for Torben's visual approval before merge** (do not auto-merge a visual
+change). Respect each task's dependency. Pick the first unchecked task here; do NOT pick from
+"## Human-gated backlog".
+
+- [ ] T-301 **Iteration 16 — rules & legend overlay.** Per `iteration-16-rules-legend-prompt.md`: a **book-icon** trigger that opens a rules + icon-legend overlay, reachable **in-game and from the main menu**; legend sourced from `assets/mystery-tile.png`; Bluestar credits footer (logo from `suggested-assets/2026-06-10-bluestar-games-logo/web/`). Three-locale `rules.*`/`legend.*` keys, dict-sync green. _(visual sign-off)_
+- [ ] T-302 **Iteration 19 — UI iconography + HUD bar + arrows + rescue.** Per `iteration-19-ui-iconography-prompt.md`: HUD icon bar **above** the board (move `#backIcon`/`#restartIcon` off the board corners; add restart + rules-book + stuck); **lightbulb** help button; **path-order SVG arrows** on the hint/rescue glow; `assets/mystery-tile.png`(+`-opened.png`) on the board; **random rescue questions every press** (runtime-only, test seam). Depends on **T-301**. _(visual sign-off)_
+- [ ] T-303 **Iteration 17 — Bluestar logo.** Per `iteration-17-bluestar-logo-prompt.md`: copy the optimized logos from `suggested-assets/2026-06-10-bluestar-games-logo/web/` into `assets/`, add a **launch splash** + a discreet **menu studio mark**. _(visual sign-off)_
+- [ ] T-304 **Iteration 18 (Part A) — PWA.** Per `iteration-18-pwa-prompt.md` Part A: manifest, service worker (cache-first → offline), icons, `<head>` meta, build/deploy wiring, Lighthouse installable; SW registered only over http(s) so `file://` still works. Set `scope`/`start_url` for the **`bunny.tbjensen.dk`** origin. **Blocked on the app-icon art decision (bunny vs star) — see backlog.** _(visual sign-off)_
+- [ ] T-305 **Iteration 20 — background music + mute + settings.** Per `iteration-20-music-settings-prompt.md`: looping **background music** (default on, gesture-gated for autoplay) with a **mute toggle** in a small **settings screen** (gathers language + change-name + replay-intro + sound), persisted in `localStorage`. Music file human-supplied → `assets/` (see backlog). Three-locale `settings.*` strings. _(visual + audio sign-off)_
+- [ ] T-306 **Legal pages + parental gate + brand hygiene.** Per `iteration-21-legal-compliance-prompt.md`: `privacy.html` + `terms.html` (no data collected / no ads / no IAP; entity **Bluestar I/S, CVR 44435179**, contact `<SUPPORT_EMAIL>`), a **parental gate** before external links, `/.well-known/assetlinks.json` placeholder, and fix stale **"Cipher Quest"** strings (grep clean). Legal copy is a **draft for Torben's review**; he sets `<SUPPORT_EMAIL>` before merge. _(human review before merge)_
+
+## Human-gated backlog (NOT for the autonomous loop — do not auto-pick)
+
+- **App-icon art (decided: pixel-art bunny).** Codex generates a **pixel-art** bunny (red bandana) on a magenta `#FF00FF` background (see `suggested-assets/asset-image-gen-prompts.md`), keys out the magenta, and composites onto an **opaque** icon background (no alpha — iOS); save the 1024 master to `assets/icons/`. Then derive the 192/512/512-maskable/180 + 1024 set. Unblocks T-304's icons.
+- **Hosting + domain (decided: Cloudflare Pages).** Host the built PWA on **Cloudflare Pages** (free, auto-deploys from the GitHub repo, free HTTPS); on **simply.com add only one DNS CNAME** `bunny` → the Pages address. Domain is `tbjensen.dk` (simply.com / UnoEuro, Basic Suite Windows — used for DNS only, not file hosting). `bunny.tbjensen.dk` is the PWA + Play-TWA origin (`assetlinks.json` lives here). Torben + Claude to set up together when iter-18 lands; see `docs/deployment-and-store-guide.md`.
+- **Background-music asset:** source/license a kid-friendly looping track (or commission) → drop into `assets/`; unblocks T-305's audio. (Confirm licensing for store use.)
+- **Store packaging** (iter-18 Part B): Google Play **TWA/Bubblewrap** (+ `assetlinks.json`) and iOS **Capacitor** (needs a Mac + Xcode). Requires developer accounts ($25 Play / $99-yr Apple), signing keys (never in the repo), the privacy-policy URL, and kids-compliance (Designed for Families / Kids Category).
+- **Pricing + store listing:** paid, no ads/IAP — price ~**19–29 DKK** (Torben to confirm tier); plus app name/subtitle/descriptions (da/en/de), screenshots, feature graphic, keywords, age rating (IARC + Apple), privacy labels, support URL.
+- **IP / licensing check:** confirm rights for the bunny art, Bluestar brand, fonts, and the music track for commercial store release.
+- **Difficulty-tuning follow-up — L66-100 arithmetic dip (PLAYTEST-GATED).** Do **not** action until a human playtest confirms the back third feels flat. Lever: gate the top band on **value non-monotonicity** + **÷-usage** within the `[2,100]` ceiling. **Do NOT raise the target ceiling** (age-appropriateness → stop-and-ask).
+
+> **Harness runtime: Git Bash.** The loop/supervised scripts stay `.sh`, run via `bash scripts/run-supervised.sh` (and `bash scripts/watch-progress.sh` to watch progress). No PowerShell ports of the new scripts are needed.
+
 _Iteration 3.x complete through **3.2.0** (T-2xx all done — see ## Done; iteration-3 core
 acceptance was 31/31, then 3.1.0 + 3.2.0 shipped playtest/UX fixes). **Iteration 4 ships as
 3.3.0**: playtest fixes A1 (bunny head-clip) + A2 (out-of-moves retry button) plus Codex

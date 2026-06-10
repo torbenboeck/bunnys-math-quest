@@ -58,7 +58,7 @@
 | tutorial.next | Next |
 | tutorial.skip | Skip |
 | tutorial.done | Done |
-| tutorial.replayConfirm | Intro will show next time you start the Campaign |
+| tutorial.replayConfirm | The intro will show next time you start a new journey |
 | quiz.title | Quiz |
 | quiz.prompt | What is {q}? |
 | quiz.cancel | Close |
@@ -83,7 +83,7 @@
 | help.progress | Question {i} of {n} |
 | help.revealed | Here's the way! |
 | help.noStars | No stars this time |
-| help.noRoute | No way from here |
+| help.noRoute | No route from here |
 | ui.scoreQuiz | Quiz bonus |
 | tutorial.hintsOn | Hide intro |
 | tutorial.hintsOff | Show intro next time |
@@ -92,7 +92,7 @@
 | toast.extraMoves | +{n} moves |
 | toast.flavor | New look! |
 | intro.mystery.title | Mystery cells |
-| intro.mystery.body | Cells with a ? hide a bonus. Tap to open — but you must answer a math question first. |
+| intro.mystery.body | Cells with a ? hide a bonus. Tap one to open it — but you must answer a math question first. |
 | intro.teleport.title | Teleporter |
-| intro.teleport.body | The teleporter sends you to its pair — sometimes that's the fastest route to the right number! You still have to answer a math question first. |
+| intro.teleport.body | The teleporter sends you to its match — sometimes that's the fastest route to the right number! You still have to answer a math question first. |
 | intro.dismiss | OK |

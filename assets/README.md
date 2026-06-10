@@ -9,6 +9,31 @@ Static assets shipped with each deployment of the game. The build pipeline
 | File | Dimensions | Role |
 |------|-----------|------|
 | `bunny-spritesheet.png` | 1536 × 1024 px | 7-frame horizontal sprite strip for the player bunny (red bandana, no flag) |
+| `mystery-tile.png` | 512 × 512 px | Pixel-art mystery `?` tile with transparent background |
+| `mystery-tile-opened.png` | 512 × 512 px | Pixel-art solved/done tile with transparent background |
+| `icons/bunny-icon-master.png` | 1024 × 1024 px | Opaque app-icon master with the bunny mascot |
+| `icons/bunny-icon-192.png` | 192 × 192 px | Derived app icon |
+| `icons/bunny-icon-512.png` | 512 × 512 px | Derived app icon |
+| `icons/bunny-icon-maskable-512.png` | 512 × 512 px | Derived maskable app icon with extra safe-zone padding |
+| `icons/apple-touch-icon.png` | 180 × 180 px | Derived Apple touch icon |
+
+## Mystery tiles
+
+`mystery-tile.png` and `mystery-tile-opened.png` are pixel-art UI assets for
+quiz/mystery cells. They were generated on a pure magenta `#FF00FF`
+chroma-key background, then keyed to RGBA PNGs with hard 0/255 alpha so the
+transparent area has no checkerboard or magenta remnants.
+
+Keep future variants in the same 16-bit/SNES-style family as the bunny sprite:
+chunky pixels, limited flat palette, dark pixel outline, hard edges, and
+nearest-neighbour scaling.
+
+## App icons
+
+The `icons/` files are derived from `icons/bunny-icon-master.png`. App icons are
+opaque by design because iOS icons cannot contain alpha. The master is a
+front-facing pixel-art bunny with the red bandana, composited onto a flat
+blue/teal game background.
 
 ## `bunny-spritesheet.png`
 

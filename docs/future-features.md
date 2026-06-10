@@ -502,3 +502,11 @@ Docs-only PRs (e.g. `*.md`-only changes) currently still run the full build + un
 which is wasteful. Add GitHub Actions `paths`/`paths-ignore` filters (or a changed-files guard) so
 the heavy `Build, unit tests, e2e` job is skipped when a PR touches only docs/markdown. Not urgent —
 filed here so we remember it; do not action without a task.
+
+## Campaign linearity (playtest #1)
+
+Campaign boards feel linear: generateCore builds one self-avoiding `randomWalk` thread, and
+`solutionCount` dedupes by operator-set (`nmask`) not geometry, so `minSolutionPaths>=2` never
+forces a distinct route. Full design spec with options (route-distinctness gate / open boards /
+branching generator), success metric, banding, and invariants: `docs/design/campaign-linearity.md`.
+Do not implement without a `tasks.md` entry and a chosen model.
