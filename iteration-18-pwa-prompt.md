@@ -38,9 +38,6 @@ The game must still run from `file://` by double-click **and** as a served PWA. 
   ["games","education"], and the `icons` array (A2).
 - Emit it from the build (`build.mjs`) with the version injected, and have `scripts/deploy.mjs` copy it
   into `deploy/<version>/` and the canonical hosted root.
-- **Manifest name stays English** ("Bunny's Math Quest") — web manifests have no per-locale name. The
-  **localized** app names (da "Bunnys Matematik Eventyr", de "Bunnys Mathe-Abenteuer") live in the native
-  wrappers + store listings (Part B); single source of truth: `docs/store-metadata.md`.
 
 ## A2. Icons (square — this is a design decision → human sign-off)
 - PWA/store icons must be **square**; the Bluestar logo is a **wide wordmark**, so it is NOT a good app
@@ -104,19 +101,12 @@ The game must still run from `file://` by double-click **and** as a served PWA. 
 - Play Console account (one-time **$25**), app signing, store listing (512 icon, 1024×500 feature
   graphic, phone screenshots, descriptions), content rating, privacy policy, Families program if targeting
   kids.
-- **Localized app name** (from `docs/store-metadata.md`): set the per-locale **store-listing title** in
-  Play Console (add languages en/da/de), and localize the **launcher label** in the generated Android
-  project — `res/values/strings.xml` (en default "Bunny's Math Quest"), `res/values-da/strings.xml`
-  ("Bunnys Matematik Eventyr"), `res/values-de/strings.xml` ("Bunnys Mathe-Abenteuer").
 
 ## B3. iOS App Store
 - Wrap with **Capacitor** (recommended: real native shell + plugins, best 4.2 odds) or the **PWABuilder
   iOS** package (WKWebView). **Requires macOS + Xcode** to build/sign.
 - Apple **Developer Program ($99/yr)**, app icons + launch screen, signing/provisioning, App Store Connect
   listing, **privacy nutrition labels**.
-- **Localized app name** (from `docs/store-metadata.md`): localize `CFBundleDisplayName` per `.lproj`
-  (`en`/`da`/`de` `InfoPlist.strings`) so the home-screen label is "Bunnys Matematik Eventyr" in Danish,
-  "Bunnys Mathe-Abenteuer" in German; and set the per-locale **App Store Connect** listing title to match.
 - **Guideline 4.2 risk:** thin web wrappers get rejected — mitigate with offline support, native splash +
   icon, no visible browser chrome, app-like feel. Kids Category → no third-party analytics/ads, parental
   gate, privacy policy.
