@@ -74,10 +74,14 @@ Store.
                   "sha256_cert_fingerprints": ["<YOUR_SHA256>"] } }]
    ```
    Re-upload it; verify `https://bunny.tbjensen.dk/.well-known/assetlinks.json` is reachable.
-5. **Play Console listing:** upload the `.aab`; fill app name + descriptions (da/en/de), the **512 icon**,
-   phone **screenshots**, a **1024×500 feature graphic**, **content rating (IARC)** questionnaire,
-   **privacy policy URL** (`https://bunny.tbjensen.dk/privacy`), **Designed for Families** if targeting
-   kids, set the app **Paid** with your price (~19–29 DKK), and submit for review.
+5. **Localized app name.** Localize the **launcher label** in the generated Android project:
+   `res/values/strings.xml` (en "Bunny's Math Quest"), `res/values-da/strings.xml` ("Bunnys Matematik
+   Eventyr"), `res/values-de/strings.xml` ("Bunnys Mathe-Abenteuer"). (Names from `docs/store-metadata.md`.)
+6. **Play Console listing:** upload the `.aab`; add languages **en/da/de** and give each its **localized
+   title** (from `docs/store-metadata.md`) + descriptions, the **512 icon**, phone **screenshots**, a
+   **1024×500 feature graphic**, **content rating (IARC)** questionnaire, **privacy policy URL**
+   (`https://bunny.tbjensen.dk/privacy.html`), **Designed for Families** if targeting kids, set the app
+   **Paid** with your price (~19–29 DKK), and submit for review.
 
 ---
 
@@ -102,7 +106,9 @@ Store.
    ```
    Set: **bundle id** `dk.tbjensen.bunnymathquest`, version + build number, the **app icon** (the bunny
    1024 + sizes), a **launch screen** (use the splash/logo), and **Signing & Capabilities** → your Apple
-   Developer **Team**.
+   Developer **Team**. **Localize the app name:** add `da`/`de` localizations and set `CFBundleDisplayName`
+   per `.lproj` `InfoPlist.strings` (da "Bunnys Matematik Eventyr", de "Bunnys Mathe-Abenteuer"; from
+   `docs/store-metadata.md`).
 4. **Test** on the simulator and a real device. Confirm it feels native: offline works, icon + splash
    present, no browser chrome, portrait lock.
 5. **Archive & upload:** Xcode → Product → Archive → Distribute App → App Store Connect.
@@ -125,6 +131,7 @@ Store.
       programs — both forbid third-party ads/analytics (you have none).
 - [ ] **Parental gate** in-app before any external link (privacy policy / studio site) — T-306.
 - [ ] App-store assets: icon, screenshots, feature graphic, descriptions (da/en/de).
+- [ ] **Localized app name** per locale (en "Bunny's Math Quest", da "Bunnys Matematik Eventyr", de "Bunnys Mathe-Abenteuer") — set in both store listings + the native launcher labels. Source: `docs/store-metadata.md`.
 
 ---
 
