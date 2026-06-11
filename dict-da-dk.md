@@ -96,3 +96,30 @@
 | intro.teleport.title | Teleporter |
 | intro.teleport.body | Teleporteren flytter dig over til sin makker — nogle gange er det den hurtigste vej til det rigtige tal! Du skal stadig svare på et matematikspørgsmål først. |
 | intro.dismiss | OK |
+| rules.button | Regler og symboler |
+| rules.title | Regler og symboler |
+| rules.howToTitle | Sådan spiller du |
+| rules.how.you | Du ER tallet på skiltet over kaninen. |
+| rules.how.move | Tryk på et felt ved siden af kaninen for at hoppe — på computer kan du bruge piletasterne. |
+| rules.how.ops | Hop på de gule regnefelter for at ændre dit tal. |
+| rules.how.goal | Nå det grønne målfelt med det rigtige tal — færre træk giver flere stjerner ★. |
+| rules.credits | Et spil fra Bluestar Games |
+| legend.title | Symboler |
+| legend.bunny.label | Kaninen og skiltet |
+| legend.bunny.desc | Det er dig! Tallet på skiltet er dit tal lige nu. |
+| legend.start.label | Startfelt |
+| legend.start.desc | Her begynder du. |
+| legend.goal.label | Målfelt |
+| legend.goal.desc | Nå feltet, når dit tal er lig med tallet på feltet — så vinder du. |
+| legend.op.label | Regnefelter |
+| legend.op.desc | Hop på et felt for at lægge til, trække fra, gange eller dividere dit tal. |
+| legend.mystery.label | Hemmeligt felt |
+| legend.mystery.desc | En overraskelse! Svar på et spørgsmål og få en bonus eller et tip. Bliver til ✓, når det er klaret. |
+| legend.teleport.label | Teleporter |
+| legend.teleport.desc | Hop på den for at rejse over til dens makker et andet sted på brættet. |
+| legend.wall.label | Mur |
+| legend.wall.desc | Felter du ikke kan hoppe ind på. |
+| legend.stars.label | Stjerner |
+| legend.stars.desc | Dem får du, når du vinder — flere, når du klarer banen i færre træk. |
+| legend.help.label | Brug for hjælp? |
+| legend.help.desc | Tryk på {help} i en quiz for at se udregningen trin for trin — eller på {stuck} under en bane for at få vist vejen. |

@@ -55,6 +55,19 @@ for(const ph of phones){
   note(m.scrollW <= m.innerW + 1, `no horizontal overflow: scrollW ${m.scrollW} vs innerW ${m.innerW}`);
   note(m.icon.width >= 44 && m.icon.height >= 44, `corner icon is a >=44px touch target (${m.icon.width.toFixed(0)}x${m.icon.height.toFixed(0)})`);
 
+  // 2b) T-301: book icon is a reachable >=44px touch target; tapping it opens the rules overlay,
+  //     which scrolls within the phone viewport; the close button dismisses it.
+  const bookIcon = await p.evaluate(()=>{ const b=document.getElementById('rulesIcon'); const r=b.getBoundingClientRect(); return { w:r.width, h:r.height, onscreen:r.left>=0 && r.right<=window.innerWidth }; });
+  note(bookIcon.w >= 44 && bookIcon.h >= 44, `book icon is a >=44px touch target (${bookIcon.w.toFixed(0)}x${bookIcon.h.toFixed(0)})`);
+  note(bookIcon.onscreen, 'book icon fully on-screen');
+  await p.locator('#rulesIcon').tap();
+  note(await p.evaluate(()=>cqTest.rulesOpen())===true, 'tap on the book icon opens the rules overlay');
+  const ovl = await p.evaluate(()=>{ const mEl=document.querySelector('#rulesBack .modal'); const r=mEl.getBoundingClientRect(); const before=mEl.scrollTop; mEl.scrollTop=99999; const scrolled=mEl.scrollTop>before; mEl.scrollTop=0; return { fits:r.width<=window.innerWidth, scrollable:mEl.scrollHeight>mEl.clientHeight, scrolled }; });
+  note(ovl.fits, 'overlay fits the viewport width');
+  note(!ovl.scrollable || ovl.scrolled, `overlay content scrolls when taller than the viewport (scrollable=${ovl.scrollable})`);
+  await p.locator('#rulesClose').tap();
+  note(await p.evaluate(()=>cqTest.rulesOpen())===false, 'tap on the close button dismisses the overlay');
+
   // 3) play campaign level 8 via TAP-TO-MOVE on adjacent cells (touch-movement coverage). Arriving at
   //     the goal with value===target opens the goal quiz — solve it by tapping the correct option.
   const L1 = await p.evaluate(()=>{ const r={mode:'campaign',n:8}; const lv=getLevel(r); loadLevelRef(r); return lv; });

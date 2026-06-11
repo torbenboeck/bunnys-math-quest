@@ -1163,6 +1163,82 @@ function bfsPath(L){
   await ctx.close();
 }
 
+/* ---------- T-301 (iter 16): rules & legend overlay ---------- */
+{
+  console.log('\n[T-301] rules & legend overlay');
+  const { ctx, p, errs } = await fresh(named);
+  await p.waitForTimeout(200);
+
+  // (a) menu trigger: visible, >=44px tall, localized aria-label
+  const menuBtn = await p.evaluate(()=>{ const b=document.getElementById('rulesMenuBtn'); const r=b.getBoundingClientRect(); return { w:r.width, h:r.height, aria:b.getAttribute('aria-label'), label:document.getElementById('rulesMenuBtnLabel').textContent }; });
+  ok(menuBtn.w>0 && menuBtn.h>=44, `menu book button visible with >=44px target (${menuBtn.w.toFixed(0)}x${menuBtn.h.toFixed(0)})`);
+  ok(menuBtn.aria==='Regler og symboler' && menuBtn.label==='Regler og symboler', `menu button localized (da): aria "${menuBtn.aria}"`);
+
+  // (b) opens from the menu; title + how-to + full legend present
+  await p.click('#rulesMenuBtn');
+  ok(await p.evaluate(()=>cqTest.rulesOpen())===true, 'menu book button opens the rules overlay');
+  ok(await p.evaluate(()=>document.getElementById('rulesBack').classList.contains('show')), 'overlay backdrop shown');
+  const closeBtn = await p.evaluate(()=>{ const b=document.getElementById('rulesClose'); const r=b.getBoundingClientRect(); return { w:r.width, h:r.height, aria:b.getAttribute('aria-label') }; });
+  ok(closeBtn.w>=44 && closeBtn.h>=44, `close button is a >=44px target (${closeBtn.w.toFixed(0)}x${closeBtn.h.toFixed(0)}) (Codex r1)`);
+  ok(closeBtn.aria==='Luk', `close button has a localized accessible name (got "${closeBtn.aria}") (Codex r1)`);
+  const content = await p.evaluate(()=>({ title:cqTest.rulesTitleText(), how:cqTest.rulesHowCount(), keys:cqTest.legendKeys(), ops:cqTest.legendOpGlyphs() }));
+  ok(content.title==='Regler og symboler', `overlay title localized: "${content.title}"`);
+  ok(content.how===4, `how-to recap has 4 lines (got ${content.how})`);
+  const expect = ['bunny','start','goal','op','mystery','teleport','wall','stars','help'];
+  ok(JSON.stringify(content.keys)===JSON.stringify(expect), `legend rows complete + ordered: ${content.keys.join(',')}`);
+  ok(JSON.stringify(content.ops)===JSON.stringify(['+','−','×','÷']), `operator glyphs match the board renderer (×/÷, not */ /): ${content.ops.join(' ')}`);
+  const helpDesc = await p.evaluate(()=>cqTest.legendDescFor('help'));
+  ok(!helpDesc.includes('{help}') && !helpDesc.includes('{stuck}') && helpDesc.includes('Hjælp') && helpDesc.includes('Sidder du fast?'), 'help-hub row resolves {help}/{stuck} to the live button labels');
+  // legend mystery/teleport rows reuse the real board markup (same classes the renderer emits)
+  const markup = await p.evaluate(()=>({
+    mystery: !!document.querySelector('#legendRows [data-legend="mystery"] .cell.special.mystery .specialMark'),
+    tele: !!document.querySelector('#legendRows [data-legend="teleport"] .cell.special.teleport.tele-a .specialMark'),
+    goal: !!document.querySelector('#legendRows [data-legend="goal"] .cell.goal .goalNum'),
+    start: !!document.querySelector('#legendRows [data-legend="start"] .cell.start .lbl'),
+    wall: !!document.querySelector('#legendRows [data-legend="wall"] .cell.wall'),
+  }));
+  ok(markup.mystery && markup.tele && markup.goal && markup.start && markup.wall, 'legend icons are real board-cell markup (mystery ?, teleport tele-a, goal, start, wall)');
+
+  // (c) credits footer: Bluestar logo loaded + localized caption
+  const credits = await p.evaluate(()=>{ const i=document.getElementById('rulesCreditsLogo'); return { alt:cqTest.rulesCreditsAlt(), loaded:i.complete && i.naturalWidth>0, text:cqTest.rulesCreditsText() }; });
+  ok(credits.alt==='Bluestar Games' && credits.loaded, `credits logo loads with alt "Bluestar Games" (loaded=${credits.loaded})`);
+  ok(credits.text==='Et spil fra Bluestar Games', `credits caption localized: "${credits.text}"`);
+
+  // (d) Esc closes and focus returns to the trigger
+  await p.keyboard.press('Escape');
+  const escd = await p.evaluate(()=>({ open:cqTest.rulesOpen(), focus:document.activeElement ? document.activeElement.id : '' }));
+  ok(escd.open===false, 'Esc closes the overlay');
+  ok(escd.focus==='rulesMenuBtn', `focus restored to the menu trigger (got "${escd.focus}")`);
+
+  // (e) in-game: opens over an active level and changes NO game state
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:3, startValue:2, target:5, maxMoves:6, layout:[['S','+3','G'],['.','.','.'],['.','.','.']] }));
+  await p.evaluate(()=>cqTest.move('R'));   // step on +3 → value 5, moves 1: a non-trivial state snapshot
+  const before = await p.evaluate(()=>({ ...cqTest.state(), score:cqTest.sessionScore() }));
+  const gameIcon = await p.evaluate(()=>{ const b=document.getElementById('rulesIcon'); const r=b.getBoundingClientRect(); return { vis:r.width>0&&r.height>0, w:r.width, h:r.height, aria:b.getAttribute('aria-label') }; });
+  ok(gameIcon.vis && gameIcon.w>=44 && gameIcon.h>=44, `in-game book icon visible, >=44px target (${gameIcon.w.toFixed(0)}x${gameIcon.h.toFixed(0)})`);
+  ok(gameIcon.aria==='Regler og symboler', 'in-game book icon localized aria-label');
+  await p.click('#rulesIcon');
+  ok(await p.evaluate(()=>cqTest.rulesOpen())===true, 'book icon opens the overlay over an active level');
+  await p.keyboard.press('Tab');            // focus trap keeps Tab inside the dialog
+  const trapped = await p.evaluate(()=>document.getElementById('rulesBack').contains(document.activeElement));
+  ok(trapped, 'Tab keeps focus inside the open overlay (focus trap)');
+  await p.click('#rulesClose');
+  const after = await p.evaluate(()=>({ ...cqTest.state(), score:cqTest.sessionScore(), open:cqTest.rulesOpen() }));
+  ok(after.open===false, 'close button dismisses the overlay');
+  ok(after.value===before.value && after.moves===before.moves && after.status===before.status && after.score===before.score,
+    `overlay is reference-only: value/moves/status/score unchanged (${before.value}/${before.moves}/${before.status}/${before.score})`);
+
+  // (f) language switch relabels the overlay (semantic i18n smoke)
+  await p.evaluate(()=>setLanguage('de-DE'));
+  await p.evaluate(()=>cqTest.openRules());
+  const de = await p.evaluate(()=>({ title:cqTest.rulesTitleText(), credits:cqTest.rulesCreditsText() }));
+  ok(de.title==='Regeln & Symbole' && de.credits==='Ein Spiel von Bluestar Games', `de-DE overlay localized: "${de.title}" / "${de.credits}"`);
+  await p.evaluate(()=>cqTest.closeRules());
+
+  ok(errs.length===0, `no page errors: ${errs.join('; ')}`);
+  await ctx.close();
+}
+
 await b.close();
 console.log(`\nFEATURE PROBLEMS: ${problems}`);
 process.exit(problems>0?1:0);

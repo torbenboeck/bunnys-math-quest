@@ -96,3 +96,30 @@
 | intro.teleport.title | Teleporter |
 | intro.teleport.body | Der Teleporter bringt dich zu seinem Gegenstück — manchmal ist das der schnellste Weg zur richtigen Zahl! Du musst trotzdem zuerst eine Matheaufgabe lösen. |
 | intro.dismiss | OK |
+| rules.button | Regeln & Symbole |
+| rules.title | Regeln & Symbole |
+| rules.howToTitle | So spielst du |
+| rules.how.you | Du BIST die Zahl auf dem Schild über dem Hasen. |
+| rules.how.move | Tippe auf ein Feld neben dem Hasen, um zu hüpfen — am Computer kannst du die Pfeiltasten nutzen. |
+| rules.how.ops | Springe auf die gelben Rechenfelder, um deine Zahl zu ändern. |
+| rules.how.goal | Erreiche das grüne Zielfeld mit der richtigen Zahl — weniger Züge bringen mehr Sterne ★. |
+| rules.credits | Ein Spiel von Bluestar Games |
+| legend.title | Symbole |
+| legend.bunny.label | Der Hase und das Schild |
+| legend.bunny.desc | Das bist du! Die Zahl auf dem Schild ist gerade deine Zahl. |
+| legend.start.label | Startfeld |
+| legend.start.desc | Hier beginnst du. |
+| legend.goal.label | Zielfeld |
+| legend.goal.desc | Erreiche es, wenn deine Zahl der Zahl auf dem Feld entspricht — dann gewinnst du. |
+| legend.op.label | Rechenfelder |
+| legend.op.desc | Springe auf ein Feld, um deine Zahl zu addieren, zu subtrahieren, zu multiplizieren oder zu teilen. |
+| legend.mystery.label | Geheimes Feld |
+| legend.mystery.desc | Eine Überraschung! Beantworte eine Frage und erhalte einen Bonus oder einen Tipp. Wird zu ✓, wenn es geschafft ist. |
+| legend.teleport.label | Teleporter |
+| legend.teleport.desc | Springe darauf, um zu seinem Zwilling an einer anderen Stelle des Bretts zu reisen. |
+| legend.wall.label | Mauer |
+| legend.wall.desc | Felder, auf die du nicht hüpfen kannst. |
+| legend.stars.label | Sterne |
+| legend.stars.desc | Die bekommst du, wenn du gewinnst — mehr, wenn du das Level mit weniger Zügen schaffst. |
+| legend.help.label | Brauchst du Hilfe? |
+| legend.help.desc | Tippe in einem Quiz auf {help}, um den Rechenweg zu sehen — oder in einem Level auf {stuck}, um dir den Weg zeigen zu lassen. |

@@ -394,6 +394,19 @@ test('UI keys — required new keys present in all locales', () => {
     for (const k of need) assert.ok(INLINE_DICTS[loc].ui[k], `${loc} missing ${k}`);
 });
 
+test('UI keys — rules & legend overlay keys present in all locales (T-301)', () => {
+  const need=['rules.button','rules.title','rules.howToTitle','rules.how.you','rules.how.move','rules.how.ops','rules.how.goal','rules.credits','legend.title'];
+  for (const k of ['bunny','start','goal','op','mystery','teleport','wall','stars','help'])
+    need.push(`legend.${k}.label`, `legend.${k}.desc`);
+  for (const loc of Object.keys(INLINE_DICTS))
+    for (const k of need) assert.ok(INLINE_DICTS[loc].ui[k], `${loc} missing ${k}`);
+  // the help row's placeholders must survive in every locale (resolved to live labels at render)
+  for (const loc of Object.keys(INLINE_DICTS)){
+    assert.ok(INLINE_DICTS[loc].ui['legend.help.desc'].includes('{help}'), `${loc} legend.help.desc missing {help}`);
+    assert.ok(INLINE_DICTS[loc].ui['legend.help.desc'].includes('{stuck}'), `${loc} legend.help.desc missing {stuck}`);
+  }
+});
+
 /* ---------------- solver ---------------- */
 test('solveLevel — simple solvable level', () => {
   const L={gridSize:3,startValue:2,target:5,maxMoves:5,layout:[['S','+3','G'],['.','.','.'],['.','.','.']]};

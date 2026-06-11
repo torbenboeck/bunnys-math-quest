@@ -9,6 +9,7 @@ Static assets shipped with each deployment of the game. The build pipeline
 | File | Dimensions | Role |
 |------|-----------|------|
 | `bunny-spritesheet.png` | 1536 × 1024 px | 7-frame horizontal sprite strip for the player bunny (red bandana, no flag) |
+| `bluestar-logo-on-dark.png` | 600 × 440 px | Bluestar Games studio logo, light ink for dark surfaces (rules-overlay credits footer; iter-17 adds the splash/menu placements) |
 | `mystery-tile.png` | 512 × 512 px | Pixel-art mystery `?` tile with transparent background |
 | `mystery-tile-opened.png` | 512 × 512 px | Pixel-art solved/done tile with transparent background |
 | `icons/bunny-icon-master.png` | 1024 × 1024 px | Opaque app-icon master with the bunny mascot |

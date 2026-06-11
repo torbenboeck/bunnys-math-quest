@@ -96,3 +96,30 @@
 | intro.teleport.title | Teleporter |
 | intro.teleport.body | The teleporter sends you to its match — sometimes that's the fastest route to the right number! You still have to answer a math question first. |
 | intro.dismiss | OK |
+| rules.button | Rules & symbols |
+| rules.title | Rules & symbols |
+| rules.howToTitle | How to play |
+| rules.how.you | You ARE the number on the badge above the bunny. |
+| rules.how.move | Tap a cell next to the bunny to hop — on a computer you can use the arrow keys. |
+| rules.how.ops | Hop onto the yellow math tiles to change your number. |
+| rules.how.goal | Reach the green goal tile with the right number — fewer moves earn more stars ★. |
+| rules.credits | A game by Bluestar Games |
+| legend.title | Symbols |
+| legend.bunny.label | The bunny and the badge |
+| legend.bunny.desc | That's you! The number on the badge is your number right now. |
+| legend.start.label | Start tile |
+| legend.start.desc | This is where you begin. |
+| legend.goal.label | Goal tile |
+| legend.goal.desc | Reach it when your number equals the number on the tile — and you win. |
+| legend.op.label | Math tiles |
+| legend.op.desc | Step on one to add, subtract, multiply or divide your number. |
+| legend.mystery.label | Mystery tile |
+| legend.mystery.desc | A surprise! Answer a question to get a bonus or a hint. Turns into ✓ once done. |
+| legend.teleport.label | Teleporter |
+| legend.teleport.desc | Step on it to jump to its twin somewhere else on the board. |
+| legend.wall.label | Wall |
+| legend.wall.desc | Tiles you can't hop onto. |
+| legend.stars.label | Stars |
+| legend.stars.desc | You earn them when you win — more when you solve the level in fewer moves. |
+| legend.help.label | Need help? |
+| legend.help.desc | Tap {help} in a quiz to see the steps — or {stuck} during a level to have the route shown. |
