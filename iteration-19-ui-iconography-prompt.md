@@ -17,24 +17,27 @@ Today `#backIcon` (home) and `#restartIcon` are `cornerIcon cornerLeft/cornerRig
 gameboard corners** (inside `#boardWrap`, on top of `#board`), and `#stuckBtn` sits in a separate
 `#stuckRow`. They overlap / crowd the playfield.
 
-- **Build one compact horizontal icon bar directly *above* `#board`** (between `#hud`/`#stuckRow` and
-  `#boardWrap`, or as the top row of `#boardWrap` reserving its own height so it never overlaps the
-  grid). Move into it the four persistent controls: **menu/home** (`#backIcon`), **restart**
-  (`#restartIcon`), **rules/book** (from iter-16), and **stuck/rescue** (`#stuckBtn`).
+- **Build one compact horizontal icon bar directly *above* `#board`, LEFT-aligned** (between
+  `#hud`/`#stuckRow` and `#boardWrap`, or as the top row of `#boardWrap` reserving its own height so it
+  never overlaps the grid). **Playtest finding: the corner icons still sit on top of the board — they must
+  be a row just above the board, aligned left.** Move into it the four persistent controls: **menu/home**
+  (`#backIcon`), **restart** (`#restartIcon`), **rules/book** (from iter-16), and the **lightbulb / "Sidder
+  du fast?" rescue** (`#stuckBtn`, now an icon — see §2).
 - Remove the `cornerIcon`/`cornerLeft`/`cornerRight` over-board positioning so **nothing sits on top of
   the board** anymore. Keep each as an inline-SVG icon button (consistent with the existing
-  `#backIcon`/`#restartIcon` SVGs), ≥44px tap targets, evenly spaced, centered, mobile-first. Preserve
-  every existing `aria-label`/`title` and handler.
+  `#backIcon`/`#restartIcon` SVGs), ≥44px tap targets, evenly spaced, **left-aligned**, mobile-first.
+  Preserve every existing `aria-label`/`title` and handler.
 - Verify the board (and the always-above score badge / row-0 overflow) still lays out correctly with the
   bar reserving space above it — the badge must not collide with the bar.
 
-## 2. Lightbulb help button (finding 4)
-- Replace the worked-example **"Hjælp"** trigger (`help.button`, opens `#helpBack` from the quiz) with a
-  **lightbulb 💡 icon** (inline SVG), keeping the text as the `aria-label`/`title` (`help.button`) for
-  accessibility. Same handler, same placement on the quiz.
-- **Note the semantic nuance:** a lightbulb commonly reads as "hint", and the game already has a *hint*
-  concept (the path lights up). That's acceptable — the lightbulb here means "show me how to work it
-  out" — but keep the rules-legend (iter-16) describing both clearly so they don't confuse the child.
+## 2. "Sidder du fast?" rescue → lightbulb icon (finding 4, clarified)
+- **Playtest decision:** the prominent **"Sidder du fast?"** text button (`#stuckBtn`, the rescue) becomes
+  a **lightbulb 💡 icon** ("a bright idea / hint"), moved into the HUD icon bar (§1). Keep `help.stuck`
+  as its `aria-label`/`title` for accessibility; same handler. This frees the top-center space the text
+  button currently occupies.
+- **Leave the worked-example "Hjælp" button (`help.button`, on the quiz) as-is** for now — do NOT also make
+  it a lightbulb (two lightbulbs would confuse). If it needs an icon later, pick a distinct one (e.g. a
+  small abacus/columns glyph), not the bulb.
 
 ## 3. Path-order arrows on the lit route (finding 1 — show the sequence)
 When the optimal route lights up — both the yellow **`hintGlow`** (hint special) and the red
@@ -84,6 +87,24 @@ the **same** questions. **Make the rescue questions fresh-random on every press.
   added to `RESERVED`) to force a fixed rescue seed, so `e2e`/unit tests stay deterministic while
   production is random. Add a test asserting two consecutive presses produce different question sets
   (with the seam off) and identical ones (with a forced seed).
+
+## 6. "Vis introduktionen næste gang" → a "Vis hints ved ny rejse" checkbox (new finding)
+- The menu-footer link currently reads **"Vis introduktionen næste gang"** (`tutorial.hintsOff`/`hintsOn`).
+  **Relabel it to "Vis hints ved ny rejse"** (Show hints on a new journey) and **make it a checkbox**
+  (checked = intro/hints shown next new journey), not a text link. Persist as today; all three locales
+  (da "Vis hints ved ny rejse", en e.g. "Show hints on a new journey", de e.g. "Hinweise bei neuer Reise
+  zeigen"). When iter-20's settings screen lands, this checkbox moves into it.
+
+## 7. Goal-cell number fit for large targets (new finding)
+- With large targets (3-digit, and even "46" in the screenshot) the **goal cell looks cramped** — the
+  digits crowd the cell. Make the goal-cell target text **auto-fit**: scale the font down (and/or tighten
+  letter-spacing/padding) as the digit count grows so 2- and 3-digit targets sit comfortably centred,
+  matching the operator-cell legibility. Keep it crisp on the `--cell` grid; verify on a phone viewport.
+
+> **Already-scoped, confirmed still missing in the iter-16 build (this batch fixes them):** the path-order
+> **arrows** (§3) and the **random rescue questions** (§5) — Torben re-confirmed both during testing; they
+> are the core of this PR. Also note **the front-page (menu) Bluestar logo is NOT this PR** — that's the
+> menu studio mark in **iter-17 / T-303**; flag if it's still missing after T-303 lands.
 
 ## Asset incorporation (finding 3)
 Any asset produced for this work (the mystery-cell raster if chosen; the optimized Bluestar logos from

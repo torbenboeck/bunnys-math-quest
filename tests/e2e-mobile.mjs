@@ -29,7 +29,7 @@ for(const ph of phones){
   const ctx = await b.newContext({ viewport: ph.viewport, deviceScaleFactor:3, isMobile:true, hasTouch:true });
   const p = await ctx.newPage();
   const errs=[]; p.on('pageerror',e=>errs.push(String(e))); p.on('console',m=>{ if(m.type()==='error') errs.push(m.text()); });
-  await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-name','M'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-hints-enabled','0'); localStorage.setItem('bunnys-math-quest-intro-mystery-seen','1'); localStorage.setItem('bunnys-math-quest-intro-teleport-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
+  await p.addInitScript(()=>{ window.BMQ_SKIP_SPLASH = true; try{ localStorage.setItem('bunnys-math-quest-name','M'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-hints-enabled','0'); localStorage.setItem('bunnys-math-quest-intro-mystery-seen','1'); localStorage.setItem('bunnys-math-quest-intro-teleport-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
   await p.goto(URL);
   console.log(`\n=== ${ph.name} ===`);
 
@@ -54,6 +54,11 @@ for(const ph of phones){
   note(m.board <= m.innerW, `board (${m.board.toFixed(0)}) fits viewport (${m.innerW})`);
   note(m.scrollW <= m.innerW + 1, `no horizontal overflow: scrollW ${m.scrollW} vs innerW ${m.innerW}`);
   note(m.icon.width >= 44 && m.icon.height >= 44, `corner icon is a >=44px touch target (${m.icon.width.toFixed(0)}x${m.icon.height.toFixed(0)})`);
+
+  // iter-19 §1: the HUD icon bar sits fully ABOVE the board on a phone too (nothing overlaps the grid)
+  const bar = await p.evaluate(()=>{ const b=document.getElementById('iconBar').getBoundingClientRect(); const bo=document.getElementById('board').getBoundingClientRect(); return { above:b.bottom<=bo.top, left:Math.abs(b.left-bo.left)<2, fits:b.right<=window.innerWidth }; });
+  note(bar.above, 'icon bar sits fully above the board (no overlap)');
+  note(bar.left && bar.fits, 'icon bar left-aligned with the board and on-screen');
 
   // 2b) T-301: book icon is a reachable >=44px touch target; tapping it opens the rules overlay,
   //     which scrolls within the phone viewport; the close button dismisses it.
@@ -229,7 +234,7 @@ for(const ph of phones){
   const ctx = await b.newContext({ viewport:{ width:320, height:568 }, deviceScaleFactor:2 });
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if(m.type()==='error') errs.push(m.text()); });
-  await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-name','M'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-hints-enabled','0'); localStorage.setItem('bunnys-math-quest-intro-mystery-seen','1'); localStorage.setItem('bunnys-math-quest-intro-teleport-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
+  await p.addInitScript(()=>{ window.BMQ_SKIP_SPLASH = true; try{ localStorage.setItem('bunnys-math-quest-name','M'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-hints-enabled','0'); localStorage.setItem('bunnys-math-quest-intro-mystery-seen','1'); localStorage.setItem('bunnys-math-quest-intro-teleport-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
   await p.goto(httpURL);
   console.log('\n=== G1 split-bug regression (320x568, http) ===');
   await p.waitForFunction(()=> window.cqTest && cqTest.spriteLoaded && cqTest.spriteLoaded(), { timeout:5000 }).catch(()=>{});

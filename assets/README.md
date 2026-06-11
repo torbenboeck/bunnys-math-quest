@@ -9,9 +9,11 @@ Static assets shipped with each deployment of the game. The build pipeline
 | File | Dimensions | Role |
 |------|-----------|------|
 | `bunny-spritesheet.png` | 1536 × 1024 px | 7-frame horizontal sprite strip for the player bunny (red bandana, no flag) |
-| `bluestar-logo-on-dark.png` | 600 × 440 px | Bluestar Games studio logo, light ink for dark surfaces (rules-overlay credits footer; iter-17 adds the splash/menu placements) |
-| `mystery-tile.png` | 512 × 512 px | Pixel-art mystery `?` tile with transparent background |
-| `mystery-tile-opened.png` | 512 × 512 px | Pixel-art solved/done tile with transparent background |
+| `bluestar-logo-on-dark.png` | 600 × 440 px | Bluestar Games studio logo, light ink for dark surfaces (rules-overlay credits footer) |
+| `bluestar-logo-on-dark-menu.png` | 600 × 440 px | Studio logo, light ink — discreet menu-footer studio mark (iter-17 / T-303) |
+| `bluestar-logo-on-dark-splash.png` | 900 × 659 px | Studio logo, light ink — launch splash on cold load (iter-17 / T-303) |
+| `mystery-tile.png` | 512 × 512 px | Pixel-art mystery `?` tile with transparent background — unopened mystery cells + the rules-legend icon (iter-19 §4) |
+| `mystery-tile-opened.png` | 512 × 512 px | Pixel-art solved/done tile with transparent background — `.done` mystery cells (iter-19 §4) |
 | `icons/bunny-icon-master.png` | 1024 × 1024 px | Opaque app-icon master with the bunny mascot |
 | `icons/bunny-icon-192.png` | 192 × 192 px | Derived app icon |
 | `icons/bunny-icon-512.png` | 512 × 512 px | Derived app icon |

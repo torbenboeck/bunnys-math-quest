@@ -85,8 +85,7 @@
 | help.noStars | Ingen stjerner denne gang |
 | help.noRoute | Ingen vej herfra |
 | ui.scoreQuiz | Quiz-bonus |
-| tutorial.hintsOn | Skjul introduktionen |
-| tutorial.hintsOff | Vis introduktionen næste gang |
+| tutorial.hintsLabel | Vis hints ved ny rejse |
 | toast.points | +{n} point |
 | toast.hint | Tip! Den hurtigste vej lyser op. |
 | toast.extraMoves | +{n} træk |

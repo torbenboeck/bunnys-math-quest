@@ -85,8 +85,7 @@
 | help.noStars | Diesmal keine Sterne |
 | help.noRoute | Von hier gibt es keinen Weg |
 | ui.scoreQuiz | Quiz-Bonus |
-| tutorial.hintsOn | Anleitung ausblenden |
-| tutorial.hintsOff | Anleitung beim nächsten Mal zeigen |
+| tutorial.hintsLabel | Hinweise bei neuer Reise zeigen |
 | toast.points | +{n} Punkte |
 | toast.hint | Tipp! Der schnellste Weg leuchtet auf. |
 | toast.extraMoves | +{n} Züge |

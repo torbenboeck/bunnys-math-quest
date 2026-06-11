@@ -52,7 +52,7 @@ p.on('pageerror', e=>errs.push(String(e)));
 p.on('console', m=>{ if(m.type()==='error') errs.push(m.text()); });
 p.on('request', r=>{ if(!r.url().startsWith(base) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) external.push(r.url()); });
 
-await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-name','Served'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-hints-enabled','0'); localStorage.setItem('bunnys-math-quest-intro-mystery-seen','1'); localStorage.setItem('bunnys-math-quest-intro-teleport-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
+await p.addInitScript(()=>{ window.BMQ_SKIP_SPLASH = true; try{ localStorage.setItem('bunnys-math-quest-name','Served'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-hints-enabled','0'); localStorage.setItem('bunnys-math-quest-intro-mystery-seen','1'); localStorage.setItem('bunnys-math-quest-intro-teleport-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
 let problems=0; const ok=(c,m)=>{ if(c) console.log('  ✓ '+m); else { problems++; console.log('  ✗ FAIL: '+m); } };
 
 await p.goto(base + '/index.html');

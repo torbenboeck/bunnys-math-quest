@@ -85,8 +85,7 @@
 | help.noStars | No stars this time |
 | help.noRoute | No route from here |
 | ui.scoreQuiz | Quiz bonus |
-| tutorial.hintsOn | Hide intro |
-| tutorial.hintsOff | Show intro next time |
+| tutorial.hintsLabel | Show hints on a new journey |
 | toast.points | +{n} points |
 | toast.hint | Hint! The fastest path lights up. |
 | toast.extraMoves | +{n} moves |

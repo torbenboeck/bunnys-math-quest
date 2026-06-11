@@ -15,6 +15,16 @@ async function fresh(initScript){
   const ctx = await b.newContext();
   const p = await ctx.newPage();
   const errs=[]; p.on('pageerror',e=>errs.push(String(e))); p.on('console',m=>{ if(m.type()==='error') errs.push(m.text()); });
+  await p.addInitScript(()=>{ window.BMQ_SKIP_SPLASH = true; });   // iter-17: skip the launch splash (tested separately in [29])
+  if(initScript) await p.addInitScript(initScript);
+  await p.goto(URL);
+  return { ctx, p, errs };
+}
+// iter-17: like fresh() but WITHOUT the splash skip — for the dedicated splash tests.
+async function withSplash(initScript){
+  const ctx = await b.newContext();
+  const p = await ctx.newPage();
+  const errs=[]; p.on('pageerror',e=>errs.push(String(e))); p.on('console',m=>{ if(m.type()==='error') errs.push(m.text()); });
   if(initScript) await p.addInitScript(initScript);
   await p.goto(URL);
   return { ctx, p, errs };
@@ -791,10 +801,13 @@ function bfsPath(L){
   const A = await fresh(()=>{ localStorage.setItem('bunnys-math-quest-name','Bo'); });   // new user (no tutorial-seen)
   await A.p.waitForTimeout(80);
   ok(await A.p.evaluate(()=>cqTest.hintsEnabled())===true, 'new user: hints enabled by default');
-  const label1 = await A.p.evaluate(()=>{ cqTest.toggleHints(); return cqTest.hintsToggleLabel(); });
-  ok(await A.p.evaluate(()=>cqTest.hintsEnabled())===false, 'toggling turns hints off');
-  const label2 = await A.p.evaluate(()=>{ cqTest.toggleHints(); return cqTest.hintsToggleLabel(); });
-  ok(await A.p.evaluate(()=>cqTest.hintsEnabled())===true && label1 !== label2, 'toggling back on; the label changes with state');
+  // iter-19 §6: the toggle is a CHECKBOX with a static label — state lives in `checked`, not the text
+  const st1 = await A.p.evaluate(()=>{ cqTest.toggleHints(); return { checked:cqTest.hintsChecked(), label:cqTest.hintsToggleLabel() }; });
+  ok(await A.p.evaluate(()=>cqTest.hintsEnabled())===false && st1.checked===false, 'toggling turns hints off (checkbox unchecked)');
+  const st2 = await A.p.evaluate(()=>{ cqTest.toggleHints(); return { checked:cqTest.hintsChecked(), label:cqTest.hintsToggleLabel() }; });
+  ok(await A.p.evaluate(()=>cqTest.hintsEnabled())===true && st2.checked===true, 'toggling back on (checkbox checked)');
+  ok(st1.label===st2.label && st1.label.length>0, `iter-19 §6: static checkbox label ("${st2.label}")`);
+  ok(await A.p.evaluate(()=>document.getElementById('replayTutorialLink').type)==='checkbox', 'the hints toggle is a real checkbox input');
   await A.ctx.close();
   const B = await fresh(()=>{ localStorage.setItem('bunnys-math-quest-name','Bo'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); });
   await B.p.waitForTimeout(80);
@@ -967,7 +980,7 @@ function bfsPath(L){
   console.log('\n[34] F5: dev panel jump bypasses the lock and persists NOTHING — even after winning the jumped level');
   const { ctx, p } = await fresh(named);
   await p.waitForTimeout(80);
-  const LS = ['bunnys-math-quest-progress','bunnys-math-quest-last','bunnys-math-quest-quiz-attempts','bunnys-math-quest-highscore'];
+  const LS = ['bunnys-math-quest-progress','bunnys-math-quest-last','bunnys-math-quest-quiz-attempts','bunnys-math-quest-highscore','bunnys-math-quest-session'];
   const snap = () => p.evaluate(keys=>JSON.stringify(keys.map(k=>localStorage.getItem(k))), LS);
   ok(await p.evaluate(()=>cqTest.devPanelOpen())===false, 'dev panel is hidden by default');
   ok(await p.evaluate(()=>cqTest.devTripleTapVersion() || cqTest.devPanelOpen())===true, 'triple-tapping the version reveals the dev panel');
@@ -994,7 +1007,10 @@ function bfsPath(L){
   ok(after.reached===before.reached, `winning a dev jump did NOT advance campaignReached (still ${after.reached})`);
   ok(after.done.indexOf(3)===-1, 'winning a dev jump did NOT mark level 3 completed');
   ok(after.cont===false && before.cont===false, 'no Continue trail to the locked level after a dev-jumped win');
-  ok(await snap()===lsBefore, 'after a dev-jumped WIN, localStorage is still byte-identical (no highscore/medal, no progress, no last-played)');
+  ok(await snap()===lsBefore, 'after a dev-jumped WIN, localStorage is still byte-identical (no highscore/medal, no progress, no last-played, no session score)');
+  // T-307 (Codex r1): a dev-jumped win banks NO session score and bumps NO streak (inspection only)
+  const devScore = await p.evaluate(()=>({ score:cqTest.sessionScore(), streak:cqTest.streak() }));
+  ok(devScore.score===0 && devScore.streak===0, `a dev-jumped win banks no run score/streak (${devScore.score}/${devScore.streak})`);
   await ctx.close();
 }
 
@@ -1235,6 +1251,246 @@ function bfsPath(L){
   ok(de.title==='Regeln & Symbole' && de.credits==='Ein Spiel von Bluestar Games', `de-DE overlay localized: "${de.title}" / "${de.credits}"`);
   await p.evaluate(()=>cqTest.closeRules());
 
+  ok(errs.length===0, `no page errors: ${errs.join('; ')}`);
+  await ctx.close();
+}
+
+/* ---------- 40. iter-19 §1+§2: HUD icon bar above the board — nothing overlaps the grid ---------- */
+{
+  console.log('\n[40] iter-19: HUD icon bar (home/restart/book/lightbulb) above the board');
+  const { ctx, p, errs } = await fresh(named);
+  await p.waitForTimeout(80);
+  const m = await p.evaluate(()=>{
+    cqTest.startCampaign(2);
+    const bar = document.getElementById('iconBar');
+    const board = document.getElementById('board');
+    const wrap = document.getElementById('boardWrap');
+    const br = bar.getBoundingClientRect(), bo = board.getBoundingClientRect();
+    const ids = ['backIcon','restartIcon','rulesIcon','stuckBtn'];
+    const icons = ids.map(id=>{ const el=document.getElementById(id); const r=el.getBoundingClientRect();
+      return { id, inBar:bar.contains(el), w:r.width, h:r.height, bottom:r.bottom, left:r.left }; });
+    return {
+      inWrap: wrap.contains(bar),
+      barAboveBoard: br.bottom <= bo.top,
+      iconsAboveBoard: icons.every(i=>i.bottom <= bo.top),
+      leftAligned: Math.abs(icons[0].left - bo.left) < 2,
+      icons,
+      stuckRowGone: !document.getElementById('stuckRow'),
+      cornerClassGone: document.querySelectorAll('.cornerIcon').length === 0,
+      bulbAria: document.getElementById('stuckBtn').getAttribute('aria-label'),
+      bulbSvg: !!document.querySelector('#stuckBtn svg path')
+    };
+  });
+  ok(m.inWrap, 'icon bar lives inside #boardWrap (top row)');
+  ok(m.barAboveBoard && m.iconsAboveBoard, 'the bar and every icon sit fully ABOVE the board — nothing overlaps the grid');
+  ok(m.leftAligned, 'the bar is left-aligned with the board edge');
+  ok(m.icons.every(i=>i.inBar), 'home, restart, rules-book and lightbulb all live in the bar');
+  ok(m.icons.every(i=>i.w>=44 && i.h>=44), `all four icons are >=44px touch targets (${m.icons.map(i=>i.w.toFixed(0)+'x'+i.h.toFixed(0)).join(', ')})`);
+  ok(m.stuckRowGone && m.cornerClassGone, 'the old #stuckRow and .cornerIcon over-board chrome are gone');
+  ok(!!m.bulbAria && m.bulbAria.length>0 && m.bulbSvg, `the rescue lightbulb keeps help.stuck as aria-label ("${m.bulbAria}")`);
+  // the lightbulb still starts the rescue (same handler)
+  const rescue = await p.evaluate(()=>{ document.getElementById('stuckBtn').click(); return { active:cqTest.rescueActive(), open:cqTest.quizOpen() }; });
+  ok(rescue.active && rescue.open, 'clicking the lightbulb starts the rescue quiz');
+  await p.evaluate(()=>cqTest.quizCancel());
+  // the worked-example "Hjælp" button on the quiz is untouched (still a TEXT button, not a bulb)
+  await p.evaluate(()=>{ cqTest.loadLevel({ gridSize:3, startValue:2, target:5, maxMoves:6, quizSeed:9, layout:[['S','+3','G'],['.','.','.'],['.','.','.']] }); cqTest.move('R'); cqTest.move('R'); });
+  const helpBtn = await p.evaluate(()=>({ shown:cqTest.helpButtonShown(), text:document.getElementById('quizHelp').textContent }));
+  ok(helpBtn.shown && helpBtn.text.length>0, `quiz "Hjælp" stays a text button ("${helpBtn.text}") — no second lightbulb`);
+  ok(errs.length===0, `no page errors: ${errs.join('; ')}`);
+  await ctx.close();
+}
+
+/* ---------- 41. iter-19 §3: path-order arrows on the hint + rescue glow ---------- */
+{
+  console.log('\n[41] iter-19: ordered arrows along the lit route (amber hint / red rescue)');
+  const { ctx, p, errs } = await fresh(named);
+  await p.waitForTimeout(80);
+  // crafted 1-row level: S +3 G → path S→op→G = 2 edges = 2 chevrons
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:3, startValue:2, target:5, maxMoves:6, quizSeed:9, layout:[['S','+3','G'],['.','.','.'],['.','.','.']] }));
+  const hint = await p.evaluate(()=>{ cqTest.showHint(); return { n:cqTest.pathArrowCount(), kind:cqTest.pathArrowsKind(), glow:cqTest.hintGlowCount(), aria:document.getElementById('pathArrows').getAttribute('aria-hidden') }; });
+  ok(hint.kind==='hint' && hint.glow>0, 'the hint glow gets an arrow layer (kind=hint)');
+  ok(hint.n===2, `2-edge route renders 2 ordered chevrons (got ${hint.n})`);
+  ok(hint.aria==='true', 'the arrow layer is decorative (aria-hidden)');
+  // arrows clear on level change
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:3, startValue:2, target:5, maxMoves:6, quizSeed:9, layout:[['S','+3','G'],['.','.','.'],['.','.','.']] }));
+  ok(await p.evaluate(()=>cqTest.pathArrowCount())===0, 'arrows are cleared on level change');
+  // rescue: forced seed → deterministic questions; finishing the rescue paints RED arrows
+  await p.evaluate(()=>{ cqTest.setRescueSeed(42); cqTest.startRescue(); });
+  for(let i=0;i<3;i++){ await p.evaluate(()=>cqTest.quizPickCorrect()); await p.waitForTimeout(320); }
+  const resc = await p.evaluate(()=>({ n:cqTest.pathArrowCount(), kind:cqTest.pathArrowsKind(), glow:cqTest.pathHintGlowCount() }));
+  ok(resc.glow>0 && resc.kind==='rescue', 'finishing the rescue paints the red glow + rescue arrows');
+  ok(resc.n===2, `rescue arrows follow the followable route (got ${resc.n})`);
+  await p.evaluate(()=>cqTest.setRescueSeed(null));
+  ok(errs.length===0, `no page errors: ${errs.join('; ')}`);
+  await ctx.close();
+}
+
+/* ---------- 42. iter-19 §4: pixel-art mystery tiles (board + legend, opened state) ---------- */
+{
+  console.log('\n[42] iter-19: mystery cells render the pixel-art tile assets');
+  const { ctx, p, errs } = await fresh(()=>{ localStorage.setItem('bunnys-math-quest-name','Bo'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); localStorage.setItem('bunnys-math-quest-hints-enabled','0'); localStorage.setItem('bunnys-math-quest-intro-mystery-seen','1'); localStorage.setItem('bunnys-math-quest-intro-teleport-seen','1'); });
+  await p.waitForTimeout(80);
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:3, startValue:2, target:5, maxMoves:9, quizSeed:7,
+    specials:[{ id:0, type:'bonus', x:1, y:1, offPath:true, dist:1, pts:50 }],
+    layout:[['S','+3','G'],['.','.','.'],['.','.','.']] }));
+  await p.waitForTimeout(40);
+  const closed = await p.evaluate(()=>{
+    const mark = document.querySelector('.cell.special.mystery .specialMark');
+    return { bg:getComputedStyle(mark).backgroundImage, rendering:getComputedStyle(mark).imageRendering, text:mark.textContent };
+  });
+  ok(/mystery-tile\.png/.test(closed.bg), 'unopened mystery cell shows assets/mystery-tile.png');
+  ok(closed.rendering==='pixelated', 'tile art renders pixelated (crisp, not blurred)');
+  ok(closed.text==='', 'no text glyph under the tile art');
+  // step onto it and answer the quiz → completed → opened art
+  await p.evaluate(()=>cqTest.move('D'));
+  await p.evaluate(()=>cqTest.move('R'));
+  await p.waitForTimeout(60);
+  await p.evaluate(()=>cqTest.quizPickCorrect());
+  await p.waitForTimeout(400);
+  const opened = await p.evaluate(()=>{
+    const cell = document.querySelector('.cell.special.mystery');
+    const mark = cell.querySelector('.specialMark');
+    return { done:cell.classList.contains('done'), bg:getComputedStyle(mark).backgroundImage, completed:cqTest.specialCompletedAt(1,1) };
+  });
+  ok(opened.completed && opened.done, 'answering the quiz completes the mystery cell');
+  ok(/mystery-tile-opened\.png/.test(opened.bg), 'completed cell swaps to assets/mystery-tile-opened.png');
+  // the iter-16 legend mirrors the same asset (same classes + CSS → cannot drift)
+  const legend = await p.evaluate(()=>{
+    cqTest.openRules();
+    const mark = document.querySelector('#legendRows [data-legend="mystery"] .cell.special.mystery .specialMark');
+    const bg = mark ? getComputedStyle(mark).backgroundImage : '';
+    cqTest.closeRules();
+    return { bg };
+  });
+  ok(/mystery-tile\.png/.test(legend.bg), 'the rules-legend mystery icon is driven by the SAME tile asset');
+  ok(errs.length===0, `no page errors: ${errs.join('; ')}`);
+  await ctx.close();
+}
+
+/* ---------- 43. iter-19 §5: rescue questions are fresh-random per press (seeded seam for determinism) ---------- */
+{
+  console.log('\n[43] iter-19: random rescue questions every press + deterministic test seam');
+  const { ctx, p, errs } = await fresh(named);
+  await p.waitForTimeout(80);
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:3, startValue:2, target:5, maxMoves:9, quizSeed:7, layout:[['S','+3','G'],['.','.','.'],['.','.','.']] }));
+  // (a) seam OFF: two presses draw different runtime seeds (the per-press freshness mechanism),
+  // and the user-visible outcome holds — consecutive presses never show the same question (the
+  // fresh seed + the 12.2-B no-repeat guard together guarantee it). The seed assertion accepts a
+  // ~2^-32 collision chance per run (two independent 32-bit draws) — Codex r2, accepted as-is.
+  const r1 = await p.evaluate(()=>{ cqTest.setRescueSeed(null); cqTest.startRescue(); const s=cqTest.rescueSeed(), q=cqTest.quizText(); cqTest.quizCancel(); return { s, q }; });
+  const r2 = await p.evaluate(()=>{ cqTest.startRescue(); const s=cqTest.rescueSeed(), q=cqTest.quizText(); cqTest.quizCancel(); return { s, q }; });
+  ok(r1.s!==r2.s, `two presses draw different runtime seeds (${r1.s} vs ${r2.s})`);
+  ok(r1.q!==null && r2.q!==null && r1.q!==r2.q, `consecutive presses show different questions ("${r1.q}" vs "${r2.q}")`);
+  // (b) forced seed → a reproducible press CYCLE. Two state machines compose here: the seed pins
+  // the raw generated question, and the 12.2-B no-repeat guard swaps in a deterministic ALTERNATE
+  // whenever the raw question would repeat the previous one — so same-seed presses alternate
+  // raw ↔ alternate. That alternation is only stable if the forced seed actually pins the generator.
+  const press = ()=>p.evaluate(()=>{ cqTest.startRescue(); const q=cqTest.quizText(); cqTest.quizCancel(); return q; });
+  await p.evaluate(()=>cqTest.setRescueSeed(1234));
+  const a1 = await press(), a2 = await press(), a3 = await press(), a4 = await press();
+  ok(a1!==null && a1===a3 && a2===a4, `forced seed gives a reproducible press cycle ("${a1}" ↔ "${a2}")`);
+  // (c) a different forced seed → a different question (fixed seeds, deterministic outcome)
+  await p.evaluate(()=>cqTest.setRescueSeed(99));
+  const b1 = await press();
+  ok(b1!==null && b1!==a1, `a different seed yields a different question ("${a1}" vs "${b1}")`);
+  // (d) the goal-quiz path is untouched: it still seeds off the deterministic level.quizSeed
+  await p.evaluate(()=>cqTest.setRescueSeed(null));
+  const goalQ = await p.evaluate(()=>{ cqTest.move('R'); cqTest.move('R'); return cqTest.quizText(); });
+  ok(goalQ!==null && goalQ.length>0, 'goal quiz still opens (deterministic level-seed path unchanged)');
+  await p.evaluate(()=>cqTest.quizCancel());
+  ok(errs.length===0, `no page errors: ${errs.join('; ')}`);
+  await ctx.close();
+}
+
+/* ---------- 44. iter-19 §7: goal-cell digits auto-fit by digit count ---------- */
+{
+  console.log('\n[44] iter-19: goal-cell number auto-fits 1/2/3-digit targets');
+  const { ctx, p, errs } = await fresh(named);
+  await p.waitForTimeout(80);
+  const sizes = [];
+  for(const target of [7, 46, 100]){
+    const m = await p.evaluate((tgt)=>{
+      cqTest.loadLevel({ gridSize:3, startValue:tgt-3, target:tgt, maxMoves:6, quizSeed:9, layout:[['S','+3','G'],['.','.','.'],['.','.','.']] });
+      const num = document.querySelector('.cell.goal .goalNum');
+      const cell = document.querySelector('.cell.goal').getBoundingClientRect();
+      const r = num.getBoundingClientRect();
+      return { fs:parseFloat(getComputedStyle(num).fontSize), cls:num.className, fits:r.width <= cell.width && r.height <= cell.height };
+    }, target);
+    sizes.push(m);
+  }
+  ok(sizes[0].cls.includes('d1') && sizes[1].cls.includes('d2') && sizes[2].cls.includes('d3'), 'digit-count classes applied (d1/d2/d3)');
+  ok(sizes[0].fs > sizes[1].fs && sizes[1].fs > sizes[2].fs, `font scales down with digit count (${sizes.map(s=>s.fs.toFixed(1)).join(' > ')})`);
+  ok(sizes.every(s=>s.fits), 'the digits stay inside the goal cell at every width');
+  ok(errs.length===0, `no page errors: ${errs.join('; ')}`);
+  await ctx.close();
+}
+
+/* ---------- 45. iter-17: launch splash + menu studio mark ---------- */
+{
+  console.log('\n[45] iter-17: Bluestar splash (cold load, skippable, once per load) + menu mark');
+  // (a) cold load WITHOUT the test skip-flag: splash visible, then auto-dismisses
+  const A = await withSplash(named);
+  const early = await A.p.evaluate(()=>({ vis:cqTest.splashVisible(), img:!!document.querySelector('#splash img[alt="Bluestar Games"]') }));
+  ok(early.vis, 'splash visible on cold load');
+  ok(early.img, 'splash shows the Bluestar logo with alt "Bluestar Games"');
+  await A.p.waitForFunction(()=>!cqTest.splashVisible(), null, { timeout: 4000 });
+  ok(true, 'splash auto-dismisses (~1.3s)');
+  // back-to-menu navigation does NOT re-trigger it (in-memory once-per-load flag)
+  const nav = await A.p.evaluate(()=>{ cqTest.startCampaign(1); cqTest.showMenu(); return cqTest.splashVisible(); });
+  ok(nav===false, 'splash does not reappear on in-app navigation');
+  await A.ctx.close();
+  // (b) skippable by key
+  const B = await withSplash(named);
+  ok(await B.p.evaluate(()=>cqTest.splashVisible())===true, 'splash up before the key press');
+  await B.p.keyboard.press('Enter');
+  ok(await B.p.evaluate(()=>cqTest.splashVisible())===false, 'any key dismisses the splash immediately');
+  await B.ctx.close();
+  // (c) skippable by click/tap
+  const C = await withSplash(named);
+  await C.p.click('#splash');
+  ok(await C.p.evaluate(()=>cqTest.splashVisible())===false, 'tap/click dismisses the splash immediately');
+  // (d) menu studio mark present + discreet, with accessible name
+  const mark = await C.p.evaluate(()=>{
+    const i = document.getElementById('menuStudioMark');
+    const r = i.getBoundingClientRect();
+    const menu = document.getElementById('menuScreen').getBoundingClientRect();
+    return { src:i.getAttribute('src'), alt:i.getAttribute('alt'), w:r.width, insideMenu:r.left>=menu.left-1 && r.right<=menu.right+1 };
+  });
+  ok(/bluestar-logo-on-dark-menu\.png/.test(mark.src), 'menu mark uses the optimized on-dark menu logo');
+  ok(mark.alt==='Bluestar Games', 'menu mark has alt "Bluestar Games"');
+  ok(mark.w>0 && mark.w<=200 && mark.insideMenu, `menu mark is discreet and fits the menu column (${mark.w.toFixed(0)}px wide)`);
+  await C.ctx.close();
+}
+
+/* ---------- 46. T-307: run score survives menu→re-enter + reload; resets only on a new journey ---------- */
+{
+  console.log('\n[46] T-307: session score keeps across re-entry/Continue, resets on restart');
+  const { ctx, p, errs } = await fresh(named);
+  await p.waitForTimeout(80);
+  // win a crafted level to bank some points (test mode: no progress writes, but score accumulates)
+  const score1 = await p.evaluate(async ()=>{
+    cqTest.loadLevel({ gridSize:3, startValue:2, target:5, maxMoves:6, quizSeed:9, layout:[['S','+3','G'],['.','.','.'],['.','.','.']] });
+    cqTest.move('R'); cqTest.move('R');                      // goal entry opens the quiz
+    cqTest.quizPickCorrect();
+    await new Promise(r=>setTimeout(r, 400));                // completeQuiz flash
+    return cqTest.sessionScore();
+  });
+  ok(score1>0, `winning banks run points (${score1})`);
+  // menu → re-enter a level: the score MUST survive (this was the T-307 bug)
+  const score2 = await p.evaluate(()=>{ cqTest.showMenu(); cqTest.startCampaign(1); return cqTest.sessionScore(); });
+  ok(score2===score1, `menu → re-enter keeps the run score (${score2})`);
+  const score2b = await p.evaluate(()=>{ cqTest.showMenu(); cqTest.startEndless('easy'); return cqTest.sessionScore(); });
+  ok(score2b===score1, 'switching to Endless keeps the run score too');
+  // reload: the persisted score survives a fresh page load (Continue resumes with points intact)
+  await p.reload();
+  await p.waitForTimeout(150);
+  const score3 = await p.evaluate(()=>cqTest.sessionScore());
+  ok(score3===score1, `the run score survives a reload (${score3})`);
+  // a genuine new journey (restart) is the ONLY reset point
+  const score4 = await p.evaluate(()=>{ cqTest.resetCampaign(); return cqTest.sessionScore(); });
+  ok(score4===0, 'restarting the journey resets the run score to 0');
+  const persisted = await p.evaluate(()=>localStorage.getItem('bunnys-math-quest-session'));
+  ok(persisted!==null && JSON.parse(persisted).score===0, 'the reset is persisted (bunnys-math-quest-session)');
   ok(errs.length===0, `no page errors: ${errs.join('; ')}`);
   await ctx.close();
 }

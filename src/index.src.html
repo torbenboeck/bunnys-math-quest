@@ -86,6 +86,20 @@
   .diffBtn.active{ background:#3f6f4a; border-color:#56935f; color:#eafff0; }
   .diffBtn:active{ transform:scale(.96); }   /* A5: tactile press */
   #menuFooter{ text-align:center; margin-top:4px; display:flex; flex-direction:column; gap:8px; align-items:center; }
+  /* iter-19 §6: hints toggle as a real checkbox (was a dynamic text link) */
+  .hintsToggle{ display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px;
+    cursor:pointer; min-height:24px; user-select:none; }
+  .hintsToggle:hover{ color:var(--text); }
+  .hintsToggle input{ width:18px; height:18px; accent-color:var(--accent); cursor:pointer; margin:0; }
+  /* iter-17: discreet studio mark in the menu footer (light-ink variant — the menu is dark) */
+  #menuStudioMark{ width:140px; max-width:40vw; height:auto; opacity:.8; margin-top:8px; user-select:none; }
+  /* iter-17: launch splash — cold load only, above everything (modals top out at z-30) */
+  #splash{ position:fixed; inset:0; z-index:60; background:var(--bg);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  #splash img{ width:min(420px, 70vw); height:auto; }
+  #splash.animate{ animation:splashFade 1.3s ease forwards; }
+  @keyframes splashFade{ 0%{ opacity:0; } 18%{ opacity:1; } 78%{ opacity:1; } 100%{ opacity:0; } }
+  @media (prefers-reduced-motion: reduce){ #splash.animate{ animation:none; } }
   .linkBtn{ background:none; border:none; color:var(--muted); font-size:13px; cursor:pointer; font-family:inherit;
     text-decoration:underline; letter-spacing:.5px; }
   .linkBtn:hover{ color:var(--text); }
@@ -112,10 +126,10 @@
   #hudScore .streakChip.on{ opacity:1; }
 
   /* ---------- board ---------- */
-  /* A3.5: reserve top room so the always-above score balloon clears the HUD on a row-0 bunny
-     (option b). Cell-relative (--cell mirrored onto #boardWrap in buildBoard) so it scales with
-     the board; pushes board + balloon down together, leaving the HUD untouched above. */
-  #boardWrap{ position:relative; margin-top:calc(var(--cell, 80px) * 0.5); }
+  /* A3.5: the always-above score balloon needs top room over a row-0 bunny. Iter-19: that
+     reserve is now the #iconBar's bottom margin (the bar sits above it), so #boardWrap itself
+     needs no extra top margin. --cell is mirrored onto #boardWrap in buildBoard. */
+  #boardWrap{ position:relative; margin-top:4px; }
   #board{
     position:relative; display:grid;
     grid-template-columns:repeat(var(--n), var(--cell));
@@ -140,11 +154,15 @@
     display:grid; place-items:center;
     transition:background 200ms ease, border-color 200ms ease;
   }
+  /* iter-19 §7: cell-relative goal digits that auto-fit by digit count (d1/d2/d3 set in
+     buildBoard), so 2–3-digit targets sit comfortably instead of crowding the cell. */
   .cell.goal .goalNum{
-    position:relative; z-index:2; font-size:clamp(20px,5vmin,36px); font-weight:800;
+    position:relative; z-index:2; font-size:calc(var(--cell, 80px) * .5); font-weight:800;
     color:#e0e0e8; line-height:1; letter-spacing:-0.02em;
     text-shadow:0 1px 2px rgba(0,0,0,.4);
   }
+  .cell.goal .goalNum.d2{ font-size:calc(var(--cell, 80px) * .40); letter-spacing:-0.03em; }
+  .cell.goal .goalNum.d3{ font-size:calc(var(--cell, 80px) * .33); letter-spacing:-0.04em; }
   .cell.goal.unlocked{
     background:#5cb85c;
     border:2px solid #7cd87c;
@@ -164,6 +182,14 @@
     font-size:calc(var(--cell) * .42); font-weight:800; pointer-events:none; }
   .cell.special.mystery{ background:var(--quiz); color:#dcefff; box-shadow:inset 0 0 0 2px rgba(120,200,255,.25); }
   .cell.special.mystery.done{ background:var(--quiz-done); color:#d6ffe6; box-shadow:inset 0 0 0 2px rgba(120,230,170,.3); }
+  /* iter-19 §4: pixel-art mystery tiles (512×512 RGBA, chroma-keyed) replace the "?"/"✓" glyphs.
+     image-rendering:pixelated keeps them crisp at any --cell; the legend reuses these classes so
+     it renders the same asset and can never drift from the board. */
+  .cell.special.mystery .specialMark{
+    background:url('assets/mystery-tile.png') center/contain no-repeat;
+    image-rendering:pixelated;
+  }
+  .cell.special.mystery.done .specialMark{ background-image:url('assets/mystery-tile-opened.png'); }
   .cell.special.teleport{ background:#3a2d5a; color:#e7dcff; box-shadow:inset 0 0 0 2px rgba(180,150,255,.35); }
   /* F2 (iter 13): portal art from the two-frame sheet — frame A (teal) on .tele-a, frame B (violet) on
      .tele-b. background-size:200% shows one 256px frame per cell; relative path works file:// + served. */
@@ -178,6 +204,13 @@
   /* W2 (iter 14): rescue route reveal — RED glow, brighter/longer-lived than the yellow hint (~8s via JS timer) */
   .cell.pathHintGlow{ animation:pathHintGlow .9s ease-in-out infinite; }
   @keyframes pathHintGlow{ 0%,100%{ box-shadow:inset 0 0 0 2px rgba(255,110,90,.55), 0 0 10px rgba(235,70,55,.55); } 50%{ box-shadow:inset 0 0 0 3px rgba(255,120,100,.95), 0 0 20px rgba(235,70,55,.95); } }
+  /* iter-19 §3: path-order arrows — an SVG layer over the board (below the bunny, z-6) showing
+     the SEQUENCE along a lit route. Color matches the owning glow (amber hint / red rescue). */
+  #pathArrows{ position:absolute; left:0; top:0; z-index:5; pointer-events:none; }
+  #pathArrows .arrowStep{ animation:arrowPulse 1s ease-in-out infinite; }
+  @keyframes arrowPulse{ 0%,100%{ opacity:.55; } 50%{ opacity:1; } }
+  #pathArrows.hint .arrowStep{ fill:#ffd75e; stroke:rgba(60,40,0,.5); stroke-width:1; }
+  #pathArrows.rescue .arrowStep{ fill:#ff7a66; stroke:rgba(80,10,0,.5); stroke-width:1; }
   /* point-bonus float */
   .floatPts{ position:absolute; inset:0; display:grid; place-items:center; z-index:7; pointer-events:none;
     color:#ffe46b; font-weight:800; font-size:calc(var(--cell)*.34); text-shadow:0 1px 2px rgba(0,0,0,.5);
@@ -321,21 +354,24 @@
   .btn-secondary:hover{ filter:brightness(1.2); background:rgba(255,255,255,.06); }
   @media (max-width:360px){ .overlay-actions{ flex-direction:column; width:100%; } .btn{ width:100%; } }
 
-  /* ---------- in-level corner icons, anchored to the gameboard (F6) ---------- */
-  /* clear rounded-rectangle button chrome with visible hover/focus states (P4) */
-  .cornerIcon{
-    position:absolute; top:-14px; z-index:15;
+  /* ---------- iter-19 §1: HUD icon bar — left-aligned row ABOVE the board ---------- */
+  /* Replaces the over-board corner icons (F6): all four persistent controls (home / restart /
+     rules-book / lightbulb-rescue) sit in one flow row inside #boardWrap, so NOTHING overlaps
+     the grid. The bar's bottom margin preserves the A3.5 balloon reserve above #board. */
+  #iconBar{
+    display:flex; justify-content:flex-start; align-items:center; gap:8px;
+    margin-bottom:calc(var(--cell, 80px) * 0.5);
+  }
+  .hudIcon{
     width:28px; height:28px; padding:8px; box-sizing:content-box;   /* 28 + 2×8 = 44px touch target */
     background:rgba(15,15,26,.85); border:1px solid rgba(255,255,255,.12); border-radius:8px;
     color:#e0e0e8; cursor:pointer; font-family:inherit;
     display:flex; align-items:center; justify-content:center; transition:background .15s, transform .1s;
   }
-  .cornerIcon svg{ width:24px; height:24px; display:block; }
-  .cornerIcon:hover{ background:rgba(30,30,50,.9); }
-  .cornerIcon:active{ transform:scale(.92); }
-  .cornerIcon:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
-  .cornerLeft{ left:-14px; }
-  .cornerRight{ right:-14px; }
+  .hudIcon svg{ width:24px; height:24px; display:block; }
+  .hudIcon:hover{ background:rgba(30,30,50,.9); }
+  .hudIcon:active{ transform:scale(.92); }
+  .hudIcon:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
 
   /* ---------- modals (picker + name) ---------- */
   .modalBack{
@@ -361,10 +397,7 @@
   .hubBtn.primary{ background:#3f6f4a; border-color:#56935f; }
   .hubBtn.primary:hover{ background:#4a8157; }
   .hubBtn:disabled{ opacity:.45; cursor:not-allowed; }
-  /* W2 (iter 14): always-visible rescue button row under the HUD */
-  #stuckRow{ display:flex; justify-content:center; margin:2px 0 6px; }
-  #stuckBtn{ font-size:13px; padding:7px 14px; }
-  #stuckRow.hidden{ display:none; }
+  /* W2 (iter 14) → iter-19 §2: the rescue is now the lightbulb .hudIcon in #iconBar (no text row) */
   /* ---------- quiz modal (B4) ---------- */
   .quizModal{ width:min(420px, 96vw); text-align:center; }
   .quizTag{ font-size:11px; letter-spacing:3px; font-weight:800; color:var(--accent); text-transform:uppercase; margin-bottom:8px; }
@@ -395,7 +428,6 @@
   .helpStep:first-child{ background:#2c2c40; font-weight:800; }
   .helpControls{ display:flex; gap:10px; justify-content:center; align-items:center; margin-top:14px; }
   /* ---------- T-301 (iter 16): rules & legend overlay — the anytime reference hub ---------- */
-  .cornerRight2{ right:38px; }   /* book icon beside the restart corner (44px target + 8px gap) */
   #rulesBack{ z-index:30; }      /* above quiz (20) and tutor (25) — pure reference, layers over anything */
   .rulesModal{ width:min(520px, 96vw); text-align:left; }
   .rulesModal h2{ text-align:center; }
@@ -502,6 +534,11 @@
 </style>
 </head>
 <body>
+  <!-- iter-17: Bluestar Games launch splash — cold load only (in-memory flag), skippable by
+       tap/click/any key, never re-shown on in-app navigation. Tests skip via window.BMQ_SKIP_SPLASH. -->
+  <div id="splash" role="img" aria-label="Bluestar Games">
+    <img src="assets/bluestar-logo-on-dark-splash.png" alt="Bluestar Games">
+  </div>
   <div id="topbar">
     <div id="playerName"></div>
     <div id="brand"><span class="brandFull">Bunny's Math Quest</span><span class="brandShort">BMQ</span></div>
@@ -540,8 +577,15 @@
         <span id="rulesMenuBtnLabel"></span>
       </button>
       <button id="changeNameLink" class="linkBtn"></button>
-      <button id="replayTutorialLink" class="linkBtn"></button>
+      <!-- iter-19 §6: hints toggle as a checkbox. The input keeps the historic
+           "replayTutorialLink" id so the test API (cqTest.toggleHints) stays stable. -->
+      <label class="hintsToggle">
+        <input type="checkbox" id="replayTutorialLink">
+        <span id="hintsToggleText"></span>
+      </label>
       <div id="replayConfirm" class="hidden"></div>
+      <!-- iter-17: discreet studio mark (brand name is a proper noun — no i18n needed) -->
+      <img id="menuStudioMark" src="assets/bluestar-logo-on-dark-menu.png" alt="Bluestar Games">
       <div id="versionTag"></div>
     </div>
   </div>
@@ -553,21 +597,25 @@
       <div id="hudScore"></div>
       <div id="hudMoves"></div>
     </div>
-    <!-- W2 (iter 14): always-visible rescue button during play -->
-    <div id="stuckRow"><button id="stuckBtn" class="hubBtn" type="button"></button></div>
-
     <div id="boardWrap">
-      <!-- corner icons anchored to the gameboard (F6) -->
-      <button id="backIcon" class="cornerIcon cornerLeft" aria-label="Menu" title="Tilbage til menu">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5L12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <button id="restartIcon" class="cornerIcon cornerRight" aria-label="restart">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12 a7 7 0 1 1 -2.1 -5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M17 3 L17 7 L13 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <!-- T-301 (iter 16): book icon → rules & legend overlay (iter-19 folds it into the HUD icon bar) -->
-      <button id="rulesIcon" class="cornerIcon cornerRight2" aria-label="rules">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5 C6.5 4 9.5 4 12 5.5 C14.5 4 17.5 4 20 5.5 V18.5 C17.5 17 14.5 17 12 18.5 C9.5 17 6.5 17 4 18.5 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 5.5 V18.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-      </button>
+      <!-- iter-19 §1+§2: HUD icon bar — home / restart / rules-book / lightbulb-rescue in one
+           left-aligned row ABOVE the board (replaces the F6 corner icons and the W2 stuckRow). -->
+      <div id="iconBar">
+        <button id="backIcon" class="hudIcon" aria-label="Menu" title="Tilbage til menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5L12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="restartIcon" class="hudIcon" aria-label="restart">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12 a7 7 0 1 1 -2.1 -5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M17 3 L17 7 L13 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <!-- T-301 (iter 16): book icon → rules & legend overlay -->
+        <button id="rulesIcon" class="hudIcon" aria-label="rules">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5 C6.5 4 9.5 4 12 5.5 C14.5 4 17.5 4 20 5.5 V18.5 C17.5 17 14.5 17 12 18.5 C9.5 17 6.5 17 4 18.5 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 5.5 V18.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+        <!-- W2 rescue → iter-19 §2: lightbulb icon; aria-label/title = help.stuck (set in updateStuckButton) -->
+        <button id="stuckBtn" class="hudIcon" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 a6 6 0 0 1 6 6 c0 2.2-1.2 3.6-2.2 4.7-.8.85-1.3 1.4-1.3 2.3 h-5 c0-.9-.5-1.45-1.3-2.3C7.2 12.6 6 11.2 6 9 a6 6 0 0 1 6-6 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 19.4 h4 M10.7 21.6 h2.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
       <div id="board"></div>
       <div id="figure">
         <!-- SVG bunny: fallback, used when the sprite strip can't load (hidden once sprite is active) -->
@@ -695,9 +743,9 @@
 
 /* ===== embedded dictionaries (content-identical with dict-*.md) ===== */
 const INLINE_DICTS = {
-  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","ui.score":"POINT","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Færre træk","ui.scoreStreakBonus":"Stimebonus","ui.scoreTotal":"I alt","ui.newBest":"Ny rekord!","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at hoppe","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne til at hoppe","tutorial.result":"Dit tal står på skiltet over kaninen og hopper med dig. Hop på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.score":"Vind baner for at samle point. Færre træk og hurtige løsninger giver bonus og flere stjerner ★","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replayConfirm":"Introduktionen vises næste gang, du starter en ny rejse","quiz.title":"Quiz","quiz.prompt":"Hvad er {q}?","quiz.cancel":"Luk","quiz.correct":"Rigtigt!","quiz.retry":"Prøv igen","toast.divNo":"{n} går ikke op i {v}","help.button":"Hjælp","help.title":"Sådan regner du det ud","help.setup":"Stil op: {a} {op} {b}","help.line":"{place}: {expr} = {r}","help.write":"skriv {d}","help.carry":"{d} i mente","help.borrow":"{place}: lån 10 → {x} − {y} = {r}","help.result":"Resultat: {r}","help.column.ones":"enere","help.column.tens":"tiere","help.column.hundreds":"hundreder","help.column.thousands":"tusinder","help.next":"Næste","help.close":"Luk","help.stuck":"Sidder du fast?","help.progress":"Spørgsmål {i} af {n}","help.revealed":"Her er vejen!","help.noStars":"Ingen stjerner denne gang","help.noRoute":"Ingen vej herfra","ui.scoreQuiz":"Quiz-bonus","tutorial.hintsOn":"Skjul introduktionen","tutorial.hintsOff":"Vis introduktionen næste gang","toast.points":"+{n} point","toast.hint":"Tip! Den hurtigste vej lyser op.","toast.extraMoves":"+{n} træk","toast.flavor":"Nyt tema!","intro.mystery.title":"Hemmelige felter","intro.mystery.body":"Felter med ? gemmer en bonus. Tryk for at åbne — du skal svare på et matematikspørgsmål først.","intro.teleport.title":"Teleporter","intro.teleport.body":"Teleporteren flytter dig over til sin makker — nogle gange er det den hurtigste vej til det rigtige tal! Du skal stadig svare på et matematikspørgsmål først.","intro.dismiss":"OK","rules.button":"Regler og symboler","rules.title":"Regler og symboler","rules.howToTitle":"Sådan spiller du","rules.how.you":"Du ER tallet på skiltet over kaninen.","rules.how.move":"Tryk på et felt ved siden af kaninen for at hoppe — på computer kan du bruge piletasterne.","rules.how.ops":"Hop på de gule regnefelter for at ændre dit tal.","rules.how.goal":"Nå det grønne målfelt med det rigtige tal — færre træk giver flere stjerner ★.","rules.credits":"Et spil fra Bluestar Games","legend.title":"Symboler","legend.bunny.label":"Kaninen og skiltet","legend.bunny.desc":"Det er dig! Tallet på skiltet er dit tal lige nu.","legend.start.label":"Startfelt","legend.start.desc":"Her begynder du.","legend.goal.label":"Målfelt","legend.goal.desc":"Nå feltet, når dit tal er lig med tallet på feltet — så vinder du.","legend.op.label":"Regnefelter","legend.op.desc":"Hop på et felt for at lægge til, trække fra, gange eller dividere dit tal.","legend.mystery.label":"Hemmeligt felt","legend.mystery.desc":"En overraskelse! Svar på et spørgsmål og få en bonus eller et tip. Bliver til ✓, når det er klaret.","legend.teleport.label":"Teleporter","legend.teleport.desc":"Hop på den for at rejse over til dens makker et andet sted på brættet.","legend.wall.label":"Mur","legend.wall.desc":"Felter du ikke kan hoppe ind på.","legend.stars.label":"Stjerner","legend.stars.desc":"Dem får du, når du vinder — flere, når du klarer banen i færre træk.","legend.help.label":"Brug for hjælp?","legend.help.desc":"Tryk på {help} i en quiz for at se udregningen trin for trin — eller på {stuck} under en bane for at få vist vejen."} },
-  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","ui.score":"SCORE","ui.scoreBase":"Base","ui.scoreFewerMoves":"Fewer moves","ui.scoreStreakBonus":"Streak bonus","ui.scoreTotal":"Total","ui.newBest":"New best!","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.score":"Win to earn points. Fewer moves and quick solves earn bonuses and more stars ★","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replayConfirm":"The intro will show next time you start a new journey","quiz.title":"Quiz","quiz.prompt":"What is {q}?","quiz.cancel":"Close","quiz.correct":"Correct!","quiz.retry":"Try again","toast.divNo":"{n} doesn't divide {v}","help.button":"Help","help.title":"How to work it out","help.setup":"Set it up: {a} {op} {b}","help.line":"{place}: {expr} = {r}","help.write":"write {d}","help.carry":"carry {d}","help.borrow":"{place}: borrow 10 → {x} − {y} = {r}","help.result":"Result: {r}","help.column.ones":"ones","help.column.tens":"tens","help.column.hundreds":"hundreds","help.column.thousands":"thousands","help.next":"Next","help.close":"Close","help.stuck":"Stuck?","help.progress":"Question {i} of {n}","help.revealed":"Here's the way!","help.noStars":"No stars this time","help.noRoute":"No route from here","ui.scoreQuiz":"Quiz bonus","tutorial.hintsOn":"Hide intro","tutorial.hintsOff":"Show intro next time","toast.points":"+{n} points","toast.hint":"Hint! The fastest path lights up.","toast.extraMoves":"+{n} moves","toast.flavor":"New look!","intro.mystery.title":"Mystery cells","intro.mystery.body":"Cells with a ? hide a bonus. Tap one to open it — but you must answer a math question first.","intro.teleport.title":"Teleporter","intro.teleport.body":"The teleporter sends you to its match — sometimes that's the fastest route to the right number! You still have to answer a math question first.","intro.dismiss":"OK","rules.button":"Rules & symbols","rules.title":"Rules & symbols","rules.howToTitle":"How to play","rules.how.you":"You ARE the number on the badge above the bunny.","rules.how.move":"Tap a cell next to the bunny to hop — on a computer you can use the arrow keys.","rules.how.ops":"Hop onto the yellow math tiles to change your number.","rules.how.goal":"Reach the green goal tile with the right number — fewer moves earn more stars ★.","rules.credits":"A game by Bluestar Games","legend.title":"Symbols","legend.bunny.label":"The bunny and the badge","legend.bunny.desc":"That's you! The number on the badge is your number right now.","legend.start.label":"Start tile","legend.start.desc":"This is where you begin.","legend.goal.label":"Goal tile","legend.goal.desc":"Reach it when your number equals the number on the tile — and you win.","legend.op.label":"Math tiles","legend.op.desc":"Step on one to add, subtract, multiply or divide your number.","legend.mystery.label":"Mystery tile","legend.mystery.desc":"A surprise! Answer a question to get a bonus or a hint. Turns into ✓ once done.","legend.teleport.label":"Teleporter","legend.teleport.desc":"Step on it to jump to its twin somewhere else on the board.","legend.wall.label":"Wall","legend.wall.desc":"Tiles you can't hop onto.","legend.stars.label":"Stars","legend.stars.desc":"You earn them when you win — more when you solve the level in fewer moves.","legend.help.label":"Need help?","legend.help.desc":"Tap {help} in a quiz to see the steps — or {stuck} during a level to have the route shown."} },
-  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"LEVEL","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Level","ui.modeDaily":"Heutiges Level","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","ui.score":"PUNKTE","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Weniger Züge","ui.scoreStreakBonus":"Serienbonus","ui.scoreTotal":"Gesamt","ui.newBest":"Neuer Rekord!","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf ein Feld neben mir, um zu hüpfen","tutorial.move.pointer":"Klicke auf ein Feld neben mir — oder nutze die Pfeiltasten","tutorial.result":"Deine Zahl steht auf dem Schild über dem Hasen und hüpft mit dir mit. Springe auf die gelben Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.score":"Gewinne Level, um Punkte zu sammeln. Weniger Züge und schnelle Lösungen bringen Boni und mehr Sterne ★","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replayConfirm":"Die Anleitung wird beim nächsten Start einer neuen Reise gezeigt","quiz.title":"Quiz","quiz.prompt":"Was ist {q}?","quiz.cancel":"Schließen","quiz.correct":"Richtig!","quiz.retry":"Erneut versuchen","toast.divNo":"{n} teilt {v} nicht","help.button":"Hilfe","help.title":"So rechnest du es aus","help.setup":"Aufgabe: {a} {op} {b}","help.line":"{place}: {expr} = {r}","help.write":"schreibe {d}","help.carry":"übertrage {d}","help.borrow":"{place}: 10 ausleihen → {x} − {y} = {r}","help.result":"Ergebnis: {r}","help.column.ones":"Einer","help.column.tens":"Zehner","help.column.hundreds":"Hunderter","help.column.thousands":"Tausender","help.next":"Weiter","help.close":"Schließen","help.stuck":"Steckst du fest?","help.progress":"Frage {i} von {n}","help.revealed":"Hier ist der Weg!","help.noStars":"Diesmal keine Sterne","help.noRoute":"Von hier gibt es keinen Weg","ui.scoreQuiz":"Quiz-Bonus","tutorial.hintsOn":"Anleitung ausblenden","tutorial.hintsOff":"Anleitung beim nächsten Mal zeigen","toast.points":"+{n} Punkte","toast.hint":"Tipp! Der schnellste Weg leuchtet auf.","toast.extraMoves":"+{n} Züge","toast.flavor":"Neues Thema!","intro.mystery.title":"Geheime Felder","intro.mystery.body":"Felder mit ? verstecken einen Bonus. Tippe darauf, um sie zu öffnen — aber du musst zuerst eine Matheaufgabe lösen.","intro.teleport.title":"Teleporter","intro.teleport.body":"Der Teleporter bringt dich zu seinem Gegenstück — manchmal ist das der schnellste Weg zur richtigen Zahl! Du musst trotzdem zuerst eine Matheaufgabe lösen.","intro.dismiss":"OK","rules.button":"Regeln & Symbole","rules.title":"Regeln & Symbole","rules.howToTitle":"So spielst du","rules.how.you":"Du BIST die Zahl auf dem Schild über dem Hasen.","rules.how.move":"Tippe auf ein Feld neben dem Hasen, um zu hüpfen — am Computer kannst du die Pfeiltasten nutzen.","rules.how.ops":"Springe auf die gelben Rechenfelder, um deine Zahl zu ändern.","rules.how.goal":"Erreiche das grüne Zielfeld mit der richtigen Zahl — weniger Züge bringen mehr Sterne ★.","rules.credits":"Ein Spiel von Bluestar Games","legend.title":"Symbole","legend.bunny.label":"Der Hase und das Schild","legend.bunny.desc":"Das bist du! Die Zahl auf dem Schild ist gerade deine Zahl.","legend.start.label":"Startfeld","legend.start.desc":"Hier beginnst du.","legend.goal.label":"Zielfeld","legend.goal.desc":"Erreiche es, wenn deine Zahl der Zahl auf dem Feld entspricht — dann gewinnst du.","legend.op.label":"Rechenfelder","legend.op.desc":"Springe auf ein Feld, um deine Zahl zu addieren, zu subtrahieren, zu multiplizieren oder zu teilen.","legend.mystery.label":"Geheimes Feld","legend.mystery.desc":"Eine Überraschung! Beantworte eine Frage und erhalte einen Bonus oder einen Tipp. Wird zu ✓, wenn es geschafft ist.","legend.teleport.label":"Teleporter","legend.teleport.desc":"Springe darauf, um zu seinem Zwilling an einer anderen Stelle des Bretts zu reisen.","legend.wall.label":"Mauer","legend.wall.desc":"Felder, auf die du nicht hüpfen kannst.","legend.stars.label":"Sterne","legend.stars.desc":"Die bekommst du, wenn du gewinnst — mehr, wenn du das Level mit weniger Zügen schaffst.","legend.help.label":"Brauchst du Hilfe?","legend.help.desc":"Tippe in einem Quiz auf {help}, um den Rechenweg zu sehen — oder in einem Level auf {stuck}, um dir den Weg zeigen zu lassen."} }
+  "da-DK": { locale: "da-DK", nativeName: "Dansk", ui: {"ui.iAm":"JEG ER","ui.result":"RESULTAT","ui.moves":"TRÆK","ui.of":"AF","ui.level":"BANE","ui.tryAgain":"PRØV IGEN","ui.nextLevel":"NÆSTE","ui.menu":"MENU","ui.wellDone":"Flot klaret","ui.outOfMoves":"Ingen træk tilbage","ui.startCell":"START","ui.language":"SPROG","ui.play":"SPIL","ui.restart":"FORFRA","ui.modeCampaign":"Ny rejse","ui.modeEndless":"Tilfældige baner","ui.modeDaily":"Dagens bane","ui.modeContinue":"Fortsæt din rejse","ui.descCampaign":"Tag på en matematisk rejse","ui.descEndless":"","ui.descDaily":"Dagens udfordring","ui.descContinue":"Fortsæt din matematiske rejse","ui.easy":"LET","ui.medium":"MELLEM","ui.hard":"SVÆR","ui.namePrompt":"Hvad hedder du?","ui.changeName":"Skift navn","ui.ok":"OK","ui.streak":"Stime","ui.dailySolved":"✓ Klaret","ui.campaignDone":"Rejsen fuldført!","ui.locked":"Låst","ui.score":"POINT","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Færre træk","ui.scoreStreakBonus":"Stimebonus","ui.scoreTotal":"I alt","ui.newBest":"Ny rekord!","tutorial.title":"Sådan spiller du","tutorial.move.touch":"Tryk på en celle ved siden af mig for at hoppe","tutorial.move.pointer":"Klik på en celle ved siden af mig — eller brug piletasterne til at hoppe","tutorial.result":"Dit tal står på skiltet over kaninen og hopper med dig. Hop på de gule felter for at ændre det.","tutorial.goal":"Nå det grønne felt med det rigtige tal — så vinder du!","tutorial.score":"Vind baner for at samle point. Færre træk og hurtige løsninger giver bonus og flere stjerner ★","tutorial.next":"Næste","tutorial.skip":"Spring over","tutorial.done":"Færdig","tutorial.replayConfirm":"Introduktionen vises næste gang, du starter en ny rejse","quiz.title":"Quiz","quiz.prompt":"Hvad er {q}?","quiz.cancel":"Luk","quiz.correct":"Rigtigt!","quiz.retry":"Prøv igen","toast.divNo":"{n} går ikke op i {v}","help.button":"Hjælp","help.title":"Sådan regner du det ud","help.setup":"Stil op: {a} {op} {b}","help.line":"{place}: {expr} = {r}","help.write":"skriv {d}","help.carry":"{d} i mente","help.borrow":"{place}: lån 10 → {x} − {y} = {r}","help.result":"Resultat: {r}","help.column.ones":"enere","help.column.tens":"tiere","help.column.hundreds":"hundreder","help.column.thousands":"tusinder","help.next":"Næste","help.close":"Luk","help.stuck":"Sidder du fast?","help.progress":"Spørgsmål {i} af {n}","help.revealed":"Her er vejen!","help.noStars":"Ingen stjerner denne gang","help.noRoute":"Ingen vej herfra","ui.scoreQuiz":"Quiz-bonus","tutorial.hintsLabel":"Vis hints ved ny rejse","toast.points":"+{n} point","toast.hint":"Tip! Den hurtigste vej lyser op.","toast.extraMoves":"+{n} træk","toast.flavor":"Nyt tema!","intro.mystery.title":"Hemmelige felter","intro.mystery.body":"Felter med ? gemmer en bonus. Tryk for at åbne — du skal svare på et matematikspørgsmål først.","intro.teleport.title":"Teleporter","intro.teleport.body":"Teleporteren flytter dig over til sin makker — nogle gange er det den hurtigste vej til det rigtige tal! Du skal stadig svare på et matematikspørgsmål først.","intro.dismiss":"OK","rules.button":"Regler og symboler","rules.title":"Regler og symboler","rules.howToTitle":"Sådan spiller du","rules.how.you":"Du ER tallet på skiltet over kaninen.","rules.how.move":"Tryk på et felt ved siden af kaninen for at hoppe — på computer kan du bruge piletasterne.","rules.how.ops":"Hop på de gule regnefelter for at ændre dit tal.","rules.how.goal":"Nå det grønne målfelt med det rigtige tal — færre træk giver flere stjerner ★.","rules.credits":"Et spil fra Bluestar Games","legend.title":"Symboler","legend.bunny.label":"Kaninen og skiltet","legend.bunny.desc":"Det er dig! Tallet på skiltet er dit tal lige nu.","legend.start.label":"Startfelt","legend.start.desc":"Her begynder du.","legend.goal.label":"Målfelt","legend.goal.desc":"Nå feltet, når dit tal er lig med tallet på feltet — så vinder du.","legend.op.label":"Regnefelter","legend.op.desc":"Hop på et felt for at lægge til, trække fra, gange eller dividere dit tal.","legend.mystery.label":"Hemmeligt felt","legend.mystery.desc":"En overraskelse! Svar på et spørgsmål og få en bonus eller et tip. Bliver til ✓, når det er klaret.","legend.teleport.label":"Teleporter","legend.teleport.desc":"Hop på den for at rejse over til dens makker et andet sted på brættet.","legend.wall.label":"Mur","legend.wall.desc":"Felter du ikke kan hoppe ind på.","legend.stars.label":"Stjerner","legend.stars.desc":"Dem får du, når du vinder — flere, når du klarer banen i færre træk.","legend.help.label":"Brug for hjælp?","legend.help.desc":"Tryk på {help} i en quiz for at se udregningen trin for trin — eller på {stuck} under en bane for at få vist vejen."} },
+  "en-US": { locale: "en-US", nativeName: "English", ui: {"ui.iAm":"I AM","ui.result":"RESULT","ui.moves":"MOVES","ui.of":"OF","ui.level":"LEVEL","ui.tryAgain":"TRY AGAIN","ui.nextLevel":"NEXT","ui.menu":"MENU","ui.wellDone":"Well done","ui.outOfMoves":"Out of moves","ui.startCell":"START","ui.language":"LANGUAGE","ui.play":"PLAY","ui.restart":"RESTART","ui.modeCampaign":"New journey","ui.modeEndless":"Random levels","ui.modeDaily":"Today's level","ui.modeContinue":"Continue your journey","ui.descCampaign":"Embark on a math journey","ui.descEndless":"","ui.descDaily":"Today's challenge","ui.descContinue":"Continue your math journey","ui.easy":"EASY","ui.medium":"MEDIUM","ui.hard":"HARD","ui.namePrompt":"What's your name?","ui.changeName":"Change name","ui.ok":"OK","ui.streak":"Streak","ui.dailySolved":"✓ Solved","ui.campaignDone":"Journey complete!","ui.locked":"Locked","ui.score":"SCORE","ui.scoreBase":"Base","ui.scoreFewerMoves":"Fewer moves","ui.scoreStreakBonus":"Streak bonus","ui.scoreTotal":"Total","ui.newBest":"New best!","tutorial.title":"How to play","tutorial.move.touch":"Tap a cell next to me to move","tutorial.move.pointer":"Click a cell next to me — or use the arrow keys","tutorial.result":"Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it.","tutorial.goal":"Reach the green tile with the right number — and you win!","tutorial.score":"Win to earn points. Fewer moves and quick solves earn bonuses and more stars ★","tutorial.next":"Next","tutorial.skip":"Skip","tutorial.done":"Done","tutorial.replayConfirm":"The intro will show next time you start a new journey","quiz.title":"Quiz","quiz.prompt":"What is {q}?","quiz.cancel":"Close","quiz.correct":"Correct!","quiz.retry":"Try again","toast.divNo":"{n} doesn't divide {v}","help.button":"Help","help.title":"How to work it out","help.setup":"Set it up: {a} {op} {b}","help.line":"{place}: {expr} = {r}","help.write":"write {d}","help.carry":"carry {d}","help.borrow":"{place}: borrow 10 → {x} − {y} = {r}","help.result":"Result: {r}","help.column.ones":"ones","help.column.tens":"tens","help.column.hundreds":"hundreds","help.column.thousands":"thousands","help.next":"Next","help.close":"Close","help.stuck":"Stuck?","help.progress":"Question {i} of {n}","help.revealed":"Here's the way!","help.noStars":"No stars this time","help.noRoute":"No route from here","ui.scoreQuiz":"Quiz bonus","tutorial.hintsLabel":"Show hints on a new journey","toast.points":"+{n} points","toast.hint":"Hint! The fastest path lights up.","toast.extraMoves":"+{n} moves","toast.flavor":"New look!","intro.mystery.title":"Mystery cells","intro.mystery.body":"Cells with a ? hide a bonus. Tap one to open it — but you must answer a math question first.","intro.teleport.title":"Teleporter","intro.teleport.body":"The teleporter sends you to its match — sometimes that's the fastest route to the right number! You still have to answer a math question first.","intro.dismiss":"OK","rules.button":"Rules & symbols","rules.title":"Rules & symbols","rules.howToTitle":"How to play","rules.how.you":"You ARE the number on the badge above the bunny.","rules.how.move":"Tap a cell next to the bunny to hop — on a computer you can use the arrow keys.","rules.how.ops":"Hop onto the yellow math tiles to change your number.","rules.how.goal":"Reach the green goal tile with the right number — fewer moves earn more stars ★.","rules.credits":"A game by Bluestar Games","legend.title":"Symbols","legend.bunny.label":"The bunny and the badge","legend.bunny.desc":"That's you! The number on the badge is your number right now.","legend.start.label":"Start tile","legend.start.desc":"This is where you begin.","legend.goal.label":"Goal tile","legend.goal.desc":"Reach it when your number equals the number on the tile — and you win.","legend.op.label":"Math tiles","legend.op.desc":"Step on one to add, subtract, multiply or divide your number.","legend.mystery.label":"Mystery tile","legend.mystery.desc":"A surprise! Answer a question to get a bonus or a hint. Turns into ✓ once done.","legend.teleport.label":"Teleporter","legend.teleport.desc":"Step on it to jump to its twin somewhere else on the board.","legend.wall.label":"Wall","legend.wall.desc":"Tiles you can't hop onto.","legend.stars.label":"Stars","legend.stars.desc":"You earn them when you win — more when you solve the level in fewer moves.","legend.help.label":"Need help?","legend.help.desc":"Tap {help} in a quiz to see the steps — or {stuck} during a level to have the route shown."} },
+  "de-DE": { locale: "de-DE", nativeName: "Deutsch", ui: {"ui.iAm":"ICH BIN","ui.result":"ERGEBNIS","ui.moves":"ZÜGE","ui.of":"VON","ui.level":"LEVEL","ui.tryAgain":"NOCHMAL","ui.nextLevel":"WEITER","ui.menu":"MENÜ","ui.wellDone":"Gut gemacht","ui.outOfMoves":"Keine Züge mehr","ui.startCell":"START","ui.language":"SPRACHE","ui.play":"SPIELEN","ui.restart":"NEU","ui.modeCampaign":"Neue Reise","ui.modeEndless":"Zufällige Level","ui.modeDaily":"Heutiges Level","ui.modeContinue":"Reise fortsetzen","ui.descCampaign":"Begib dich auf eine Mathe-Reise","ui.descEndless":"","ui.descDaily":"Heutige Herausforderung","ui.descContinue":"Setze deine Mathe-Reise fort","ui.easy":"LEICHT","ui.medium":"MITTEL","ui.hard":"SCHWER","ui.namePrompt":"Wie heißt du?","ui.changeName":"Name ändern","ui.ok":"OK","ui.streak":"Serie","ui.dailySolved":"✓ Gelöst","ui.campaignDone":"Reise beendet!","ui.locked":"Gesperrt","ui.score":"PUNKTE","ui.scoreBase":"Basis","ui.scoreFewerMoves":"Weniger Züge","ui.scoreStreakBonus":"Serienbonus","ui.scoreTotal":"Gesamt","ui.newBest":"Neuer Rekord!","tutorial.title":"So spielst du","tutorial.move.touch":"Tippe auf ein Feld neben mir, um zu hüpfen","tutorial.move.pointer":"Klicke auf ein Feld neben mir — oder nutze die Pfeiltasten","tutorial.result":"Deine Zahl steht auf dem Schild über dem Hasen und hüpft mit dir mit. Springe auf die gelben Felder, um sie zu ändern.","tutorial.goal":"Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst!","tutorial.score":"Gewinne Level, um Punkte zu sammeln. Weniger Züge und schnelle Lösungen bringen Boni und mehr Sterne ★","tutorial.next":"Weiter","tutorial.skip":"Überspringen","tutorial.done":"Fertig","tutorial.replayConfirm":"Die Anleitung wird beim nächsten Start einer neuen Reise gezeigt","quiz.title":"Quiz","quiz.prompt":"Was ist {q}?","quiz.cancel":"Schließen","quiz.correct":"Richtig!","quiz.retry":"Erneut versuchen","toast.divNo":"{n} teilt {v} nicht","help.button":"Hilfe","help.title":"So rechnest du es aus","help.setup":"Aufgabe: {a} {op} {b}","help.line":"{place}: {expr} = {r}","help.write":"schreibe {d}","help.carry":"übertrage {d}","help.borrow":"{place}: 10 ausleihen → {x} − {y} = {r}","help.result":"Ergebnis: {r}","help.column.ones":"Einer","help.column.tens":"Zehner","help.column.hundreds":"Hunderter","help.column.thousands":"Tausender","help.next":"Weiter","help.close":"Schließen","help.stuck":"Steckst du fest?","help.progress":"Frage {i} von {n}","help.revealed":"Hier ist der Weg!","help.noStars":"Diesmal keine Sterne","help.noRoute":"Von hier gibt es keinen Weg","ui.scoreQuiz":"Quiz-Bonus","tutorial.hintsLabel":"Hinweise bei neuer Reise zeigen","toast.points":"+{n} Punkte","toast.hint":"Tipp! Der schnellste Weg leuchtet auf.","toast.extraMoves":"+{n} Züge","toast.flavor":"Neues Thema!","intro.mystery.title":"Geheime Felder","intro.mystery.body":"Felder mit ? verstecken einen Bonus. Tippe darauf, um sie zu öffnen — aber du musst zuerst eine Matheaufgabe lösen.","intro.teleport.title":"Teleporter","intro.teleport.body":"Der Teleporter bringt dich zu seinem Gegenstück — manchmal ist das der schnellste Weg zur richtigen Zahl! Du musst trotzdem zuerst eine Matheaufgabe lösen.","intro.dismiss":"OK","rules.button":"Regeln & Symbole","rules.title":"Regeln & Symbole","rules.howToTitle":"So spielst du","rules.how.you":"Du BIST die Zahl auf dem Schild über dem Hasen.","rules.how.move":"Tippe auf ein Feld neben dem Hasen, um zu hüpfen — am Computer kannst du die Pfeiltasten nutzen.","rules.how.ops":"Springe auf die gelben Rechenfelder, um deine Zahl zu ändern.","rules.how.goal":"Erreiche das grüne Zielfeld mit der richtigen Zahl — weniger Züge bringen mehr Sterne ★.","rules.credits":"Ein Spiel von Bluestar Games","legend.title":"Symbole","legend.bunny.label":"Der Hase und das Schild","legend.bunny.desc":"Das bist du! Die Zahl auf dem Schild ist gerade deine Zahl.","legend.start.label":"Startfeld","legend.start.desc":"Hier beginnst du.","legend.goal.label":"Zielfeld","legend.goal.desc":"Erreiche es, wenn deine Zahl der Zahl auf dem Feld entspricht — dann gewinnst du.","legend.op.label":"Rechenfelder","legend.op.desc":"Springe auf ein Feld, um deine Zahl zu addieren, zu subtrahieren, zu multiplizieren oder zu teilen.","legend.mystery.label":"Geheimes Feld","legend.mystery.desc":"Eine Überraschung! Beantworte eine Frage und erhalte einen Bonus oder einen Tipp. Wird zu ✓, wenn es geschafft ist.","legend.teleport.label":"Teleporter","legend.teleport.desc":"Springe darauf, um zu seinem Zwilling an einer anderen Stelle des Bretts zu reisen.","legend.wall.label":"Mauer","legend.wall.desc":"Felder, auf die du nicht hüpfen kannst.","legend.stars.label":"Sterne","legend.stars.desc":"Die bekommst du, wenn du gewinnst — mehr, wenn du das Level mit weniger Zügen schaffst.","legend.help.label":"Brauchst du Hilfe?","legend.help.desc":"Tippe in einem Quiz auf {help}, um den Rechenweg zu sehen — oder in einem Level auf {stuck}, um dir den Weg zeigen zu lassen."} }
 };
 
 /* ===== engine: BFS solver + seeded procedural generator (shared) ===== */
@@ -1627,6 +1675,7 @@ const INTRO_MYSTERY_KEY = "bunnys-math-quest-intro-mystery-seen";
 const INTRO_TELEPORT_KEY = "bunnys-math-quest-intro-teleport-seen";
 const QUIZ_ATTEMPTS_KEY = "bunnys-math-quest-quiz-attempts";   // 12.1 #5: per-level entry counter so a
                                                               // replayed level shows a fresh equation
+const SESSION_KEY = "bunnys-math-quest-session";   // T-307: run score+streak survive reloads/Continue
 const DEFAULT_LANG = "da-DK";
 
 let locale = DEFAULT_LANG;
@@ -1670,7 +1719,10 @@ const gameState = {
   theme: null,        // F1 (iter 13): active flavor variant; re-applied on every level load, persisted in THEME_KEY
   devJump: false,     // F5 (iter 13): true while a dev-panel level jump is loaded → onWin must NOT record progress
   // W2 (iter 14): "Sidder du fast?" rescue — answer N quiz questions to reveal the optimal route in red.
-  pathHintUsed: false, pathHintTimer: null, rescueActive: false, rescueCount: 0, rescueNeed: 0
+  // iter-19 §5: rescueSeed is drawn FRESH (runtime-random) on every rescue press + every answered
+  // question, so repeat presses stop replaying the same questions. UI-only randomness — the engine
+  // and the goal/special quizzes stay seeded off the deterministic level.quizSeed.
+  pathHintUsed: false, pathHintTimer: null, rescueActive: false, rescueCount: 0, rescueNeed: 0, rescueSeed: 0
 };
 function detectDevice(){
   try{ return (window.matchMedia && window.matchMedia("(pointer:coarse)").matches) ? "touch" : "pointer"; }
@@ -1700,8 +1752,7 @@ const elHudTop = document.getElementById("hudTop");
 const elHudScore = document.getElementById("hudScore");       // A2: points-score HUD row
 const elBunnyScore = document.getElementById("bunnyScore");   // G2: floating running-total badge
 const elHudMoves = document.getElementById("hudMoves");
-const elStuckRow = document.getElementById("stuckRow");        // W2 (iter 14): rescue button row
-const elStuckBtn = document.getElementById("stuckBtn");
+const elStuckBtn = document.getElementById("stuckBtn");        // W2 → iter-19 §2: lightbulb icon in #iconBar
 const elToast = document.getElementById("toast");   // 12.1 #4: special-activation reward toast
 const elBackIcon = document.getElementById("backIcon");
 const elRestartIcon = document.getElementById("restartIcon");
@@ -1801,6 +1852,10 @@ function loadAll(){
     if(qa && typeof qa === "object") quizAttempts = qa;
   }catch(e){}
   try{ const tv = localStorage.getItem(THEME_KEY); if(tv && FLAVOR_VARIANTS.indexOf(tv) !== -1) gameState.theme = tv; }catch(e){}   // F1: restore the active flavor theme
+  try{
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY));   // T-307: resume the run score across loads
+    if(s && typeof s === "object"){ gameState.sessionScore = Math.max(0, s.score | 0); gameState.streak = Math.max(0, s.streak | 0); }
+  }catch(e){}
 }
 function newSalt(){ return ((Math.random() * 4294967296) >>> 0) || 1; }
 function saveProgress(){ try{ localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); }catch(e){} }
@@ -1836,7 +1891,12 @@ function recordBest(ref, sc){
   }
   return isBest;
 }
-function resetRunScore(){ gameState.sessionScore = 0; gameState.streak = 0; gameState.lastScore = null; }
+// T-307: the run score is a PERSISTED running total. It resets ONLY on a genuine new journey
+// (restartCampaign / "FORFRA"), never on menu→re-enter, Continue, or mode switches — wiping it on
+// every startCampaign() was the score-reset bug (it contradicted onLose, which deliberately keeps
+// the session score on a loss).
+function saveRunScore(){ try{ localStorage.setItem(SESSION_KEY, JSON.stringify({ score: gameState.sessionScore | 0, streak: gameState.streak | 0 })); }catch(e){} }
+function resetRunScore(){ gameState.sessionScore = 0; gameState.streak = 0; gameState.lastScore = null; saveRunScore(); }
 function setLastPlayed(ref){
   if(ref.mode === "test") return;
   lastPlayed = ref.mode === "campaign" ? { mode: "campaign", n: ref.n }
@@ -2096,6 +2156,7 @@ function buildBoard(){
   elBoard.style.setProperty("--n", n);
   elBoardWrap.style.setProperty("--cell", CELL + "px");   // A3.5: lets #boardWrap reserve top room for the always-above balloon
   elBoard.innerHTML = "";
+  clearPathArrows();   // iter-19 §3: the innerHTML wipe just removed the arrow layer — drop the stale ref
   cells = [];
   for(let y = 0; y < n; y++){
     const row = [];
@@ -2113,7 +2174,9 @@ function buildBoard(){
       else if(type === "start"){ c.classList.add("start"); const l = document.createElement("span"); l.className = "lbl"; c.appendChild(l); }
       else if(type === "goal"){
         c.classList.add("goal");   // iter 12: target is visible from the start (no "?" placeholder)
-        const g = document.createElement("span"); g.className = "goalNum"; g.textContent = String(lvl.target); c.appendChild(g);
+        const g = document.createElement("span"); g.className = "goalNum"; g.textContent = String(lvl.target);
+        g.classList.add("d" + Math.min(3, String(lvl.target).length));   // iter-19 §7: digit-count auto-fit
+        c.appendChild(g);
       }
       else if(type === "op"){ c.classList.add("op"); const s = document.createElement("span"); s.className = "opsym"; s.textContent = op.display; c.appendChild(s); }
       row.push({ el: c, type, op, x, y });
@@ -2186,7 +2249,9 @@ function renderSpecials(){
         cell.el.classList.toggle("tele-b", !isA);
         mark.textContent = "";
       }
-      else { cell.el.classList.add("mystery"); cell.el.classList.toggle("done", !!s.completed); mark.textContent = s.completed ? "✓" : "?"; }
+      // iter-19 §4: the pixel-art tile art (unopened/opened) comes from the .mystery/.done CSS —
+      // no text glyph; the .done class swaps in mystery-tile-opened.png.
+      else { cell.el.classList.add("mystery"); cell.el.classList.toggle("done", !!s.completed); mark.textContent = ""; }
     }
   }
 }
@@ -2358,16 +2423,18 @@ function loadLevelRef(ref, fresh){
   maybeShowTutorial(ref, fresh);
 }
 // `fresh` marks a NEW journey (vs. Continue) — only a fresh campaign level 1 plays the D1 tutorial.
-function startCampaign(n, fresh){ gameState.devJump = false; resetRunScore(); loadLevelRef({ mode: "campaign", n: Math.max(1, Math.min(CAMPAIGN_LEN, n)) }, fresh !== false); }
-function startEndless(diff){ gameState.devJump = false; resetRunScore(); progress.endlessDiff = diff; saveProgress(); loadLevelRef({ mode: "endless", diff, seed: (Math.random() * 4294967296) >>> 0 }); }
-function startDaily(){ gameState.devJump = false; resetRunScore(); loadLevelRef({ mode: "daily", date: todayStr() }); }
+// T-307: NO resetRunScore() here — entering a level (from menu, picker, or Continue) keeps the
+// accumulated run score; only restartCampaign() resets it.
+function startCampaign(n, fresh){ gameState.devJump = false; loadLevelRef({ mode: "campaign", n: Math.max(1, Math.min(CAMPAIGN_LEN, n)) }, fresh !== false); }
+function startEndless(diff){ gameState.devJump = false; progress.endlessDiff = diff; saveProgress(); loadLevelRef({ mode: "endless", diff, seed: (Math.random() * 4294967296) >>> 0 }); }
+function startDaily(){ gameState.devJump = false; loadLevelRef({ mode: "daily", date: todayStr() }); }
 // F5 (iter 13): dev-only campaign jump — load any level 1–100 for inspection, bypassing the lock and
 // WITHOUT advancing progress (the devJump flag gates onWin's progress writes). Reached via the dev panel.
 function devJump(n){
   n = Math.max(1, Math.min(CAMPAIGN_LEN, n | 0));
   closeDevPanel();
-  resetRunScore();
-  gameState.devJump = true;   // set AFTER reset so onWin sees it and skips progress writes
+  // T-307: no resetRunScore() — a dev inspection must not wipe the player's persisted run score.
+  gameState.devJump = true;
   loadLevelRef({ mode: "campaign", n }, false);
 }
 function continueLast(){
@@ -2390,6 +2457,11 @@ function startMode(mode, arg){
 }
 function restartCampaign(){
   replayTutorialOnce = true;   // 12.1 #1: replay the intro tutorial once on the next fresh L1 start
+  // T-307: a genuine new journey is THE run-score reset point. Deliberately NOT gated on
+  // gameState.devJump (Codex r2): "FORFRA" is an explicit user decision to start over — it resets
+  // the run score even if the session was last inspecting a dev-jumped level. Inspection itself
+  // never touches the persisted score (onWin/onLose are gated); a user-initiated restart may.
+  resetRunScore();
   progress.campaignSalt = newSalt();
   progress.completedLevels = [];
   progress.campaignReached = 1;
@@ -2570,24 +2642,73 @@ function beginSpecialEntry(sp, nx, ny, dir){
 function showHint(){
   const path = solvePath(gameState.level); if(!path) return;
   for(const c of path){ const cell = cells[c.y] && cells[c.y][c.x]; if(cell && cell.el) cell.el.classList.add("hintGlow"); }
+  showPathArrows(path, "hint");   // iter-19 §3: the glow shows WHICH cells; the arrows show the ORDER
   if(gameState.hintTimer) clearTimeout(gameState.hintTimer);
-  gameState.hintTimer = setTimeout(() => { gameState.hintTimer = null; for(const row of cells) for(const cell of row) cell.el.classList.remove("hintGlow"); }, 3000);
+  gameState.hintTimer = setTimeout(() => { gameState.hintTimer = null; for(const row of cells) for(const cell of row) cell.el.classList.remove("hintGlow"); clearPathArrows("hint"); }, 3000);
+}
+/* iter-19 §3: directional arrows along a lit route — an inline SVG layer in board-pixel space with
+   a chevron on the shared edge of each consecutive pair of path cells, pointing at the next step.
+   solvePath returns the route in ORDER, so index order IS the play order. A teleport jump shows up
+   as a non-adjacent pair — it draws no chevron (the portal art already communicates the jump).
+   Decorative (aria-hidden), no layout shift (absolute over #board), cleared with the owning glow. */
+let elPathArrows = null, pathArrowsKind = null;
+function clearPathArrows(kind){
+  if(kind && pathArrowsKind && kind !== pathArrowsKind) return;   // the other glow owns the layer
+  if(elPathArrows && elPathArrows.parentNode) elPathArrows.parentNode.removeChild(elPathArrows);
+  elPathArrows = null; pathArrowsKind = null;
+}
+function showPathArrows(path, kind){
+  clearPathArrows();
+  if(!path || path.length < 2 || !elBoard) return;
+  const NS = "http://www.w3.org/2000/svg";
+  const n = gameState.level ? gameState.level.gridSize : 0;
+  const size = GAP + n * (CELL + GAP);          // same pixel math as cellOrigin — covers the whole grid
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("id", "pathArrows");
+  svg.setAttribute("width", size); svg.setAttribute("height", size);
+  svg.setAttribute("viewBox", "0 0 " + size + " " + size);
+  svg.setAttribute("aria-hidden", "true");
+  svg.classList.add(kind);
+  const ctr = (i) => cellOrigin(i) + CELL / 2;
+  const DEG = { "1,0": 0, "0,1": 90, "-1,0": 180, "0,-1": 270 };
+  const s = Math.max(5, CELL * 0.15);           // chevron half-height
+  for(let i = 0; i < path.length - 1; i++){
+    const a = path[i], b = path[i + 1];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    if(Math.abs(dx) + Math.abs(dy) !== 1) continue;   // teleport jump — no chevron
+    const mx = (ctr(a.x) + ctr(b.x)) / 2, my = (ctr(a.y) + ctr(b.y)) / 2;
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("class", "arrowStep");
+    p.setAttribute("d", "M " + (-s * 0.7) + " " + (-s) + " L " + (s * 0.9) + " 0 L " + (-s * 0.7) + " " + s + " Z");
+    p.setAttribute("transform", "translate(" + mx + " " + my + ") rotate(" + DEG[dx + "," + dy] + ")");
+    p.style.animationDelay = (i * 60) + "ms";   // gentle ripple in play order
+    svg.appendChild(p);
+  }
+  elBoard.appendChild(svg);
+  elPathArrows = svg; pathArrowsKind = kind;
 }
 /* ---- W2 (iter 14): "Sidder du fast?" rescue — answer N quiz questions to reveal the optimal route in red ---- */
 // N = 3, +2 when the level carries any special cell (specials are campaign-only → always 3 in Endless/Daily).
 function rescueNeededCount(){ return 3 + ((gameState.specials && gameState.specials.length) ? 2 : 0); }
 // The rescue button is offered only during active, unobstructed play (not while a quiz/overlay is up).
+// iter-19 §2: it's a lightbulb icon now — the help.stuck text lives on as its aria-label/title.
 function updateStuckButton(){
-  if(!elStuckRow) return;
+  if(!elStuckBtn) return;
   const show = screen === "game" && gameState.status === "playing" && !gameState.quizOpen && !tutorialOpen;
-  elStuckRow.classList.toggle("hidden", !show);
-  elStuckBtn.textContent = t("help.stuck");
+  elStuckBtn.classList.toggle("hidden", !show);
+  elStuckBtn.setAttribute("aria-label", t("help.stuck"));
+  elStuckBtn.setAttribute("title", t("help.stuck"));
 }
+// iter-19 §5: per-press/per-question rescue seed. Tests force a fixed seed via
+// cqTest.setRescueSeed so e2e stays deterministic while production is random.
+let forcedRescueSeed = null;
+function drawRescueSeed(){ return forcedRescueSeed !== null ? (forcedRescueSeed >>> 0) : ((Math.random() * 4294967296) >>> 0); }
 function startRescue(){
   if(gameState.quizOpen || gameState.status !== "playing" || screen !== "game") return;   // not during a quiz/overlay
   gameState.rescueActive = true;
   gameState.rescueCount = 0;
   gameState.rescueNeed = rescueNeededCount();
+  gameState.rescueSeed = drawRescueSeed();   // iter-19 §5: fresh questions on every press
   openQuiz({ kind: "rescue" });   // reuses the quiz modal; renderQuiz shows the "Spørgsmål i af n" progress
 }
 function finishRescue(){
@@ -2613,6 +2734,7 @@ function revealPathHint(path){
   if(!path) return;
   clearPathHint();
   for(const c of path){ const cell = cells[c.y] && cells[c.y][c.x]; if(cell && cell.el) cell.el.classList.add("pathHintGlow"); }
+  showPathArrows(path, "rescue");   // iter-19 §3: ordered arrows along the rescue route
   if(gameState.pathHintTimer) clearTimeout(gameState.pathHintTimer);
   // ~8s — longer than the 3s yellow special-hint, so a stuck player can act on it (or until the level ends).
   gameState.pathHintTimer = setTimeout(() => { gameState.pathHintTimer = null; clearPathHint(); }, 8000);
@@ -2620,6 +2742,7 @@ function revealPathHint(path){
 function clearPathHint(){
   if(gameState.pathHintTimer){ clearTimeout(gameState.pathHintTimer); gameState.pathHintTimer = null; }
   for(const row of cells) for(const cell of row) cell.el.classList.remove("pathHintGlow");
+  clearPathArrows("rescue");   // iter-19 §3: the arrows live and die with the red glow
 }
 // F1 (iter 13): set the board's theme class (clearing any prior one). null/empty → no theme.
 function applyBoardTheme(variant){
@@ -2645,7 +2768,9 @@ function onWin(){
   const ref = gameState.ref;
   // A1: points score — bump the run streak, compute the breakdown, accumulate the run total,
   // and persist the per-level best (mark whether this win set a new best, for the overlay).
-  gameState.streak = (gameState.streak | 0) + 1;
+  // F5/T-307 (Codex r1): a dev-jumped win is INSPECTION — it must not bump the run streak,
+  // accumulate session points, or persist the run score (its own breakdown still renders).
+  if(!gameState.devJump) gameState.streak = (gameState.streak | 0) + 1;
   const early = ref.mode === "campaign" && ref.n <= 3;   // gentler star bands for the tutorial levels
   // F3: score against the immutable base budget, NOT gameState.level.maxMoves (which the off-path
   // detour bonus inflates by +2 per activation). The detour bonus extends the lose budget only;
@@ -2656,7 +2781,10 @@ function onWin(){
   if(gameState.pathHintUsed) sc.stars = 0;
   sc.quiz = gameState.quizBonus | 0;     // B4: quiz bonuses earned this level fold into the win total
   sc.total += sc.quiz;
-  gameState.sessionScore = (gameState.sessionScore | 0) + sc.total;
+  if(!gameState.devJump){
+    gameState.sessionScore = (gameState.sessionScore | 0) + sc.total;
+    saveRunScore();   // T-307: persist so Continue/reload resumes with points + streak intact
+  }
   sc.isBest = gameState.devJump ? false : recordBest(ref, sc);   // F5 (iter 13): a dev-jumped win records no highscore/medal
   gameState.lastScore = sc;
   if(ref.mode === "campaign"){
@@ -2673,7 +2801,11 @@ function onWin(){
   cells[gameState.goal.y][gameState.goal.x].el.classList.add("win");
 }
 function onLose(){
-  gameState.streak = 0;   // A1: a loss breaks the run streak (the accumulated session score is kept)
+  // F5/T-307 (Codex r1): a dev-jumped loss is inspection too — it must not break or persist the streak.
+  if(!gameState.devJump){
+    gameState.streak = 0;   // A1: a loss breaks the run streak (the accumulated session score is kept)
+    saveRunScore();         // T-307: the broken streak (and kept score) survive a reload too
+  }
   elHudMoves.classList.add("flash");
   setTimeout(() => elHudMoves.classList.remove("flash"), 600);
 }
@@ -2776,7 +2908,9 @@ function renderQuiz(){
   gameState.quizTimer = null;
   if(!gameState.quizOpen || gameState.quizMode !== "quiz" || !gameState.quizAction) return;   // dismissed / level-changed mid-flash
   const a = gameState.quizAction;
-  const seed = (gameState.level.quizSeed >>> 0) || 0;
+  // iter-19 §5: rescue questions seed off the runtime-random rescueSeed (fresh per press/question);
+  // goal/special quizzes keep the level's deterministic quizSeed (reproducibility unchanged).
+  const seed = a.kind === "rescue" ? (gameState.rescueSeed >>> 0) : ((gameState.level.quizSeed >>> 0) || 0);
   // category from the level's operators; difficulty by mode; answer forward-generated (12.2 A).
   // 12.1 #5: attemptNumber = per-level entry base (advances each replay) + within-session wrong-answer
   // count, so a replayed level and a retried question both surface a fresh equation.
@@ -2818,6 +2952,7 @@ function answerQuiz(idx){
     if(gameState.quizAction && gameState.quizAction.kind === "rescue"){
       // W2: each correct answer advances the rescue; on the Nth, completeQuiz reveals the route.
       gameState.rescueCount += 1;
+      gameState.rescueSeed = drawRescueSeed();   // iter-19 §5: the NEXT question gets its own fresh seed
       gameState.quizTimer = setTimeout(gameState.rescueCount >= gameState.rescueNeed ? completeQuiz : renderQuiz, 240);
     } else {
       gameState.quizTimer = setTimeout(completeQuiz, 240);
@@ -3160,11 +3295,12 @@ function legendRowDefs(){
     { key: "start",    icons: () => [legendMiniCell("start", "span", "lbl", t("ui.startCell"))] },
     { key: "goal",     icons: () => [legendMiniCell("goal", "span", "goalNum", "7")] },
     { key: "op",       icons: () => ["+", "-", "*", "/"].map((o) => legendMiniCell("op", "span", "opsym", opSymbol(o))) },
-    { key: "mystery",  icons: () => [legendMiniCell("floor special mystery", "span", "specialMark", "?")] },
+    { key: "mystery",  icons: () => [legendMiniCell("floor special mystery", "span", "specialMark", "")] },   // iter-19 §4: tile art via CSS, same asset as the board
     { key: "teleport", icons: () => [legendMiniCell("floor special teleport tele-a", "span", "specialMark", "")] },
     { key: "wall",     icons: () => [legendMiniCell("wall")] },
     { key: "stars",    icons(){ const s = document.createElement("span"); s.className = "legendStars"; s.innerHTML = starStr(2); return [s]; } },
-    { key: "help",     icons(){ const s = document.createElement("span"); s.className = "hubBtn legendChip"; s.textContent = t("help.stuck"); return [s]; } },
+    // iter-19 §2: the rescue is the lightbulb icon now — the legend mirrors the live button's SVG
+    { key: "help",     icons(){ const s = document.createElement("span"); s.className = "hudIcon"; s.style.pointerEvents = "none"; s.innerHTML = elStuckBtn.innerHTML; return [s]; } },
   ];
 }
 function renderRules(){
@@ -3275,8 +3411,10 @@ function positionBubble(){
   if(left + bw > boardW) left = bunnyCx - bw + 30;     // flip so bubble sits to the left
   left = Math.max(0, Math.min(left, boardW - bw));
   const tailX = Math.max(12, Math.min(bunnyCx - left, bw - 22));
-  elTutorBubble.style.left = left + "px";
-  elTutorBubble.style.top = Math.max(0, Math.min(top, boardH - bh)) + "px";
+  // iter-19 §1: the bubble is a #boardWrap child but its coords are BOARD-relative — #board now
+  // sits below the in-flow icon bar, so translate by the board's offset inside the wrap.
+  elTutorBubble.style.left = (elBoard.offsetLeft + left) + "px";
+  elTutorBubble.style.top = (elBoard.offsetTop + Math.max(0, Math.min(top, boardH - bh))) + "px";
   elTutorBubble.style.setProperty("--tailX", tailX + "px");
   elTutorBubble.classList.remove("tail-up", "tail-down");
   elTutorBubble.classList.add(tailClass);
@@ -3306,13 +3444,15 @@ function maybeShowTutorial(ref, fresh){
 }
 elTutorBubbleNext.addEventListener("click", tutorialAdvance);
 elTutorBubbleSkip.addEventListener("click", tutorialSkipAll);
-// D1: the menu link is a TOGGLE of the hints flag. Its label reflects the next action: "show next
-// time" when hints are off, "hide" when on. Toggling updates the label immediately.
-function hintsToggleLabel(){ return hintsEnabled() ? t("tutorial.hintsOn") : t("tutorial.hintsOff"); }
-function updateHintsToggleLabel(){ if(elReplayTutorial) elReplayTutorial.textContent = hintsToggleLabel(); }
-elReplayTutorial.addEventListener("click", () => {
-  setHintsEnabled(!hintsEnabled());
-  updateHintsToggleLabel();
+// D1 → iter-19 §6: the hints flag is a real CHECKBOX with a static label ("Vis hints ved ny
+// rejse"); checked = the intro/hints play on the next new journey. Persists exactly as before.
+const elHintsToggleText = document.getElementById("hintsToggleText");
+function updateHintsToggleLabel(){
+  if(elHintsToggleText) elHintsToggleText.textContent = t("tutorial.hintsLabel");
+  if(elReplayTutorial) elReplayTutorial.checked = hintsEnabled();
+}
+elReplayTutorial.addEventListener("change", () => {
+  setHintsEnabled(!!elReplayTutorial.checked);
   if(elReplayConfirm){
     if(hintsEnabled()){ elReplayConfirm.textContent = t("tutorial.replayConfirm"); elReplayConfirm.classList.remove("hidden"); }
     else elReplayConfirm.classList.add("hidden");
@@ -3332,8 +3472,34 @@ window.addEventListener("resize", () => {
   }, 150);
 });
 
+/* ---- iter-17: launch splash — cold load only ---- */
+// Once per LOAD via an in-memory flag (deliberately NOT localStorage — every cold start gets the
+// brand moment, in-app navigation never re-triggers it). Skippable by tap/click/any key; a timer
+// guarantees it can never trap the player. Tests opt out via window.BMQ_SKIP_SPLASH (init seam).
+const elSplash = document.getElementById("splash");
+let splashDone = false, splashTimer = null;
+function splashKeydown(e){ e.preventDefault(); e.stopPropagation(); dismissSplash(); }
+function dismissSplash(){
+  if(splashDone) return;
+  splashDone = true;
+  if(splashTimer){ clearTimeout(splashTimer); splashTimer = null; }
+  if(elSplash) elSplash.classList.add("hidden");
+  document.removeEventListener("keydown", splashKeydown, true);
+  if(nameOpen && elNameInput) elNameInput.focus();   // hand focus to the entry flow it covered
+}
+function showSplash(){
+  if(!elSplash || window.BMQ_SKIP_SPLASH){ splashDone = true; if(elSplash) elSplash.classList.add("hidden"); return; }
+  let reduced = false;
+  try{ reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }catch(e){}
+  if(!reduced) elSplash.classList.add("animate");   // reduced motion: static logo, shorter hold, no fade
+  elSplash.addEventListener("click", dismissSplash);
+  document.addEventListener("keydown", splashKeydown, true);
+  splashTimer = setTimeout(dismissSplash, reduced ? 600 : 1300);
+}
+
 /* ---- init ---- */
 function init(){
+  showSplash();   // iter-17: brand splash overlays the entry flow; menu/name-gate render behind it
   gameState.device = detectDevice();
   migrateLocalStorage();
   loadAll();
@@ -3432,8 +3598,9 @@ window.cqTest = {
   hintGlowCount(){ let n = 0; for(const row of cells) for(const c of row) if(c.el.classList.contains("hintGlow")) n++; return n; },
   hintsEnabled(){ return hintsEnabled(); },
   setHintsEnabled(on){ setHintsEnabled(!!on); updateHintsToggleLabel(); },
-  toggleHints(){ elReplayTutorial.click(); },
-  hintsToggleLabel(){ return elReplayTutorial.textContent; },
+  toggleHints(){ elReplayTutorial.click(); },                       // a checkbox click toggles + fires change
+  hintsToggleLabel(){ return elHintsToggleText ? elHintsToggleText.textContent : ""; },   // iter-19 §6: static label
+  hintsChecked(){ return !!(elReplayTutorial && elReplayTutorial.checked); },             // iter-19 §6
   introSeen(which){ return introSeen(which === "teleport" ? INTRO_TELEPORT_KEY : INTRO_MYSTERY_KEY); },
   clearIntros(){ try{ localStorage.removeItem(INTRO_MYSTERY_KEY); localStorage.removeItem(INTRO_TELEPORT_KEY); }catch(e){} },
   maxMoves(){ return gameState.level ? gameState.level.maxMoves | 0 : 0; },
@@ -3461,8 +3628,8 @@ window.cqTest = {
   helpRevealedCount(){ return helpRevealed; },
   helpRevealAll(){ while(helpRevealed < helpSteps.length) helpNext(); return helpStepsText(); },
   helpStepsText(){ return helpStepsText(); },
-  // W2 (iter 14): "Sidder du fast?" rescue hooks
-  stuckButtonShown(){ return !!(elStuckRow && !elStuckRow.classList.contains("hidden")); },
+  // W2 (iter 14): "Sidder du fast?" rescue hooks (iter-19 §2: the lightbulb icon in #iconBar)
+  stuckButtonShown(){ return !!(elStuckBtn && !elStuckBtn.classList.contains("hidden")); },
   startRescue(){ startRescue(); },
   rescueActive(){ return !!gameState.rescueActive; },
   rescueNeed(){ return gameState.rescueNeed | 0; },
@@ -3482,7 +3649,17 @@ window.cqTest = {
   legendOpGlyphs(){ return Array.from(elLegendRows.querySelectorAll('[data-legend="op"] .opsym')).map((s) => s.textContent); },
   legendDescFor(key){ const r = elLegendRows.querySelector('[data-legend="' + key + '"] .legendDesc'); return r ? r.textContent : null; },
   rulesCreditsAlt(){ const i = document.getElementById("rulesCreditsLogo"); return i ? i.getAttribute("alt") : null; },
-  rulesCreditsText(){ return elRulesCreditsText.textContent; }
+  rulesCreditsText(){ return elRulesCreditsText.textContent; },
+  // iter-19 §3: path-order arrow hooks
+  pathArrowCount(){ return elPathArrows ? elPathArrows.querySelectorAll(".arrowStep").length : 0; },
+  pathArrowsKind(){ return pathArrowsKind; },
+  showHint(){ showHint(); },   // drive the amber hint (incl. its arrows) without a hint special
+  // iter-19 §5: rescue-seed seam — force a fixed seed so e2e stays deterministic (null = random)
+  setRescueSeed(n){ forcedRescueSeed = (n === null || n === undefined) ? null : (n >>> 0); },
+  rescueSeed(){ return gameState.rescueSeed >>> 0; },
+  // iter-17: launch splash hooks
+  splashVisible(){ return !!(elSplash && !elSplash.classList.contains("hidden")); },
+  dismissSplash(){ dismissSplash(); }
 };
 function helpStepsText(){ return Array.from(elHelpSteps.querySelectorAll(".helpStep")).map(d => d.textContent); }
 
