@@ -304,4 +304,19 @@ Deploy: 3.7.0 → 3.8.0 (deploy/3.8.0/)
 PR: claude/iter-12-specials-refactor → main (#15, squash-merged, Codex VERDICT PASS after 4 rounds);
 release deploy/3.8.0 → main (#16)
 
+## Iteration 18 (Part A) — installable PWA (2026-06-12)
+
+T-304: manifest.webmanifest + sw.js emitted by build.mjs (cache-first shell, cache bmq-<version>,
+build-time precache list), guarded SW registration (http(s) only — file:// double-click unchanged),
+head meta + apple-touch-icon, deploy.mjs ships the sidecars and refuses version-mismatched
+artifacts (assertFreshBuild, probe-verified), bump -> build -> deploy order corrected in CLAUDE.md.
+Acceptance: serve-suite e2e asserts manifest validity, icon resolution (3x200 + apple 200), SW
+active + shell precached, OFFLINE reload renders the menu; features [47] asserts zero SW
+registrations on file://. Lighthouse >=12 removed its PWA category — installability criteria are
+asserted directly in e2e instead. Codex out of credits; local multi-agent review stand-in, 4
+findings fixed (docs/reviews/feat-iter18-pwa.md). Visual sign-off: Torben approved (icons + PWA).
+
+Deploy: 3.8.7 -> 3.8.8 (deploy/3.8.8/)
+PR: feat/iter18-pwa -> main (#37, squash-merged after visual sign-off); release deploy/3.8.8 -> main
+
 DONE
