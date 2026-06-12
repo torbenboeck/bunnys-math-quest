@@ -15,7 +15,7 @@ const DEST = path.join(DEPLOY, VERSION);
 const LATEST = path.join(DEPLOY, 'latest');
 
 // Files copied verbatim into every version folder.
-const FILES = ['index.html', 'netlify.toml', '.nojekyll',
+const FILES = ['index.html', 'manifest.webmanifest', 'sw.js', 'netlify.toml', '.nojekyll',
   'dict-da-dk.md', 'dict-en-us.md', 'dict-de-de.md'];
 
 function copyDirRecursive(src, dst) {
@@ -27,7 +27,24 @@ function copyDirRecursive(src, dst) {
   }
 }
 
+// iter-18 (T-304) review r1: refuse to deploy stale builds. build.mjs stamps the package.json
+// version into index.html (BMQ_VERSION), and sw.js (cache name bmq-<version>) — if either lags
+// package.json, the build ran before the bump; rebuild before deploying.
+function assertFreshBuild() {
+  const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const stale = [];
+  if (!idx.includes(`window.BMQ_VERSION = "${VERSION}"`)) stale.push('index.html');
+  if (!sw.includes(`"bmq-${VERSION}"`)) stale.push('sw.js');
+  if (stale.length) {
+    console.error(`deploy: ABORT — ${stale.join(' + ')} not stamped with v${VERSION}. ` +
+      'Run `npm run build` after bumping (bump -> build -> deploy).');
+    process.exit(1);
+  }
+}
+
 function deploy() {
+  assertFreshBuild();
   // Hardening (audit #10): truly idempotent — wipe the version folder first so a re-run cannot leave
   // stale files (e.g. an asset removed since the last deploy of this version). DEST is a plain
   // directory (deploy/latest is the only link, handled separately below), so this is safe.

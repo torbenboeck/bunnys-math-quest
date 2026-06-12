@@ -8,7 +8,8 @@ import { chromium } from 'playwright-core';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const KEY = { U:'ArrowUp', D:'ArrowDown', L:'ArrowLeft', R:'ArrowRight' };
-const TYPES = { '.html':'text/html; charset=utf-8', '.nojekyll':'text/plain', '.png':'image/png', '.md':'text/markdown; charset=utf-8' };
+const TYPES = { '.html':'text/html; charset=utf-8', '.nojekyll':'text/plain', '.png':'image/png', '.md':'text/markdown; charset=utf-8',
+  '.webmanifest':'application/manifest+json', '.js':'text/javascript; charset=utf-8' };
 
 function bfsPath(L){
   const N=L.gridSize, lay=L.layout, target=L.target, maxMoves=L.maxMoves;
@@ -77,6 +78,40 @@ for(const mc of bfsPath(L)){
 }
 const won = await p.evaluate(()=>({ cls:document.getElementById('overlay').className, fig:+document.getElementById('figureNum').textContent }));
 ok(won.cls.includes('win') && won.fig===L.target, 'a level plays to a win over http');
+
+/* ---- iter-18 (T-304): installable PWA over http ---- */
+const manifestHref = await p.evaluate(()=>{ const l=document.querySelector('link[rel="manifest"]'); return l ? l.getAttribute('href') : null; });
+ok(manifestHref === 'manifest.webmanifest', `manifest link present (href=${manifestHref})`);
+
+const man = await p.evaluate(async ()=>{ try{ const r=await fetch('manifest.webmanifest'); return r.ok ? await r.json() : null; }catch(e){ return null; } });
+ok(!!man && man.name === "Bunny's Math Quest" && man.display === 'standalone' && man.start_url === './', 'manifest fetches and is valid');
+
+const iconStatuses = await p.evaluate(async (icons)=>{ const out=[]; for(const i of icons){ try{ const r=await fetch(i.src); out.push(r.status); }catch(e){ out.push(0); } } return out; }, man ? man.icons : []);
+ok(iconStatuses.length===3 && iconStatuses.every(s=>s===200), 'all manifest icons resolve ('+iconStatuses.join(',')+')');
+
+const appleIcon = await p.evaluate(async ()=>{ const l=document.querySelector('link[rel="apple-touch-icon"]'); if(!l) return -1; try{ const r=await fetch(l.getAttribute('href')); return r.status; }catch(e){ return 0; } });
+ok(appleIcon === 200, 'apple-touch-icon resolves');
+
+const swCache = await p.evaluate(async ()=>{
+  if(!('serviceWorker' in navigator)) return 'unsupported';
+  await navigator.serviceWorker.ready;
+  for(let i=0;i<100;i++){            // wait until install's precache holds the shell
+    const keys = await caches.keys();
+    const k = keys.find(k=>k.startsWith('bmq-'));
+    if(k && await (await caches.open(k)).match('index.html')) return k;
+    await new Promise(r=>setTimeout(r,100));
+  }
+  return 'precache-never-filled';
+});
+ok(/^bmq-/.test(swCache), 'service worker active and shell precached ('+swCache+')');
+
+await p.context().setOffline(true);
+await p.reload({ waitUntil:'load' });
+await p.waitForTimeout(300);
+const offlineMenu = await p.evaluate(()=> typeof cqTest === 'object' && cqTest.screen()==='menu');
+ok(offlineMenu, 'offline reload still renders the menu (cache-first shell)');
+await p.context().setOffline(false);
+
 ok(errs.length===0, 'no page errors' + (errs.length?': '+errs.join('; '):''));
 
 await b.close();

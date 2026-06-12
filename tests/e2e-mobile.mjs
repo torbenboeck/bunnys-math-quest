@@ -220,7 +220,8 @@ for(const ph of phones){
    bunnies. Served over http:// because file:// taints the canvas and forbids getImageData. Run at
    the 320x568 iPhone SE minimum. This is the gate for any future sprite-rendering change. */
 {
-  const TYPES = { '.html':'text/html;charset=utf-8', '.png':'image/png', '.md':'text/markdown' };
+  const TYPES = { '.html':'text/html;charset=utf-8', '.png':'image/png', '.md':'text/markdown',
+    '.webmanifest':'application/manifest+json', '.js':'text/javascript; charset=utf-8' };   // iter-18: sw.js + manifest need real MIME types
   const server = http.createServer((req, res) => {
     let rel = decodeURIComponent(req.url.split('?')[0]); if(rel === '/') rel = '/index.html';
     if(rel === '/favicon.ico'){ res.writeHead(204); res.end(); return; }   // no 404 console noise

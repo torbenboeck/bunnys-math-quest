@@ -1495,6 +1495,26 @@ function bfsPath(L){
   await ctx.close();
 }
 
+/* ---------- 47. iter-18 (T-304): PWA must NO-OP on file:// ---------- */
+{
+  console.log('\n[47] iter-18: PWA no-ops on file:// (no SW registration, no errors, game runs)');
+  const { ctx, p, errs } = await fresh(named);
+  await p.waitForTimeout(400);   // past the window 'load' event where registration would happen
+  const sw = await p.evaluate(async ()=>{
+    if(!('serviceWorker' in navigator)) return { supported:false, regs:0, controller:false };
+    let regs = 0;
+    try{ regs = (await navigator.serviceWorker.getRegistrations()).length; }catch(e){}
+    return { supported:true, regs, controller: !!navigator.serviceWorker.controller };
+  });
+  ok(sw.regs===0 && !sw.controller, `no service worker registered on file:// (regs=${sw.regs}, controlled=${sw.controller})`);
+  const manifestLink = await p.evaluate(()=> !!document.querySelector('link[rel="manifest"]'));
+  ok(manifestLink, 'manifest link present in the built head (harmless on file://)');
+  const menuOk = await p.evaluate(()=> cqTest.screen()==='menu');
+  ok(menuOk, 'menu still renders from file://');
+  ok(errs.length===0, `no page errors on file:// with PWA meta present: ${errs.join('; ')}`);
+  await ctx.close();
+}
+
 await b.close();
 console.log(`\nFEATURE PROBLEMS: ${problems}`);
 process.exit(problems>0?1:0);

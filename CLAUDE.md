@@ -12,9 +12,12 @@ PNG can't load.) Brand: **Bunny's Math Quest** (rebranded from
 adjacent cell to move (arrows / WASD on desktop), no on-screen d-pad.
 
 Vanilla JS, no framework, no runtime dependencies. Source is one readable HTML file; the
-deploy artifact is a single built + obfuscated HTML file. Works by double-click (`file://`)
-**and** served from a static host (Netlify / GitHub Pages / Cloudflare Pages). Versioned via
-`package.json` → injected as `window.BMQ_VERSION`; each step deploys to `deploy/<version>/`.
+deploy artifact is a built + obfuscated HTML file **plus PWA sidecars** (iteration 18:
+`manifest.webmanifest` + `sw.js`, both emitted by `npm run build`, cache named by
+`BMQ_VERSION`). Works by double-click (`file://` — the service worker registers only over
+http(s), so the single file keeps working) **and** served from a static host (Netlify /
+GitHub Pages / Cloudflare Pages), where it is an installable, offline-capable PWA. Versioned
+via `package.json` → injected as `window.BMQ_VERSION`; each step deploys to `deploy/<version>/`.
 
 ## Files
 
@@ -22,7 +25,8 @@ deploy artifact is a single built + obfuscated HTML file. Works by double-click 
 |---|---|
 | `src/index.src.html` | **The readable source** — inline CSS + JS + dicts. Edit this, never `index.html`. |
 | `index.html` | **Built, obfuscated deploy artifact.** Committed. Produced by `npm run build`. Do not hand-edit. |
-| `build.mjs` | Build: minify CSS, terser + javascript-obfuscator the JS, emit `index.html`. |
+| `build.mjs` | Build: minify CSS, terser + javascript-obfuscator the JS, emit `index.html` + `manifest.webmanifest` + `sw.js`. |
+| `manifest.webmanifest`, `sw.js` | **Built PWA sidecars.** Committed. Emitted by `npm run build` (precache list + cache version injected). Do not hand-edit. |
 | `package.json` | Root deps (terser, javascript-obfuscator) + scripts (build / test / test:e2e). |
 | `dict-da-dk.md` | Source of truth: Danish dictionary (Meta + UI strings). |
 | `dict-en-us.md` | Source of truth: English dictionary. |
@@ -52,14 +56,20 @@ deploy artifact is a single built + obfuscated HTML file. Works by double-click 
 After each task that changes runtime code or assets, once tests pass:
 
 ```bash
+node scripts/bump-version.mjs  # patch-bump package.json FIRST — build stamps this version
 npm run build                  # prebuild runs the unit suite; aborts on failure
-node scripts/bump-version.mjs  # patch-bump package.json (3.0.x)
-node scripts/deploy.mjs        # copy build + assets to deploy/<new-version>/, update deploy/latest/
+node scripts/deploy.mjs        # copy build + assets to deploy/<version>/, update deploy/latest/
 ```
+
+> **Order matters: bump BEFORE build.** `build.mjs` stamps `package.json`'s version into
+> `index.html` (`window.BMQ_VERSION`), `manifest.webmanifest`, and `sw.js` (cache name
+> `bmq-<version>`). Building before bumping would deploy artifacts carrying the old version;
+> `deploy.mjs` now refuses to copy artifacts whose stamped version doesn't match `package.json`.
 
 If `npm run build` fails, do **not** bump or deploy — fix or revert first. `deploy.mjs` is
 idempotent (re-running for the same version overwrites cleanly) and copies `index.html`,
-the dict `.md` files, `netlify.toml`, `.nojekyll`, the whole `assets/` dir, and a `version.txt`.
+`manifest.webmanifest`, `sw.js`, the dict `.md` files, `netlify.toml`, `.nojekyll`, the whole
+`assets/` dir, and a `version.txt`.
 
 ### PR workflow — mainline is `main`
 

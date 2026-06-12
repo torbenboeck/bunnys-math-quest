@@ -1,4 +1,4 @@
-# Cipher Quest is a single committed, pre-built static file (index.html).
+# Bunny's Math Quest is a committed, pre-built static site (index.html + PWA sidecars).
 # No build step is required on the host — just publish the repo root.
 [build]
   publish = "."
@@ -7,4 +7,18 @@
   for = "/index.html"
   [headers.values]
     Content-Type = "text/html; charset=utf-8"
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# iter-18 (T-304): the service worker and manifest must revalidate so a new
+# deploy's cache version (bmq-<version>) is picked up on next load.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Content-Type = "text/javascript; charset=utf-8"
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json; charset=utf-8"
     Cache-Control = "public, max-age=0, must-revalidate"
