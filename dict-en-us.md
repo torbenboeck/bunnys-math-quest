@@ -103,6 +103,7 @@
 | rules.how.ops | Hop onto the yellow math tiles to change your number. |
 | rules.how.goal | Reach the green goal tile with the right number — fewer moves earn more stars ★. |
 | rules.credits | A game by Bluestar Games |
+| rules.startupToggle | Show rules at startup |
 | legend.title | Symbols |
 | legend.bunny.label | The bunny and the badge |
 | legend.bunny.desc | That's you! The number on the badge is your number right now. |

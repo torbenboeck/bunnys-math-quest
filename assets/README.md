@@ -12,8 +12,8 @@ Static assets shipped with each deployment of the game. The build pipeline
 | `bluestar-logo-on-dark.png` | 600 × 440 px | Bluestar Games studio logo, light ink for dark surfaces (rules-overlay credits footer) |
 | `bluestar-logo-on-dark-menu.png` | 600 × 440 px | Studio logo, light ink — discreet menu-footer studio mark (iter-17 / T-303) |
 | `bluestar-logo-on-dark-splash.png` | 900 × 659 px | Studio logo, light ink — launch splash on cold load (iter-17 / T-303) |
-| `mystery-tile.png` | 512 × 512 px | Pixel-art mystery `?` tile with transparent background — unopened mystery cells + the rules-legend icon (iter-19 §4) |
-| `mystery-tile-opened.png` | 512 × 512 px | Pixel-art solved/done tile with transparent background — `.done` mystery cells (iter-19 §4) |
+| `mystery-tile.png` | 320 × 320 px | Pixel-art mystery `?` tile, cropped to alpha bbox (3.8.9) — unopened mystery cells + the rules-legend icon (iter-19 §4) |
+| `mystery-tile-opened.png` | 354 × 354 px | Pixel-art solved/done tile, cropped to alpha bbox (3.8.9) — `.done` mystery cells (iter-19 §4) |
 | `icons/bunny-icon-master.png` | 1024 × 1024 px | Opaque app-icon master with the bunny mascot |
 | `icons/bunny-icon-192.png` | 192 × 192 px | Derived app icon |
 | `icons/bunny-icon-512.png` | 512 × 512 px | Derived app icon |
@@ -25,7 +25,11 @@ Static assets shipped with each deployment of the game. The build pipeline
 `mystery-tile.png` and `mystery-tile-opened.png` are pixel-art UI assets for
 quiz/mystery cells. They were generated on a pure magenta `#FF00FF`
 chroma-key background, then keyed to RGBA PNGs with hard 0/255 alpha so the
-transparent area has no checkerboard or magenta remnants.
+transparent area has no checkerboard or magenta remnants. The original 512×512
+exports carried ~19% baked-in transparent margin which rendered the art inset;
+since 3.8.9 the shipped files are cropped to the alpha bounding box and padded
+square so the tile fills the cell like the operator tiles (sources:
+`suggested-assets/mystery-trim/`).
 
 Keep future variants in the same 16-bit/SNES-style family as the bunny sprite:
 chunky pixels, limited flat palette, dark pixel outline, hard edges, and

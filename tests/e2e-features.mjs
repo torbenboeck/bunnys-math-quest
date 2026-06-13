@@ -16,6 +16,7 @@ async function fresh(initScript){
   const p = await ctx.newPage();
   const errs=[]; p.on('pageerror',e=>errs.push(String(e))); p.on('console',m=>{ if(m.type()==='error') errs.push(m.text()); });
   await p.addInitScript(()=>{ window.BMQ_SKIP_SPLASH = true; });   // iter-17: skip the launch splash (tested separately in [29])
+  await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-rules-at-startup','0'); }catch(e){} });   // 3.8.9: opt out of the startup rules overlay (tested in [49])
   if(initScript) await p.addInitScript(initScript);
   await p.goto(URL);
   return { ctx, p, errs };
@@ -25,6 +26,7 @@ async function withSplash(initScript){
   const ctx = await b.newContext();
   const p = await ctx.newPage();
   const errs=[]; p.on('pageerror',e=>errs.push(String(e))); p.on('console',m=>{ if(m.type()==='error') errs.push(m.text()); });
+  await p.addInitScript(()=>{ try{ localStorage.setItem('bunnys-math-quest-rules-at-startup','0'); }catch(e){} });   // 3.8.9: keep the splash tests rules-free; [49] re-enables explicitly
   if(initScript) await p.addInitScript(initScript);
   await p.goto(URL);
   return { ctx, p, errs };
@@ -1434,7 +1436,7 @@ function bfsPath(L){
   ok(early.vis, 'splash visible on cold load');
   ok(early.img, 'splash shows the Bluestar logo with alt "Bluestar Games"');
   await A.p.waitForFunction(()=>!cqTest.splashVisible(), null, { timeout: 4000 });
-  ok(true, 'splash auto-dismisses (~1.3s)');
+  ok(true, 'splash auto-dismisses (~2.5s)');
   // back-to-menu navigation does NOT re-trigger it (in-memory once-per-load flag)
   const nav = await A.p.evaluate(()=>{ cqTest.startCampaign(1); cqTest.showMenu(); return cqTest.splashVisible(); });
   ok(nav===false, 'splash does not reappear on in-app navigation');
@@ -1512,6 +1514,59 @@ function bfsPath(L){
   const menuOk = await p.evaluate(()=> cqTest.screen()==='menu');
   ok(menuOk, 'menu still renders from file://');
   ok(errs.length===0, `no page errors on file:// with PWA meta present: ${errs.join('; ')}`);
+  await ctx.close();
+}
+
+/* ---------- 48. 3.8.9: the amber hint solves from the CURRENT position, not from START ---------- */
+{
+  console.log('\n[48] 3.8.9: hint path starts at the bunny (current-state solve), not at the level START');
+  const { ctx, p, errs } = await fresh(named);
+  await p.waitForTimeout(80);
+  // Same board as [38f]: optimal from-START route is the top row + right column and never touches (0,1).
+  await p.evaluate(()=>cqTest.loadLevel({ gridSize:3, startValue:2, target:5, maxMoves:9, quizSeed:1, specials:[], layout:[['S','.','+3'],['.','.','.'],['.','.','G']] }));
+  await p.evaluate(()=>cqTest.move('D'));   // step off the optimal route to (0,1); no operator spent
+  const here = await p.evaluate(()=>({ px:gameState.px, py:gameState.py }));
+  ok(here.px===0 && here.py===1, 'bunny moved off the optimal route to (0,1)');
+  await p.evaluate(()=>cqTest.showHint());
+  const glow = await p.evaluate(()=>({ n:cqTest.hintGlowCount(), here:cqTest.hintGlowAt(0,1), start:cqTest.hintGlowAt(0,0) }));
+  ok(glow.n>0, `the hint glow is shown (${glow.n} cells)`);
+  ok(glow.here===true, 'the hint route starts AT the bunny (0,1) — current-state solve');
+  ok(glow.start===false, 'the level START cell (0,0) is NOT glowed — not the pristine from-start route');
+  ok(errs.length===0, `no page errors: ${errs.join('; ')}`);
+  await ctx.close();
+}
+
+/* ---------- 49. 3.8.9: rules overlay on startup + opt-out checkbox ---------- */
+{
+  console.log('\n[49] 3.8.9: splash → rules overlay on startup, opt-out checkbox persists (default = show)');
+  // NB: init scripts re-run on reload — clear the flag only on the FIRST load (sessionStorage marker),
+  // or the reload would wipe the opt-out this test just persisted.
+  const { ctx, p, errs } = await withSplash(()=>{ try{ if(!sessionStorage.getItem('t49-first-load-done')){ sessionStorage.setItem('t49-first-load-done','1'); localStorage.removeItem('bunnys-math-quest-rules-at-startup'); } localStorage.setItem('bunnys-math-quest-name','Bo'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); }catch(e){} });
+  await p.waitForTimeout(120);
+  ok(await p.evaluate(()=>cqTest.splashVisible())===true, 'splash shows on cold load');
+  await p.evaluate(()=>cqTest.dismissSplash());
+  await p.waitForTimeout(120);
+  const opened = await p.evaluate(()=>({ rules:cqTest.rulesOpen(), label:document.getElementById('rulesStartupToggleText').textContent, checked:document.getElementById('rulesStartupToggle').checked }));
+  ok(opened.rules===true, 'rules overlay auto-opens after the splash (flag absent = default show)');
+  ok(opened.label.length>0, `startup checkbox has a localized label ("${opened.label}")`);
+  ok(opened.checked===true, 'checkbox reflects the default-on state');
+  // distinct from the menu hints toggle (separate flag, separate wording)
+  const distinct = await p.evaluate(()=>({ hints:cqTest.hintsToggleLabel(), rules:document.getElementById('rulesStartupToggleText').textContent }));
+  ok(distinct.hints!==distinct.rules, 'startup-rules wording differs from the "hints on new journey" toggle');
+  // uncheck → flag persisted off
+  await p.evaluate(()=>{ const c=document.getElementById('rulesStartupToggle'); c.checked=false; c.dispatchEvent(new Event('change')); });
+  ok(await p.evaluate(()=>localStorage.getItem('bunnys-math-quest-rules-at-startup'))==='0', 'unchecking persists the opt-out flag');
+  await p.evaluate(()=>cqTest.closeRules ? cqTest.closeRules() : document.getElementById('rulesClose').click());
+  // reload: splash again, dismiss — rules must NOT auto-open any more
+  await p.reload();
+  await p.waitForTimeout(120);
+  await p.evaluate(()=>cqTest.dismissSplash());
+  await p.waitForTimeout(120);
+  ok(await p.evaluate(()=>cqTest.rulesOpen())===false, 'after opting out, the rules overlay no longer auto-opens');
+  // the manual triggers still work
+  await p.evaluate(()=>document.getElementById('rulesMenuBtn').click());
+  ok(await p.evaluate(()=>cqTest.rulesOpen())===true, 'the menu rules button still opens the overlay manually');
+  ok(errs.length===0, `no page errors: ${errs.join('; ')}`);
   await ctx.close();
 }
 
