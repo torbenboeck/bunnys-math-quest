@@ -103,6 +103,7 @@
 | rules.how.ops | Springe auf die gelben Rechenfelder, um deine Zahl zu ändern. |
 | rules.how.goal | Erreiche das grüne Zielfeld mit der richtigen Zahl — weniger Züge bringen mehr Sterne ★. |
 | rules.credits | Ein Spiel von Bluestar Games |
+| rules.startupToggle | Regeln beim Start zeigen |
 | legend.title | Symbole |
 | legend.bunny.label | Der Hase und das Schild |
 | legend.bunny.desc | Das bist du! Die Zahl auf dem Schild ist gerade deine Zahl. |

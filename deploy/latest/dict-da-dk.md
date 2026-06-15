@@ -103,6 +103,7 @@
 | rules.how.ops | Hop på de gule regnefelter for at ændre dit tal. |
 | rules.how.goal | Nå det grønne målfelt med det rigtige tal — færre træk giver flere stjerner ★. |
 | rules.credits | Et spil fra Bluestar Games |
+| rules.startupToggle | Vis regler ved opstart |
 | legend.title | Symboler |
 | legend.bunny.label | Kaninen og skiltet |
 | legend.bunny.desc | Det er dig! Tallet på skiltet er dit tal lige nu. |

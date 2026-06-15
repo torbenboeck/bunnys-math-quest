@@ -1,6 +1,6 @@
 {
   "name": "bunnys-math-quest",
-  "version": "3.8.8",
+  "version": "3.8.9",
   "description": "Bunny's Math Quest — a calm grid-number puzzle. Single self-contained HTML file, built + obfuscated for static hosting.",
   "private": true,
   "scripts": {
