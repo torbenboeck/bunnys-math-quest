@@ -4,6 +4,11 @@ Static assets shipped with each deployment of the game. The build pipeline
 (`scripts/deploy.mjs`) copies this entire directory into every
 `deploy/<version>/assets/` folder.
 
+> **`assets/` is ship-only.** Everything here lands in every deploy, so keep it to
+> the finished files the game serves. Raw masters, exports, and design scratch live
+> under `suggested-assets/` (e.g. `suggested-assets/2026-06-10-bluestar-games-logo/`),
+> never here.
+
 ## Files
 
 | File | Dimensions | Role |
@@ -12,6 +17,9 @@ Static assets shipped with each deployment of the game. The build pipeline
 | `bluestar-logo-on-dark.png` | 600 × 440 px | Bluestar Games studio logo, light ink for dark surfaces (rules-overlay credits footer) |
 | `bluestar-logo-on-dark-menu.png` | 600 × 440 px | Studio logo, light ink — discreet menu-footer studio mark (iter-17 / T-303) |
 | `bluestar-logo-on-dark-splash.png` | 900 × 659 px | Studio logo, light ink — launch splash on cold load (iter-17 / T-303) |
+| `bluestar-logo-on-light.png` | 600 × 440 px | Bluestar Games studio logo, dark ink for light surfaces |
+| `bluestar-logo-on-light-menu.png` | 600 × 440 px | Studio logo, dark ink — menu-sized light-surface variant |
+| `bluestar-logo-on-light-splash.png` | 900 × 659 px | Studio logo, dark ink — splash-sized light-surface variant |
 | `mystery-tile.png` | 320 × 320 px | Pixel-art mystery `?` tile, cropped to alpha bbox (3.8.9) — unopened mystery cells + the rules-legend icon (iter-19 §4) |
 | `mystery-tile-opened.png` | 354 × 354 px | Pixel-art solved/done tile, cropped to alpha bbox (3.8.9) — `.done` mystery cells (iter-19 §4) |
 | `icons/bunny-icon-master.png` | 1024 × 1024 px | Opaque app-icon master with the bunny mascot |
