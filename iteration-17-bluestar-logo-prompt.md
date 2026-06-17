@@ -9,7 +9,7 @@ do that there, not here.)
 up-to-date `origin/main`.
 
 ## Source art (already in the repo)
-`suggested-assets/2026-06-10-bluestar-games-logo/`:
+`assets/_src/2026-06-10-bluestar-games-logo/`:
 - `BluestarGamesLogo-light-bg.png` (1024×768, **transparent**, **dark navy ink** → for **light**
   surfaces).
 - `BluestarGamesLogo-dark-bg.png` (1024×768, **transparent**, **white/light ink** → for **dark**
@@ -33,7 +33,7 @@ The mark = "Bluestar GAMES" wordmark (blue star as the "a") + a die/meeple/light
   - `assets/bluestar-logo-on-dark.png` ← `…-dark-bg.png` (light ink)
 - **Trim the transparent margins** (mechanical crop, no recolor) so the art bounds are tight and scale
   predictably in CSS, and **down-scale to web sizes** (the menu mark needs ≤ ~600px wide; the splash can
-  use ≤ ~900px). Keep RGBA transparency. Keep the originals untouched in `suggested-assets/`.
+  use ≤ ~900px). Keep RGBA transparency. Keep the originals untouched in `assets/_src/`.
 - Add the new files to the `assets/README.md` table (dimensions + role).
 - **Pick the variant per surface by that surface's actual background** (read the CSS): light-ink logo on
   dark surfaces, dark-ink on light. If a surface's background can vary, default to the variant with the

@@ -10,7 +10,7 @@
    `{x: px, y: py, value, spent}` exactly like `finishRescue`. Regression: features **[48]** —
    off-optimal bunny at (0,1), glow starts AT (0,1), START cell NOT glowed.
 2. **Mystery tiles fill the cell.** Replaced both PNGs with the alpha-bbox-cropped versions from
-   `suggested-assets/mystery-trim/` (320² / 354², filenames unchanged — the versioned SW cache
+   `assets/_src/mystery-trim/` (320² / 354², filenames unchanged — the versioned SW cache
    makes installed clients re-fetch on the 3.8.9 deploy). `assets/README.md` dimensions updated;
    trim sources committed.
 3. **Rules on startup with opt-out.** After the splash (or directly when the splash is skipped),

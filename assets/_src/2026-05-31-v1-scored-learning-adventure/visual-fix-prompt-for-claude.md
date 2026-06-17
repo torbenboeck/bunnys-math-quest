@@ -29,7 +29,7 @@ The target feeling is:
 
 ## Current Issues To Fix
 
-Use the existing rendered state and `suggested-assets/2026-05-31-v1-scored-learning-adventure/visual-concepts.html` as direction, not as code to copy blindly.
+Use the existing rendered state and `assets/_src/2026-05-31-v1-scored-learning-adventure/visual-concepts.html` as direction, not as code to copy blindly.
 
 Key current observations:
 

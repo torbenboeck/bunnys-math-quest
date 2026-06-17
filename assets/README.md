@@ -1,13 +1,17 @@
 # Assets — Bunny's Math Quest
 
 Static assets shipped with each deployment of the game. The build pipeline
-(`scripts/deploy.mjs`) copies this entire directory into every
-`deploy/<version>/assets/` folder.
+(`scripts/deploy.mjs`) copies this directory — **except `assets/_src/`** — into every
+`deploy/<version>/assets/` folder, and the service-worker precache list (`build.mjs`)
+is generated from the same tree, also excluding `_src/`.
 
-> **`assets/` is ship-only.** Everything here lands in every deploy, so keep it to
-> the finished files the game serves. Raw masters, exports, and design scratch live
-> under `suggested-assets/` (e.g. `suggested-assets/2026-06-10-bluestar-games-logo/`),
-> never here.
+> **`assets/` is ship-only, minus `assets/_src/`.** Everything outside `_src/` lands in
+> every deploy and the SW precache, so keep it to the finished files the game serves at
+> runtime. Authoring/source — raw masters, exports, image-gen prompts, concept files,
+> style refs, design scratch — lives under `assets/_src/` (e.g.
+> `assets/_src/2026-06-10-bluestar-games-logo/`) and is **never shipped**. Rule of thumb:
+> if the running game doesn't load it, it belongs in `assets/_src/` (or `docs/`). See
+> `docs/series-conventions.md` §3.
 
 ## Files
 
@@ -37,7 +41,7 @@ transparent area has no checkerboard or magenta remnants. The original 512×512
 exports carried ~19% baked-in transparent margin which rendered the art inset;
 since 3.8.9 the shipped files are cropped to the alpha bounding box and padded
 square so the tile fills the cell like the operator tiles (sources:
-`suggested-assets/mystery-trim/`).
+`assets/_src/mystery-trim/`).
 
 Keep future variants in the same 16-bit/SNES-style family as the bunny sprite:
 chunky pixels, limited flat palette, dark pixel outline, hard edges, and

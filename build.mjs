@@ -70,6 +70,7 @@ function precacheList() {
   const walk = (dir, rel) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (entry.name === 'README.md') continue;   // docs, not runtime
+      if (entry.name === '_src') continue;         // assets/_src = authoring only, never shipped/precached (series-conventions §3)
       const r = rel + '/' + entry.name;
       if (entry.isDirectory()) walk(path.join(dir, entry.name), r);
       else files.push(r);

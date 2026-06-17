@@ -28,13 +28,13 @@ Governance: up to 5 autonomous review+fix cycles; each round's findings + fixes 
 **Findings (2 × P2):**
 
 1. **[P2] T-301/T-303 reference an untracked logo source dir.** `tasks.md` points agents at
-   `suggested-assets/2026-06-10-bluestar-games-logo/web/`, which was not in git — the first visual
+   `assets/_src/2026-06-10-bluestar-games-logo/web/`, which was not in git — the first visual
    tasks would start from missing source art after merge.
 2. **[P2] iteration-18-pwa-prompt.md names `apple-touch-icon-180.png`** but the committed and
    README-documented file is `apple-touch-icon.png` — the iOS touch icon link would 404.
 
 **Fixes:**
 
-1. Committed `suggested-assets/2026-06-10-bluestar-games-logo/` (masters + README + `web/` set)
-   and `suggested-assets/asset-image-gen-prompts.md` (referenced by the app-icon backlog item).
+1. Committed `assets/_src/2026-06-10-bluestar-games-logo/` (masters + README + `web/` set)
+   and `assets/_src/asset-image-gen-prompts.md` (referenced by the app-icon backlog item).
 2. Changed the prompt's head-link filename to `assets/icons/apple-touch-icon.png`.

@@ -65,7 +65,7 @@ arrows so the player can see the sequence to follow.**
 - **Drive the iter-16 legend from the same `assets/mystery-tile.png`** so the legend and the board can't
   drift. (Codex provides these PNGs in **pixel-art** style to match the bunny sprite — generated on a
   magenta `#FF00FF` background and chroma-keyed to transparent; see
-  `suggested-assets/asset-image-gen-prompts.md`. Reference them by path so art tweaks don't require code
+  `assets/_src/asset-image-gen-prompts.md`. Reference them by path so art tweaks don't require code
   changes; render with `image-rendering:pixelated` so they stay crisp, not blurred, when scaled.)
 
 ## 5. Random rescue questions every press (new finding)

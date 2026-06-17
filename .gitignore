@@ -53,5 +53,8 @@ src/.build-cache/
 # Debug evidence (videos, screenshots, comparison images) — cross-session communication only
 debug-assets/
 
-# Scratch — never committed
+# Scratch — never committed (series-conventions §6)
 tmp/
+*-tmp/
+eslint-tmp/
+tests/*.tmp.mjs

@@ -18,11 +18,15 @@ const LATEST = path.join(DEPLOY, 'latest');
 const FILES = ['index.html', 'manifest.webmanifest', 'sw.js', 'netlify.toml', '.nojekyll',
   'dict-da-dk.md', 'dict-en-us.md', 'dict-de-de.md'];
 
-function copyDirRecursive(src, dst) {
+// Bunny-series convention (docs/series-conventions.md §3): assets/ is the single runtime tree;
+// assets/_src/ is authoring-only and never shipped. `skipNames` drops matching entries at any
+// depth so a stray nested `_src/` can't leak into a deploy either.
+function copyDirRecursive(src, dst, skipNames) {
   fs.mkdirSync(dst, { recursive: true });
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    if (skipNames && skipNames.has(entry.name)) continue;
     const s = path.join(src, entry.name), d = path.join(dst, entry.name);
-    if (entry.isDirectory()) copyDirRecursive(s, d);
+    if (entry.isDirectory()) copyDirRecursive(s, d, skipNames);
     else fs.copyFileSync(s, d);
   }
 }
@@ -58,10 +62,10 @@ function deploy() {
     else console.warn(`deploy: skip missing ${f}`);
   }
 
-  // ship the entire assets/ directory if present (sprite strip, etc.)
+  // ship the assets/ directory if present (sprite strip, etc.), EXCEPT assets/_src/ (authoring only)
   const assetsSrc = path.join(ROOT, 'assets');
   if (fs.existsSync(assetsSrc) && fs.statSync(assetsSrc).isDirectory()) {
-    copyDirRecursive(assetsSrc, path.join(DEST, 'assets'));
+    copyDirRecursive(assetsSrc, path.join(DEST, 'assets'), new Set(['_src']));
     copied++;
   }
 

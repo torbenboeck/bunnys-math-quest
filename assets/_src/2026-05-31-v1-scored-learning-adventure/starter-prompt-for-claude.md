@@ -6,7 +6,7 @@ Please work in:
 
 Before making any code changes:
 
-1. Read `CLAUDE.md`, `AGENTS.md`, and the files in `suggested-assets/2026-05-31-v1-scored-learning-adventure/`.
+1. Read `CLAUDE.md`, `AGENTS.md`, and the files in `assets/_src/2026-05-31-v1-scored-learning-adventure/`.
 2. Run `git status --short --branch`.
 3. Do not work directly on `main`.
 4. Create or switch to a scoped feature branch before editing. Suggested branch:
@@ -19,9 +19,9 @@ If the worktree is dirty or already on another feature branch, preserve the exis
 
 Start by reading:
 
-- `suggested-assets/2026-05-31-v1-scored-learning-adventure/visual-fix-prompt-for-claude.md`
-- `suggested-assets/2026-05-31-v1-scored-learning-adventure/gameplay-improvement-prompt-for-claude.md`
-- `suggested-assets/2026-05-31-v1-scored-learning-adventure/visual-concepts.html`
+- `assets/_src/2026-05-31-v1-scored-learning-adventure/visual-fix-prompt-for-claude.md`
+- `assets/_src/2026-05-31-v1-scored-learning-adventure/gameplay-improvement-prompt-for-claude.md`
+- `assets/_src/2026-05-31-v1-scored-learning-adventure/visual-concepts.html`
 
 Then propose a short implementation plan. I want one unified Bunny's Math Quest experience, not separate audience modes. The design direction is playful and child-friendly, moving toward calm/cozy puzzle polish. Keep the bunny close to the screenshot reference: small white pixel bunny, pink ears, red scarf/bandana, and the running total badge floating directly above it. The gameplay direction is a separate points score, stronger gamification, quiz/special cells, better onboarding, clearer progression, more variation, stronger learning value, and better feedback/juice.
 

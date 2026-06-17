@@ -14,7 +14,7 @@ One batched PR: **iteration 19** (UI iconography, per `iteration-19-ui-iconograp
 | iter-19 §5 | `gameState.rescueSeed` drawn fresh (runtime `Math.random`) per press + per answered question; `genQuizQuestion*` stay pure; goal/special quizzes keep `level.quizSeed`; test seam `cqTest.setRescueSeed` |
 | iter-19 §6 | Hints toggle → checkbox with static label `tutorial.hintsLabel` (da "Vis hints ved ny rejse" / en "Show hints on a new journey" / de "Hinweise bei neuer Reise zeigen"); `tutorial.hintsOn`/`hintsOff` removed from all three dicts + INLINE_DICTS |
 | iter-19 §7 | `.goalNum` font is cell-relative with `d1/d2/d3` digit-count classes (set in `buildBoard`) |
-| iter-17 | `#splash` (cold load only, in-memory flag, skippable by tap/key, ~1.3 s fade, `prefers-reduced-motion` → static + shorter, `BMQ_SKIP_SPLASH` test seam) + `#menuStudioMark` in the menu footer; assets `bluestar-logo-on-dark-{menu,splash}.png` copied from `suggested-assets/.../web/` and listed in `assets/README.md` |
+| iter-17 | `#splash` (cold load only, in-memory flag, skippable by tap/key, ~1.3 s fade, `prefers-reduced-motion` → static + shorter, `BMQ_SKIP_SPLASH` test seam) + `#menuStudioMark` in the menu footer; assets `bluestar-logo-on-dark-{menu,splash}.png` copied from `assets/_src/.../web/` and listed in `assets/README.md` |
 | T-307 | `resetRunScore()` no longer runs on `startCampaign`/`startEndless`/`startDaily`/`devJump` — only `restartCampaign()` ("FORFRA"/new journey). `sessionScore`+`streak` persist under `bunnys-math-quest-session` (saved in `onWin`/`onLose`/reset, loaded in `loadAll`) |
 
 Notable side decisions (for reviewer attention):
