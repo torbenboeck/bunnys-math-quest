@@ -11,6 +11,6 @@
     "all": "node --test && node e2e-play.mjs && node e2e-mobile.mjs"
   },
   "dependencies": {
-    "playwright-core": "^1.60.0"
+    "playwright-core": "1.60.0"
   }
 }

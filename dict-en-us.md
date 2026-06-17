@@ -50,7 +50,7 @@
 | ui.scoreTotal | Total |
 | ui.newBest | New best! |
 | tutorial.title | How to play |
-| tutorial.move.touch | Tap a cell next to me to move |
+| tutorial.move.touch | Tap or swipe toward a cell next to me to move |
 | tutorial.move.pointer | Click a cell next to me — or use the arrow keys |
 | tutorial.result | Your number sits on the badge above the bunny and follows along as you hop. Step on the yellow tiles to change it. |
 | tutorial.goal | Reach the green tile with the right number — and you win! |
@@ -99,7 +99,7 @@
 | rules.title | Rules & symbols |
 | rules.howToTitle | How to play |
 | rules.how.you | You ARE the number on the badge above the bunny. |
-| rules.how.move | Tap a cell next to the bunny to hop — on a computer you can use the arrow keys. |
+| rules.how.move | Tap or swipe toward a cell next to the bunny to move — on a computer you can use the arrow keys. |
 | rules.how.ops | Hop onto the yellow math tiles to change your number. |
 | rules.how.goal | Reach the green goal tile with the right number — fewer moves earn more stars ★. |
 | rules.credits | A game by Bluestar Games |

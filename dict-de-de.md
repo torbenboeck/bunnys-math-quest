@@ -50,7 +50,7 @@
 | ui.scoreTotal | Gesamt |
 | ui.newBest | Neuer Rekord! |
 | tutorial.title | So spielst du |
-| tutorial.move.touch | Tippe auf ein Feld neben mir, um zu hüpfen |
+| tutorial.move.touch | Tippe oder wische zu einem Feld neben mir, um zu hüpfen |
 | tutorial.move.pointer | Klicke auf ein Feld neben mir — oder nutze die Pfeiltasten |
 | tutorial.result | Deine Zahl steht auf dem Schild über dem Hasen und hüpft mit dir mit. Springe auf die gelben Felder, um sie zu ändern. |
 | tutorial.goal | Erreiche das grüne Feld mit der richtigen Zahl — und du gewinnst! |
@@ -99,7 +99,7 @@
 | rules.title | Regeln & Symbole |
 | rules.howToTitle | So spielst du |
 | rules.how.you | Du BIST die Zahl auf dem Schild über dem Hasen. |
-| rules.how.move | Tippe auf ein Feld neben dem Hasen, um zu hüpfen — am Computer kannst du die Pfeiltasten nutzen. |
+| rules.how.move | Tippe oder wische zu einem Feld neben dem Hasen, um zu hüpfen — am Computer kannst du die Pfeiltasten nutzen. |
 | rules.how.ops | Springe auf die gelben Rechenfelder, um deine Zahl zu ändern. |
 | rules.how.goal | Erreiche das grüne Zielfeld mit der richtigen Zahl — weniger Züge bringen mehr Sterne ★. |
 | rules.credits | Ein Spiel von Bluestar Games |

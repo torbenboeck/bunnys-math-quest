@@ -30,7 +30,11 @@ jobs:
 
       - name: Install Playwright browsers
         working-directory: tests
-        run: npx playwright install --with-deps chromium
+        # Install browsers via the SAME playwright-core the tests import at runtime, so the
+        # browser build revision always matches the driver. `npx playwright install` resolves
+        # the `playwright` CLI separately and can provision a mismatched revision (CI break,
+        # 2026-06-15: "Executable doesn't exist at .../chrome-headless-shell").
+        run: node node_modules/playwright-core/cli.js install --with-deps chromium
 
       - name: Build (includes unit tests via prebuild)
         run: npm run build

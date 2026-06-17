@@ -50,7 +50,7 @@
 | ui.scoreTotal | I alt |
 | ui.newBest | Ny rekord! |
 | tutorial.title | Sådan spiller du |
-| tutorial.move.touch | Tryk på en celle ved siden af mig for at hoppe |
+| tutorial.move.touch | Tryk eller swipe mod et felt ved siden af mig for at hoppe |
 | tutorial.move.pointer | Klik på en celle ved siden af mig — eller brug piletasterne til at hoppe |
 | tutorial.result | Dit tal står på skiltet over kaninen og hopper med dig. Hop på de gule felter for at ændre det. |
 | tutorial.goal | Nå det grønne felt med det rigtige tal — så vinder du! |
@@ -99,7 +99,7 @@
 | rules.title | Regler og symboler |
 | rules.howToTitle | Sådan spiller du |
 | rules.how.you | Du ER tallet på skiltet over kaninen. |
-| rules.how.move | Tryk på et felt ved siden af kaninen for at hoppe — på computer kan du bruge piletasterne. |
+| rules.how.move | Tryk eller swipe mod et felt ved siden af kaninen for at hoppe — på computer kan du bruge piletasterne. |
 | rules.how.ops | Hop på de gule regnefelter for at ændre dit tal. |
 | rules.how.goal | Nå det grønne målfelt med det rigtige tal — færre træk giver flere stjerner ★. |
 | rules.credits | Et spil fra Bluestar Games |
