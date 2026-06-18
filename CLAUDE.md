@@ -32,7 +32,7 @@ via `package.json` → injected as `window.BMQ_VERSION`; each step deploys to `d
 | `dict-en-us.md` | Source of truth: English dictionary. |
 | `dict-de-de.md` | Source of truth: German dictionary. |
 | `tests/` | Node unit tests (`engine.test.mjs`) + Playwright e2e (`e2e-play`, `e2e-mobile`, `e2e-features`, `e2e-serve`). |
-| `.nojekyll`, `netlify.toml` | Static-host config. |
+| `eslint.config.mjs`, `scripts/lint.mjs` | Lint gate (`npm run lint`): determinism ban on the engine region + hygiene on Node modules (T-309, series §7). |
 | `assets/` | Static assets shipped with each deploy (e.g. `bunny-spritesheet.png`, 1536×1024, 7 frames). |
 | `scripts/bump-version.mjs` | Patch-bump `package.json` version. |
 | `scripts/deploy.mjs` | Copy build + assets into `deploy/<version>/`; point `deploy/latest/` at it. |
@@ -68,8 +68,9 @@ node scripts/deploy.mjs        # copy build + assets to deploy/<version>/, updat
 
 If `npm run build` fails, do **not** bump or deploy — fix or revert first. `deploy.mjs` is
 idempotent (re-running for the same version overwrites cleanly) and copies `index.html`,
-`manifest.webmanifest`, `sw.js`, the dict `.md` files, `netlify.toml`, `.nojekyll`, the whole
-`assets/` dir, and a `version.txt`.
+`manifest.webmanifest`, `sw.js`, the dict `.md` files, `privacy.html`, `terms.html`, the whole
+`assets/` dir (minus `assets/_src/`), `.well-known/`, and a `version.txt`. (Host is Cloudflare
+Pages, which serves the repo root; no `netlify.toml` / `.nojekyll` — T-309.)
 
 ### PR workflow — mainline is `main`
 

@@ -1474,7 +1474,7 @@ function bfsPath(L){
     cqTest.loadLevel({ gridSize:3, startValue:2, target:5, maxMoves:6, quizSeed:9, layout:[['S','+3','G'],['.','.','.'],['.','.','.']] });
     cqTest.move('R'); cqTest.move('R');                      // goal entry opens the quiz
     cqTest.quizPickCorrect();
-    await new Promise(r=>setTimeout(r, 400));                // completeQuiz flash
+    await new Promise(resolve=>{ setTimeout(resolve, 400); });   // completeQuiz flash
     return cqTest.sessionScore();
   });
   ok(score1>0, `winning banks run points (${score1})`);

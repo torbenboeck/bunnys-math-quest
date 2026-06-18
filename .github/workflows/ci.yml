@@ -8,7 +8,7 @@ on:
 
 jobs:
   build-and-test:
-    name: Build, unit tests, e2e
+    name: Lint, build, unit tests, e2e
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -16,10 +16,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Node 22 to match .nvmrc (was 20 — that drift is what T-309 / series §7 removes).
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Install root deps
         run: npm ci || npm install
@@ -28,13 +29,9 @@ jobs:
         working-directory: tests
         run: npm ci || npm install
 
-      - name: Install Playwright browsers
-        working-directory: tests
-        # Install browsers via the SAME playwright-core the tests import at runtime, so the
-        # browser build revision always matches the driver. `npx playwright install` resolves
-        # the `playwright` CLI separately and can provision a mismatched revision (CI break,
-        # 2026-06-15: "Executable doesn't exist at .../chrome-headless-shell").
-        run: node node_modules/playwright-core/cli.js install --with-deps chromium
+      # §7 lint gate — BEFORE the build: determinism ban on the engine region + Node-module hygiene.
+      - name: Lint
+        run: npm run lint
 
       - name: Build (includes unit tests via prebuild)
         run: npm run build
@@ -42,6 +39,14 @@ jobs:
       - name: Verify index.html exists
         run: |
           test -f index.html && echo "index.html present" || (echo "Missing index.html" && exit 1)
+
+      - name: Install Playwright browsers
+        working-directory: tests
+        # Install browsers via the SAME playwright-core the tests import at runtime, so the
+        # browser build revision always matches the driver. `npx playwright install` resolves
+        # the `playwright` CLI separately and can provision a mismatched revision (CI break,
+        # 2026-06-15: "Executable doesn't exist at .../chrome-headless-shell").
+        run: node node_modules/playwright-core/cli.js install --with-deps chromium
 
       - name: E2E — features
         working-directory: tests

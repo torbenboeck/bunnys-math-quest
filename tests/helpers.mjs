@@ -18,6 +18,15 @@ export function extractEngine(){
   return new Function(html.slice(s,e) +
     '\nreturn {INLINE_DICTS,solveLevel,solvePath,countGeoRoutes,bandTargets,routeProfile,bandMisses,genLevel,genFromDSeed,difficultyParams,detSeed,generateCore,makeRng,CAMPAIGN_LEN,campaignD,campaignParams,campaignSeed,genCampaignLevel,endlessParams,genEndlessLevel,dailyParams,dateSeed,genDailyLevel,isLevelUnlocked,scoreLevel,genQuizQuestion,genQuizQuestionAvoiding,quizOperandSpace,buildQuizQuestion,quizAnswer,quizCategory,quizDifficulty,placeSpecials,explainEquation,nextDaily,prevUtcDay,isValidDay,sanitizeDaily,sanitizeHighscores,fallbackLevel};')();
 }
+// Raw engine-region source (between the @@ENGINE@@ anchors) — for the lint determinism check
+// (scripts/lint.mjs extracts it to eslint-tmp/ where eslint.config.mjs bans wall-clock/PRNG there).
+export function engineSource(){
+  const html = fs.readFileSync(SRC_PATH, 'utf8');
+  const s = html.indexOf('// @@ENGINE_START@@');
+  const e = html.indexOf('// @@ENGINE_END@@');
+  if(s < 0 || e < 0) throw new Error('engineSource: engine anchors not found in src/index.src.html');
+  return html.slice(s, e);
+}
 export const isOp = t => /^[+\-*/]\d+$/.test(t);
 
 // teleport relocation map from L.specials (both endpoints jump to the other), shared by bfs/replay.

@@ -8,7 +8,7 @@ import { chromium } from 'playwright-core';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const KEY = { U:'ArrowUp', D:'ArrowDown', L:'ArrowLeft', R:'ArrowRight' };
-const TYPES = { '.html':'text/html; charset=utf-8', '.nojekyll':'text/plain', '.png':'image/png', '.md':'text/markdown; charset=utf-8',
+const TYPES = { '.html':'text/html; charset=utf-8', '.png':'image/png', '.md':'text/markdown; charset=utf-8',
   '.webmanifest':'application/manifest+json', '.js':'text/javascript; charset=utf-8' };
 
 function bfsPath(L){
@@ -42,7 +42,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(fp).pipe(res);
 });
 
-await new Promise(r => server.listen(0, '127.0.0.1', r));
+await new Promise(resolve => { server.listen(0, '127.0.0.1', resolve); });
 const port = server.address().port;
 const base = `http://127.0.0.1:${port}`;
 
@@ -99,7 +99,7 @@ const swCache = await p.evaluate(async ()=>{
     const keys = await caches.keys();
     const k = keys.find(k=>k.startsWith('bmq-'));
     if(k && await (await caches.open(k)).match('index.html')) return k;
-    await new Promise(r=>setTimeout(r,100));
+    await new Promise(resolve=>{ setTimeout(resolve,100); });
   }
   return 'precache-never-filled';
 });

@@ -5,7 +5,7 @@ import { extractEngine, bfsPath, replay, strandedOps } from './helpers.mjs';
 
 const E = extractEngine();
 const {
-  INLINE_DICTS, solveLevel, solvePath, countGeoRoutes, bandTargets, routeProfile, bandMisses, fallbackLevel, genLevel, genFromDSeed, difficultyParams,
+  INLINE_DICTS, solveLevel, countGeoRoutes, bandTargets, routeProfile, bandMisses, fallbackLevel, genLevel, difficultyParams,
   CAMPAIGN_LEN, campaignD, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams,
   genDailyLevel, isLevelUnlocked, scoreLevel, genQuizQuestion, genQuizQuestionAvoiding, quizAnswer,
   quizCategory, quizDifficulty, explainEquation, nextDaily, prevUtcDay, isValidDay, sanitizeDaily,
@@ -730,7 +730,7 @@ test('prevUtcDay — exact UTC predecessor across boundaries', () => {
 test('sanitizeHighscores — keeps valid entries, drops corrupt/out-of-range ones', () => {
   const out = sanitizeHighscores({
     c1: { score: 1500, stars: 3 },        // valid
-    c2: { score: 1e309, stars: 1e309 },   // Infinity → drop
+    c2: { score: Infinity, stars: Infinity },   // Infinity → drop
     c3: { score: -5, stars: 2 },          // negative score → drop
     c4: { score: 200, stars: 7 },         // stars out of range → drop
     c5: { score: 2e9, stars: 2 },         // score beyond ceiling → drop
@@ -742,7 +742,7 @@ test('sanitizeHighscores — keeps valid entries, drops corrupt/out-of-range one
   for(const k of ['c2','c3','c4','c5','c6','c7']) assert.equal(out[k], undefined, `${k} dropped`);
 });
 test('sanitizeHighscores — a corrupt best is DROPPED so a real win can replace it (not pinned at ceiling)', () => {
-  const out = sanitizeHighscores({ c1: { score: 1e309, stars: 1e309 } });
+  const out = sanitizeHighscores({ c1: { score: Infinity, stars: Infinity } });
   assert.equal(out.c1, undefined, 'corrupt entry removed (no unbeatable ceiling best)');
   // recordBest logic: isBest = !prev || total > prev.score || stars > prev.stars. With the entry gone,
   // prev is undefined → a normal modest win registers as a new best (replaceability restored).

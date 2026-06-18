@@ -1,22 +1,24 @@
 # Deployment & app-store guide — Bunny's Math Quest
 
-A step-by-step from "built game" → live PWA on `bunnys-math-quest.tbjensen.dk` (simply.com) → Google Play → iOS App
-Store.
+A step-by-step from "built game" → live PWA on `bunnys-math-quest.tbjensen.dk` (Cloudflare Pages) → Google
+Play → iOS App Store.
 
 > **Reality check first.** The stores do **not** host your web app.
-> - **simply.com** hosts the **web/PWA** (and is the foundation the **Google Play** TWA loads from).
+> - **Cloudflare Pages** hosts the **web/PWA** (git-connected to this repo, production branch `main`; it's
+>   the foundation the **Google Play** TWA loads from). **simply.com = the domain's DNS + email only**
+>   (a CNAME points the subdomain at Cloudflare); it does **not** host files.
 > - **Google Play** = wrap the hosted PWA as a **TWA** (Android `.aab`). Needs a Play Console account
 >   ($25 one-time) + the hosted site.
 > - **iOS App Store** = wrap with **Capacitor** (a native shell that **bundles** the web files). Needs a
->   **Mac with Xcode** + an **Apple Developer account ($99/yr)**. **simply.com alone does NOT get you on
->   the App Store.**
+>   **Mac with Xcode** + an **Apple Developer account ($99/yr)**. **Hosting the PWA alone does NOT get you
+>   on the App Store.**
 > - It's a **paid app, no ads, no IAP** (Torben's choice) → simplest kids-compliance, but you still need a
 >   privacy policy, age rating, and a support URL.
 
 ---
 
 ## Part 0 — Prerequisites
-- [ ] Domain `tbjensen.dk` on simply.com (you have this).
+- [ ] Domain `tbjensen.dk` on simply.com — **DNS + email only** (hosting is Cloudflare Pages). You have this.
 - [ ] The game built with PWA support (after iter-18: `index.html` + `manifest.webmanifest` + `sw.js` +
       `assets/` + app icons).
 - [ ] App icons generated (the bunny set: 192/512/512-maskable/180 + 1024).
@@ -26,29 +28,30 @@ Store.
 
 ---
 
-## Part 1 — Host the PWA on `bunnys-math-quest.tbjensen.dk` (simply.com)
+## Part 1 — Host the PWA on `bunnys-math-quest.tbjensen.dk` (Cloudflare Pages)
 
-1. **Create the subdomain.** simply.com control panel → your `tbjensen.dk` → **Subdomains** → add
-   `bunny` → point it at a webspace folder (e.g. `/bunny`). (A subdomain, not a subpath, keeps the PWA
-   scope and the TWA `assetlinks` clean.)
-2. **Enable HTTPS.** simply.com → SSL/Let's Encrypt → issue a free certificate for `bunnys-math-quest.tbjensen.dk`.
-   HTTPS is **mandatory** for a service worker / installable PWA.
-3. **Build locally.** In the repo: `npm run build` → produces `index.html`, `manifest.webmanifest`,
-   `sw.js`, and copies `assets/` (per iter-18). Confirm `deploy/latest/` (or the built root) has them.
-4. **Upload the files** to the subdomain's web root via simply.com **File Manager** or **SFTP/FTP**:
-   - `index.html`, `manifest.webmanifest`, `sw.js`
-   - `assets/` (the whole folder, incl. icons + logo + mystery tiles + music)
-   - `.well-known/assetlinks.json` (placeholder now; real SHA-256 added in Part 2)
+Hosting is **Cloudflare Pages**, git-connected to this repo — **auto-deploys on every merge to `main`**,
+free HTTPS, no manual upload. This is already set up and live; the steps below are the one-time wiring +
+how to verify. (The repo commits the built `index.html` + PWA sidecars, so there is no Cloudflare build
+step — it serves the repo root as-is.)
+
+1. **Connect the repo.** Cloudflare dashboard → **Workers & Pages → Create → Pages → Connect to Git** →
+   pick this repo. **Production branch = `main`. Build command = empty. Build output directory = `/`**
+   (repo root — the committed `index.html`, `manifest.webmanifest`, `sw.js`, `assets/`, `privacy.html`,
+   `terms.html`, `.well-known/`). Cloudflare serves HTTPS on a `*.pages.dev` URL automatically.
+2. **Custom subdomain (DNS at simply.com, hosting at Cloudflare).** simply.com control panel → `tbjensen.dk`
+   → **DNS** → add a **CNAME** `bunnys-math-quest` → `<project>.pages.dev` ("My DNS provider", not a DNS
+   transfer). In Cloudflare Pages → the project → **Custom domains** → add `bunnys-math-quest.tbjensen.dk`;
+   Cloudflare issues the cert. HTTPS is **mandatory** for a service worker / installable PWA.
+3. **Deploy = merge.** `git push` / merge to `main` → Cloudflare builds and publishes automatically. To
+   confirm what will be served, `npm run build` locally and check the repo-root `index.html` + sidecars.
+4. **Custom headers (only if ever needed).** Add a Cloudflare **`_headers`** file at the repo root —
+   **never `netlify.toml`** (Cloudflare ignores it). None is needed today.
 5. **Verify:** open `https://bunnys-math-quest.tbjensen.dk` →
    - game loads and plays;
    - DevTools → Application → Manifest valid, Service Worker registered;
    - run **Lighthouse → PWA**: "Installable" ✓;
    - turn off network → reload → still works (offline).
-
-> **Manual vs auto-deploy:** simply.com is a **manual upload** each release. If you'd rather **auto-deploy
-> on every merge to `main`**, instead point `bunnys-math-quest.tbjensen.dk` (CNAME) at **Cloudflare Pages** or
-> **Netlify** (free, builds from the GitHub repo, free HTTPS). Same end result, less manual work. Either is
-> fine; simply.com keeps everything under one provider.
 
 ---
 
@@ -73,7 +76,8 @@ Store.
       "target": { "namespace": "android_app", "package_name": "dk.tbjensen.bunny.mathquest",
                   "sha256_cert_fingerprints": ["<YOUR_SHA256>"] } }]
    ```
-   Re-upload it; verify `https://bunnys-math-quest.tbjensen.dk/.well-known/assetlinks.json` is reachable.
+   Commit it and merge to `main` (Cloudflare auto-deploys); verify
+   `https://bunnys-math-quest.tbjensen.dk/.well-known/assetlinks.json` is reachable.
 5. **Localized app name.** Localize the **launcher label** in the generated Android project:
    `res/values/strings.xml` (en "Bunny's Math Quest"), `res/values-da/strings.xml` ("Bunnys Matematik
    Eventyr"), `res/values-de/strings.xml` ("Bunnys Mathe-Abenteuer"). (Names from `docs/store-metadata.md`.)
@@ -136,9 +140,9 @@ Store.
 ---
 
 ## Part 5 — Shipping an update later
-1. Make the change → merge → `/deploy patch` (new version).
-2. **Web/PWA:** re-upload the built files to simply.com (or auto-deploy if on Pages/Netlify). The service
-   worker's versioned cache rolls users onto the new build on next load.
+1. Make the change → `/deploy patch` (new version) → merge to `main`.
+2. **Web/PWA:** nothing to upload — **Cloudflare Pages auto-deploys the merge to `main`**. The service
+   worker's versioned cache (`bmq-<version>`) rolls users onto the new build on next load.
 3. **Google Play:** `bubblewrap update` → `bubblewrap build` → upload the new `.aab`.
 4. **iOS:** `npm run build && npx cap copy ios` → bump build number in Xcode → Archive → upload.
 5. Keep the same signing keys/certs (store them safely, off-repo) — losing them blocks updates.
@@ -146,8 +150,9 @@ Store.
 ---
 
 ## Quick sequence (TL;DR)
-1. Stand up `bunnys-math-quest.tbjensen.dk` + HTTPS on simply.com.
-2. Land iter-18 (PWA) + the bunny icons; build; upload → verify installable + offline.
+1. Stand up `bunnys-math-quest.tbjensen.dk` on **Cloudflare Pages** (production branch `main`, free HTTPS);
+   simply.com holds only the DNS CNAME.
+2. Land iter-18 (PWA) + the bunny icons; build; merge → Cloudflare auto-deploys → verify installable + offline.
 3. Add the privacy page + support email; finish the legal/parental gate (T-306).
 4. Google Play: Bubblewrap → `.aab` → assetlinks → Play Console listing → submit (paid).
 5. iOS (on a Mac): Capacitor → Xcode signing + icon + splash → Archive → App Store Connect → submit (paid).

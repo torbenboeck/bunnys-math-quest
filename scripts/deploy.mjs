@@ -14,8 +14,9 @@ const DEPLOY = path.join(ROOT, 'deploy');
 const DEST = path.join(DEPLOY, VERSION);
 const LATEST = path.join(DEPLOY, 'latest');
 
-// Files copied verbatim into every version folder.
-const FILES = ['index.html', 'manifest.webmanifest', 'sw.js', 'netlify.toml', '.nojekyll',
+// Files copied verbatim into every version folder. Host is Cloudflare Pages (serves the repo root);
+// no netlify.toml / .nojekyll — those were dead GitHub-Pages/Netlify config (T-309, series §7).
+const FILES = ['index.html', 'manifest.webmanifest', 'sw.js',
   'dict-da-dk.md', 'dict-en-us.md', 'dict-de-de.md',
   'privacy.html', 'terms.html'];   // T-306: public legal pages served at the deploy root
 

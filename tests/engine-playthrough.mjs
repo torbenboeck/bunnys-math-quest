@@ -17,7 +17,7 @@
 import { extractEngine, bfsPath, replay, strandedOps } from './helpers.mjs';
 
 const E = extractEngine();
-const { solveLevel, solvePath, countGeoRoutes, bandTargets, routeProfile, bandMisses, CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams, genQuizQuestion, quizCategory, quizDifficulty, quizAnswer } = E;
+const { solveLevel, countGeoRoutes, bandTargets, routeProfile, bandMisses, CAMPAIGN_LEN, genCampaignLevel, campaignParams, genEndlessLevel, endlessParams, genQuizQuestion, quizCategory, quizDifficulty, quizAnswer } = E;
 
 // iter-15 difficulty proxy = engine routeProfile (the SAME profile the hard-band gates read) + the two
 // budget-relative fields the summary wants. Single source of truth → the proxy can't drift from the gate.

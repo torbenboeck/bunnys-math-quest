@@ -4,6 +4,7 @@
   "description": "Bunny's Math Quest — a calm grid-number puzzle. Single self-contained HTML file, built + obfuscated for static hosting.",
   "private": true,
   "scripts": {
+    "lint": "node scripts/lint.mjs",
     "build": "node build.mjs",
     "test": "cd tests && node --test && node engine-playthrough.mjs",
     "test:playthrough": "cd tests && node engine-playthrough.mjs",
@@ -11,6 +12,10 @@
     "prebuild": "npm test"
   },
   "devDependencies": {
+    "@eslint/js": "8.57.1",
+    "eslint": "8.57.1",
+    "eslint-plugin-promise": "6.6.0",
+    "globals": "13.24.0",
     "javascript-obfuscator": "^4.1.1",
     "terser": "^5.31.0"
   }

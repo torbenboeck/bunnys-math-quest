@@ -230,7 +230,7 @@ for(const ph of phones){
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(fp)] || 'application/octet-stream' });
     fs.createReadStream(fp).pipe(res);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await new Promise(resolve => { server.listen(0, '127.0.0.1', resolve); });
   const httpURL = `http://127.0.0.1:${server.address().port}/index.html`;
   const ctx = await b.newContext({ viewport:{ width:320, height:568 }, deviceScaleFactor:2 });
   const p = await ctx.newPage();
