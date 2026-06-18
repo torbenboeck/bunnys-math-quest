@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Static, self-contained privacy policy served at the deploy root
-     (https://bunnys-math-quest.tbjensen.dk/privacy.html) — the public privacy-policy URL
+     (https://bunnys-math-quest.tbjensen.dk/privacy) — the public privacy-policy URL
      stores require. da/en/de switcher; defaults to the saved game locale, then the browser.
      DRAFT copy for Torben's review — not final legal advice. T-306 / iteration 21. -->
 <html lang="en">
@@ -42,7 +42,7 @@
   </header>
   <p class="muted" id="updated"></p>
   <div class="card"><div id="body"></div></div>
-  <a class="back" id="backLink" href="index.html"></a>
+  <p class="back"><a id="backLink" href="index.html"></a> &nbsp;·&nbsp; <a id="crossLink" href="https://bunnys-math-quest.tbjensen.dk/terms"></a></p>
 </div>
 <script>
 "use strict";
@@ -53,6 +53,7 @@ var DOC = {
     title: "Privatlivspolitik",
     updated: "Gælder fra " + EFFECTIVE,
     back: "← Tilbage til spillet",
+    cross: "Vilkår for brug →",
     html:
       "<p><strong>Bunny's Math Quest</strong> er et matematikspil for børn. Vi tager privatliv alvorligt — især for børn — og holder det enkelt: <strong>spillet indsamler ingen personlige oplysninger.</strong></p>" +
       "<h2>Hvem er dataansvarlig?</h2>" +
@@ -72,6 +73,7 @@ var DOC = {
     title: "Privacy Policy",
     updated: "Effective " + EFFECTIVE,
     back: "← Back to the game",
+    cross: "Terms of Use →",
     html:
       "<p><strong>Bunny's Math Quest</strong> is a math game for children. We take privacy seriously — especially for children — and keep it simple: <strong>the game collects no personal data.</strong></p>" +
       "<h2>Who is the data controller?</h2>" +
@@ -91,6 +93,7 @@ var DOC = {
     title: "Datenschutzerklärung",
     updated: "Gültig ab " + EFFECTIVE,
     back: "← Zurück zum Spiel",
+    cross: "Nutzungsbedingungen →",
     html:
       "<p><strong>Bunny's Math Quest</strong> ist ein Mathe-Spiel für Kinder. Wir nehmen Datenschutz ernst — besonders bei Kindern — und halten es einfach: <strong>Das Spiel erhebt keine personenbezogenen Daten.</strong></p>" +
       "<h2>Wer ist verantwortlich?</h2>" +
@@ -122,6 +125,7 @@ function render(loc){
   document.getElementById("updated").textContent = d.updated;
   document.getElementById("body").innerHTML = d.html;
   document.getElementById("backLink").textContent = d.back;
+  document.getElementById("crossLink").textContent = d.cross;
   var btns = document.querySelectorAll("#langbar button");
   for(var i=0;i<btns.length;i++){ btns[i].classList.toggle("active", btns[i].getAttribute("data-loc") === loc); }
 }

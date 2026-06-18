@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Static, self-contained terms of use served at the deploy root
-     (https://bunnys-math-quest.tbjensen.dk/terms.html). da/en/de switcher; defaults to the saved
+     (https://bunnys-math-quest.tbjensen.dk/terms). da/en/de switcher; defaults to the saved
      game locale, then the browser. DRAFT copy for Torben's review — not final legal advice. T-306. -->
 <html lang="en">
 <head>
@@ -40,7 +40,7 @@
   </header>
   <p class="muted" id="updated"></p>
   <div class="card"><div id="body"></div></div>
-  <a class="back" id="backLink" href="index.html"></a>
+  <p class="back"><a id="backLink" href="index.html"></a> &nbsp;·&nbsp; <a id="crossLink" href="https://bunnys-math-quest.tbjensen.dk/privacy"></a></p>
 </div>
 <script>
 "use strict";
@@ -50,6 +50,7 @@ var DOC = {
     title: "Vilkår for brug",
     updated: "Gælder fra " + EFFECTIVE,
     back: "← Tilbage til spillet",
+    cross: "Privatlivspolitik →",
     html:
       "<h2>Ejerskab</h2>" +
       "<p><strong>Bunny's Math Quest</strong> og alt indhold (kode, grafik, lyd, tekst) ejes af Bluestar I/S (CVR 44435179), Danmark. Du må bruge spillet til personlig, ikke-kommerciel underholdning og læring.</p>" +
@@ -64,6 +65,7 @@ var DOC = {
     title: "Terms of Use",
     updated: "Effective " + EFFECTIVE,
     back: "← Back to the game",
+    cross: "Privacy Policy →",
     html:
       "<h2>Ownership</h2>" +
       "<p><strong>Bunny's Math Quest</strong> and all of its content (code, graphics, audio, text) are owned by Bluestar I/S (CVR 44435179), Denmark. You may use the game for personal, non-commercial entertainment and learning.</p>" +
@@ -78,6 +80,7 @@ var DOC = {
     title: "Nutzungsbedingungen",
     updated: "Gültig ab " + EFFECTIVE,
     back: "← Zurück zum Spiel",
+    cross: "Datenschutz →",
     html:
       "<h2>Eigentum</h2>" +
       "<p><strong>Bunny's Math Quest</strong> und alle Inhalte (Code, Grafik, Audio, Text) sind Eigentum von Bluestar I/S (CVR 44435179), Dänemark. Du darfst das Spiel zur persönlichen, nicht-kommerziellen Unterhaltung und zum Lernen nutzen.</p>" +
@@ -104,6 +107,7 @@ function render(loc){
   document.getElementById("updated").textContent = d.updated;
   document.getElementById("body").innerHTML = d.html;
   document.getElementById("backLink").textContent = d.back;
+  document.getElementById("crossLink").textContent = d.cross;
   var btns = document.querySelectorAll("#langbar button");
   for(var i=0;i<btns.length;i++){ btns[i].classList.toggle("active", btns[i].getAttribute("data-loc") === loc); }
 }

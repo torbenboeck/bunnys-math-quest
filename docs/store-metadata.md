@@ -32,8 +32,8 @@ store consoles (App Store Connect / Play Console) and the native wrappers refere
 | **Program** | **Designed for Families** (children's app; target age set via the Families questionnaire) |
 | **Developer account** | **Organization account — Bluestar Games** (Bluestar I/S, CVR 44435179). Needs D-U-N-S before the account is created. |
 | **Support email** | `support@tbjensen.dk` |
-| **Privacy policy URL** | `https://bunnys-math-quest.tbjensen.dk/privacy.html` |
-| **Terms URL** | `https://bunnys-math-quest.tbjensen.dk/terms.html` |
+| **Privacy policy URL** | `https://bunnys-math-quest.tbjensen.dk/privacy` |
+| **Terms URL** | `https://bunnys-math-quest.tbjensen.dk/terms` |
 | **Data safety** | **No data collected, no data shared.** (Local-only `localStorage`; no ads/IAP/tracking — see privacy.html.) |
 | **Age rating** | IARC questionnaire → "Everyone"; no ads, no IAP, no user-generated content, no data collection. |
 

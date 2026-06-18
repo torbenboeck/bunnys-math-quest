@@ -65,9 +65,11 @@ function buildManifest() {
 
 // Build-time precache list (app shell): generated here so it can't drift from what's shipped.
 function precacheList() {
-  // privacy/terms are reachable from the in-app (parental-gated) legal links; precache them so they
-  // resolve offline instead of the navigation falling back to the app shell ('./' = index.html).
-  const files = ['./', 'index.html', 'manifest.webmanifest', 'privacy.html', 'terms.html'];
+  // NB: do NOT precache privacy.html/terms.html. Cloudflare Pages serves clean URLs — /privacy.html
+  // 308-redirects to /privacy — and cache.addAll() rejects a redirected response, which would fail the
+  // whole SW install. The legal pages are online documents (opened via the canonical absolute URL behind
+  // the parental gate), so they don't need to be in the offline app-shell precache.
+  const files = ['./', 'index.html', 'manifest.webmanifest'];
   const assetsDir = path.join(__dirname, 'assets');
   const walk = (dir, rel) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

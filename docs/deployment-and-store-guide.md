@@ -80,7 +80,7 @@ Store.
 6. **Play Console listing:** upload the `.aab`; add languages **en/da/de** and give each its **localized
    title** (from `docs/store-metadata.md`) + descriptions, the **512 icon**, phone **screenshots**, a
    **1024×500 feature graphic**, **content rating (IARC)** questionnaire, **privacy policy URL**
-   (`https://bunnys-math-quest.tbjensen.dk/privacy.html`), **Designed for Families** if targeting kids, set the app
+   (`https://bunnys-math-quest.tbjensen.dk/privacy`), **Designed for Families** if targeting kids, set the app
    **Paid** with your price (~19–29 DKK), and submit for review.
 
 ---

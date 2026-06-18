@@ -34,7 +34,7 @@ An Organization account requires a **D-U-N-S number** (free, but issuance can ta
    after the D-U-N-S is issued.
 
 ## Phase 2 — Prep the app artifacts (parallel — Claude Code does most)
-- [ ] **Privacy policy live** at `https://bunnys-math-quest.tbjensen.dk/privacy.html` (T-306 — in progress).
+- [ ] **Privacy policy live** at `https://bunnys-math-quest.tbjensen.dk/privacy` (T-306 — in progress).
 - [ ] **TWA `.aab`** via Bubblewrap, package id **`dk.tbjensen.bunny.mathquest`**, built with **Play App
       Signing** (see Phase 4). Build it on your machine or CI (not the ephemeral sandbox); keep the
       **upload keystore** backed up off the repo.
@@ -54,7 +54,7 @@ An Organization account requires a **D-U-N-S number** (free, but issuance can ta
 4. **Content rating:** complete the **IARC** questionnaire (educational kids' game, no violence) → submit.
 5. **Data safety:** declare **no data collected, no data shared** (local-only `localStorage`).
 6. **App content / Target audience:** target age = children; **ads = No**; privacy policy URL =
-   `https://bunnys-math-quest.tbjensen.dk/privacy.html`.
+   `https://bunnys-math-quest.tbjensen.dk/privacy`.
 7. **Designed for Families:** opt in, complete the Families questionnaire (no third-party ads/analytics —
    you have none).
 

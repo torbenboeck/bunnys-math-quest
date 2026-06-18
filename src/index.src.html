@@ -3347,8 +3347,10 @@ elGateOk.addEventListener("click", submitGate);
 elGateCancel.addEventListener("click", closeParentalGate);
 elGateInput.addEventListener("keydown", (e) => { if(e.key === "Enter") submitGate(); });
 elGateBack.addEventListener("click", (e) => { if(e.target === elGateBack) closeParentalGate(); });
-elLegalPrivacy.addEventListener("click", () => openParentalGate(() => openExternal("privacy.html")));
-elLegalTerms.addEventListener("click", () => openParentalGate(() => openExternal("terms.html")));
+// Canonical extensionless URLs (Cloudflare serves /privacy from privacy.html; /privacy.html 308-redirects
+// to it). Absolute so the link resolves the same from the hosted PWA, the TWA, and a file:// double-click.
+elLegalPrivacy.addEventListener("click", () => openParentalGate(() => openExternal("https://bunnys-math-quest.tbjensen.dk/privacy")));
+elLegalTerms.addEventListener("click", () => openParentalGate(() => openExternal("https://bunnys-math-quest.tbjensen.dk/terms")));
 
 /* ---- T-301 (iter 16): rules & legend overlay — the anytime reference hub ---- */
 const elRulesBack = document.getElementById("rulesBack");

@@ -1594,13 +1594,13 @@ function bfsPath(L){
   // the correct current year passes → privacy opens
   const closed = await p.evaluate(()=>cqTest.gateSubmit(cqTest.gateAnswer()));
   ok(closed===false, 'the current year passes the gate (gate closes)');
-  ok(await p.evaluate(()=>cqTest.lastExternal())==='privacy.html', 'passing the gate opens privacy.html');
+  ok(await p.evaluate(()=>cqTest.lastExternal())==='https://bunnys-math-quest.tbjensen.dk/privacy', 'passing the gate opens the canonical /privacy URL');
 
   // terms goes through the same gate
   await p.evaluate(()=>cqTest.clickLegal('terms'));
   ok(await p.evaluate(()=>cqTest.gateVisible())===true, 'parental gate also guards the terms link');
   await p.evaluate(()=>cqTest.gateSubmit(cqTest.gateAnswer()));
-  ok(await p.evaluate(()=>cqTest.lastExternal())==='terms.html', 'passing the gate opens terms.html');
+  ok(await p.evaluate(()=>cqTest.lastExternal())==='https://bunnys-math-quest.tbjensen.dk/terms', 'passing the gate opens the canonical /terms URL');
   ok(errs.length===0, `no page errors: ${errs.join('; ')}`);
   await ctx.close();
 
@@ -1614,6 +1614,10 @@ function bfsPath(L){
     ok(en.title.length>0 && /Bluestar|44435179/.test(en.body), `${page} renders (en) with the entity/CVR`);
     const de = await p2.evaluate(()=>{ document.querySelector('#langbar button[data-loc="de-DE"]').click(); return document.getElementById('pageTitle').textContent; });
     ok(de.length>0 && de!==en.title, `${page} language switch works (en "${en.title}" → de "${de}")`);
+    // cross-link points to the OTHER page's canonical extensionless URL and is labelled
+    const other = page==='privacy.html' ? 'terms' : 'privacy';
+    const cross = await p2.evaluate(()=>({ href:document.getElementById('crossLink').getAttribute('href'), text:document.getElementById('crossLink').textContent }));
+    ok(cross.href===`https://bunnys-math-quest.tbjensen.dk/${other}` && cross.text.length>0, `${page} cross-links to canonical /${other} ("${cross.text}")`);
     ok(e2.length===0, `${page}: no page errors: ${e2.join('; ')}`);
     await ctx2.close();
   }
