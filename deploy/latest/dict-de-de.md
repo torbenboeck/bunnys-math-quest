@@ -104,6 +104,12 @@
 | rules.how.goal | Erreiche das grüne Zielfeld mit der richtigen Zahl — weniger Züge bringen mehr Sterne ★. |
 | rules.credits | Ein Spiel von Bluestar Games |
 | rules.startupToggle | Regeln beim Start zeigen |
+| gate.title | Frag einen Erwachsenen |
+| gate.prompt | Gib das aktuelle Jahr (4 Ziffern) ein, um fortzufahren |
+| gate.wrong | Nicht ganz — frag einen Erwachsenen um Hilfe. |
+| gate.cancel | Zurück |
+| legal.privacy | Datenschutz |
+| legal.terms | Nutzung |
 | legend.title | Symbole |
 | legend.bunny.label | Der Hase und das Schild |
 | legend.bunny.desc | Das bist du! Die Zahl auf dem Schild ist gerade deine Zahl. |

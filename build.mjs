@@ -65,7 +65,9 @@ function buildManifest() {
 
 // Build-time precache list (app shell): generated here so it can't drift from what's shipped.
 function precacheList() {
-  const files = ['./', 'index.html', 'manifest.webmanifest'];
+  // privacy/terms are reachable from the in-app (parental-gated) legal links; precache them so they
+  // resolve offline instead of the navigation falling back to the app shell ('./' = index.html).
+  const files = ['./', 'index.html', 'manifest.webmanifest', 'privacy.html', 'terms.html'];
   const assetsDir = path.join(__dirname, 'assets');
   const walk = (dir, rel) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

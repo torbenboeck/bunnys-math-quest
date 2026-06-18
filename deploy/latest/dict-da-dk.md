@@ -104,6 +104,12 @@
 | rules.how.goal | Nå det grønne målfelt med det rigtige tal — færre træk giver flere stjerner ★. |
 | rules.credits | Et spil fra Bluestar Games |
 | rules.startupToggle | Vis regler ved opstart |
+| gate.title | Spørg en voksen |
+| gate.prompt | Skriv det nuværende årstal (4 cifre) for at fortsætte |
+| gate.wrong | Ikke helt — spørg en voksen om hjælp. |
+| gate.cancel | Tilbage |
+| legal.privacy | Privatliv |
+| legal.terms | Vilkår |
 | legend.title | Symboler |
 | legend.bunny.label | Kaninen og skiltet |
 | legend.bunny.desc | Det er dig! Tallet på skiltet er dit tal lige nu. |

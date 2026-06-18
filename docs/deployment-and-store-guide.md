@@ -1,6 +1,6 @@
 # Deployment & app-store guide — Bunny's Math Quest
 
-A step-by-step from "built game" → live PWA on `bunny.tbjensen.dk` (simply.com) → Google Play → iOS App
+A step-by-step from "built game" → live PWA on `bunnys-math-quest.tbjensen.dk` (simply.com) → Google Play → iOS App
 Store.
 
 > **Reality check first.** The stores do **not** host your web app.
@@ -26,12 +26,12 @@ Store.
 
 ---
 
-## Part 1 — Host the PWA on `bunny.tbjensen.dk` (simply.com)
+## Part 1 — Host the PWA on `bunnys-math-quest.tbjensen.dk` (simply.com)
 
 1. **Create the subdomain.** simply.com control panel → your `tbjensen.dk` → **Subdomains** → add
    `bunny` → point it at a webspace folder (e.g. `/bunny`). (A subdomain, not a subpath, keeps the PWA
    scope and the TWA `assetlinks` clean.)
-2. **Enable HTTPS.** simply.com → SSL/Let's Encrypt → issue a free certificate for `bunny.tbjensen.dk`.
+2. **Enable HTTPS.** simply.com → SSL/Let's Encrypt → issue a free certificate for `bunnys-math-quest.tbjensen.dk`.
    HTTPS is **mandatory** for a service worker / installable PWA.
 3. **Build locally.** In the repo: `npm run build` → produces `index.html`, `manifest.webmanifest`,
    `sw.js`, and copies `assets/` (per iter-18). Confirm `deploy/latest/` (or the built root) has them.
@@ -39,14 +39,14 @@ Store.
    - `index.html`, `manifest.webmanifest`, `sw.js`
    - `assets/` (the whole folder, incl. icons + logo + mystery tiles + music)
    - `.well-known/assetlinks.json` (placeholder now; real SHA-256 added in Part 2)
-5. **Verify:** open `https://bunny.tbjensen.dk` →
+5. **Verify:** open `https://bunnys-math-quest.tbjensen.dk` →
    - game loads and plays;
    - DevTools → Application → Manifest valid, Service Worker registered;
    - run **Lighthouse → PWA**: "Installable" ✓;
    - turn off network → reload → still works (offline).
 
 > **Manual vs auto-deploy:** simply.com is a **manual upload** each release. If you'd rather **auto-deploy
-> on every merge to `main`**, instead point `bunny.tbjensen.dk` (CNAME) at **Cloudflare Pages** or
+> on every merge to `main`**, instead point `bunnys-math-quest.tbjensen.dk` (CNAME) at **Cloudflare Pages** or
 > **Netlify** (free, builds from the GitHub repo, free HTTPS). Same end result, less manual work. Either is
 > fine; simply.com keeps everything under one provider.
 
@@ -58,29 +58,29 @@ Store.
 2. **Generate the Android project** from the live manifest:
    ```bash
    npm i -g @bubblewrap/cli
-   bubblewrap init --manifest https://bunny.tbjensen.dk/manifest.webmanifest
+   bubblewrap init --manifest https://bunnys-math-quest.tbjensen.dk/manifest.webmanifest
    ```
-   Set: app name "Bunny's Math Quest", **package id** `dk.tbjensen.bunnymathquest`, and let it create a
+   Set: app name "Bunny's Math Quest", **package id** `dk.tbjensen.bunny.mathquest`, and let it create a
    **signing key** (keep it safe — never in the repo).
 3. **Build the app bundle:**
    ```bash
    bubblewrap build      # → app-release-bundle.aab + the signing SHA-256
    ```
 4. **Digital Asset Links** — put the printed **SHA-256** into `/.well-known/assetlinks.json` on
-   `bunny.tbjensen.dk` so the TWA opens chrome-less:
+   `bunnys-math-quest.tbjensen.dk` so the TWA opens chrome-less:
    ```json
    [{ "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": { "namespace": "android_app", "package_name": "dk.tbjensen.bunnymathquest",
+      "target": { "namespace": "android_app", "package_name": "dk.tbjensen.bunny.mathquest",
                   "sha256_cert_fingerprints": ["<YOUR_SHA256>"] } }]
    ```
-   Re-upload it; verify `https://bunny.tbjensen.dk/.well-known/assetlinks.json` is reachable.
+   Re-upload it; verify `https://bunnys-math-quest.tbjensen.dk/.well-known/assetlinks.json` is reachable.
 5. **Localized app name.** Localize the **launcher label** in the generated Android project:
    `res/values/strings.xml` (en "Bunny's Math Quest"), `res/values-da/strings.xml` ("Bunnys Matematik
    Eventyr"), `res/values-de/strings.xml` ("Bunnys Mathe-Abenteuer"). (Names from `docs/store-metadata.md`.)
 6. **Play Console listing:** upload the `.aab`; add languages **en/da/de** and give each its **localized
    title** (from `docs/store-metadata.md`) + descriptions, the **512 icon**, phone **screenshots**, a
    **1024×500 feature graphic**, **content rating (IARC)** questionnaire, **privacy policy URL**
-   (`https://bunny.tbjensen.dk/privacy.html`), **Designed for Families** if targeting kids, set the app
+   (`https://bunnys-math-quest.tbjensen.dk/privacy.html`), **Designed for Families** if targeting kids, set the app
    **Paid** with your price (~19–29 DKK), and submit for review.
 
 ---
@@ -90,7 +90,7 @@ Store.
 1. **Add Capacitor** to the repo (one-time):
    ```bash
    npm i @capacitor/core @capacitor/cli
-   npx cap init "Bunny's Math Quest" dk.tbjensen.bunnymathquest --web-dir=<built-output-dir>
+   npx cap init "Bunny's Math Quest" dk.tbjensen.bunny.mathquest --web-dir=<built-output-dir>
    ```
    Point `--web-dir` at the built output (the folder with `index.html` + `assets/`). Bundling the files
    (vs loading the remote URL) gives offline + the best shot at Apple guideline **4.2**.
@@ -104,7 +104,7 @@ Store.
    ```bash
    npx cap open ios
    ```
-   Set: **bundle id** `dk.tbjensen.bunnymathquest`, version + build number, the **app icon** (the bunny
+   Set: **bundle id** `dk.tbjensen.bunny.mathquest`, version + build number, the **app icon** (the bunny
    1024 + sizes), a **launch screen** (use the splash/logo), and **Signing & Capabilities** → your Apple
    Developer **Team**. **Localize the app name:** add `da`/`de` localizations and set `CFBundleDisplayName`
    per `.lproj` `InfoPlist.strings` (da "Bunnys Matematik Eventyr", de "Bunnys Mathe-Abenteuer"; from
@@ -123,7 +123,7 @@ Store.
 ---
 
 ## Part 4 — Compliance checklist (both stores, kids' app)
-- [ ] **Privacy policy** hosted at `https://bunny.tbjensen.dk/privacy` (state: no data collected, no ads,
+- [ ] **Privacy policy** hosted at `https://bunnys-math-quest.tbjensen.dk/privacy` (state: no data collected, no ads,
       no IAP). Linked in both store listings.
 - [ ] **Support URL/email** (stores require it).
 - [ ] **Age rating** completed (IARC for Play, Apple age rating).
@@ -146,7 +146,7 @@ Store.
 ---
 
 ## Quick sequence (TL;DR)
-1. Stand up `bunny.tbjensen.dk` + HTTPS on simply.com.
+1. Stand up `bunnys-math-quest.tbjensen.dk` + HTTPS on simply.com.
 2. Land iter-18 (PWA) + the bunny icons; build; upload → verify installable + offline.
 3. Add the privacy page + support email; finish the legal/parental gate (T-306).
 4. Google Play: Bubblewrap → `.aab` → assetlinks → Play Console listing → submit (paid).

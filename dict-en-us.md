@@ -104,6 +104,12 @@
 | rules.how.goal | Reach the green goal tile with the right number — fewer moves earn more stars ★. |
 | rules.credits | A game by Bluestar Games |
 | rules.startupToggle | Show rules at startup |
+| gate.title | Ask a grown-up |
+| gate.prompt | Enter the current year (4 digits) to continue |
+| gate.wrong | Not quite — ask a grown-up for help. |
+| gate.cancel | Back |
+| legal.privacy | Privacy |
+| legal.terms | Terms |
 | legend.title | Symbols |
 | legend.bunny.label | The bunny and the badge |
 | legend.bunny.desc | That's you! The number on the badge is your number right now. |

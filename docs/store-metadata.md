@@ -24,13 +24,41 @@ store consoles (App Store Connect / Play Console) and the native wrappers refere
 - **In-game title** (optional): if we want the menu/brand to also read the localized name, drive it from
   the dicts per language. Currently out of scope unless Torben asks.
 
-## To fill before submission (per locale: da / en / de)
-- **Subtitle / short description** (Play "short description" ≤80 chars; Apple "subtitle" ≤30 chars): _TBD_
-- **Full description:** _TBD_
-- **Keywords** (Apple) / tags: _TBD_
-- **Support URL / email:** `<SUPPORT_EMAIL>` (Torben to set)
-- **Privacy policy URL:** `https://bunny.tbjensen.dk/privacy.html`
-- **Price tier:** paid, ~19–29 DKK (Torben to confirm)
-- **Age rating:** kids' math game (IARC + Apple) — no ads, no IAP, no data collected.
+## Launch configuration (Google Play — Designed for Families)
+| Field | Value |
+|-------|-------|
+| **Package id (Android)** | `dk.tbjensen.bunny.mathquest` (series namespace `dk.tbjensen.bunny.*`, immutable after first submission) |
+| **Price** | **Paid, 19 DKK** |
+| **Program** | **Designed for Families** (children's app; target age set via the Families questionnaire) |
+| **Developer account** | **Organization account — Bluestar Games** (Bluestar I/S, CVR 44435179). Needs D-U-N-S before the account is created. |
+| **Support email** | `support@tbjensen.dk` |
+| **Privacy policy URL** | `https://bunnys-math-quest.tbjensen.dk/privacy.html` |
+| **Terms URL** | `https://bunnys-math-quest.tbjensen.dk/terms.html` |
+| **Data safety** | **No data collected, no data shared.** (Local-only `localStorage`; no ads/IAP/tracking — see privacy.html.) |
+| **Age rating** | IARC questionnaire → "Everyone"; no ads, no IAP, no user-generated content, no data collection. |
+
+> Hosting: **Cloudflare Pages**, production branch `main`, custom domain `bunnys-math-quest.tbjensen.dk`.
+> The legal pages + `/.well-known/assetlinks.json` ship from the repo root via `deploy.mjs` (T-306).
+
+## Store-asset checklist (Play Console)
+- [x] **App icon 512×512** — `assets/icons/bunny-icon-512.png` (have it).
+- [ ] **Feature graphic 1024×500** — needs making (pixel-art bunny + title on the brand background).
+- [ ] **Phone screenshots** — ≥2 (Play needs 2–8), portrait, from the live build (menu, a level mid-play, win screen).
+- [ ] **Short description** (≤80 chars) — da / en / de. _TBD (draft from the in-game tagline)._
+- [ ] **Full description** — da / en / de. _TBD._
+- [ ] **IARC content-rating questionnaire** — answers: no violence, no ads, no IAP, no UGC, no data collection, no location → expect "Everyone / PEGI 3".
+- [ ] **Data safety form** — "No data collected" + "No data shared" (matches privacy.html).
+- [ ] **Designed for Families / target-age questionnaire** — children's app; confirm the target age band(s) with Torben (e.g. 5–8).
+- [ ] **Localized store titles** — from the table above (da/en/de).
+
+## TWA / `.aab` — deferred (do in a dedicated session)
+The Android `.aab` is **not needed** until the Play Organization account + D-U-N-S exist. When building:
+- Use **Google Play App Signing**: Google holds the app-signing key; we keep only a **recoverable upload key**.
+  This removes the "lose the key → can never update" risk.
+- Generate the **upload key off the sandbox** (Torben's machine or CI) and back it up securely (password manager);
+  **never commit it**.
+- Finalize `/.well-known/assetlinks.json`: put the SHA-256 of the **Play app-signing certificate**
+  (Play Console → Setup → App signing) into `sha256_cert_fingerprints`, then re-deploy. The repo ships a
+  placeholder today (T-306). Full steps: `docs/deployment-and-store-guide.md` Part 2.
 
 > Entity: **Bluestar I/S, CVR 44435179**, Denmark. Studio brand: **Bluestar Games**.

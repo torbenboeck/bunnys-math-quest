@@ -16,7 +16,8 @@ const LATEST = path.join(DEPLOY, 'latest');
 
 // Files copied verbatim into every version folder.
 const FILES = ['index.html', 'manifest.webmanifest', 'sw.js', 'netlify.toml', '.nojekyll',
-  'dict-da-dk.md', 'dict-en-us.md', 'dict-de-de.md'];
+  'dict-da-dk.md', 'dict-en-us.md', 'dict-de-de.md',
+  'privacy.html', 'terms.html'];   // T-306: public legal pages served at the deploy root
 
 // Bunny-series convention (docs/series-conventions.md §3): assets/ is the single runtime tree;
 // assets/_src/ is authoring-only and never shipped. `skipNames` drops matching entries at any
@@ -66,6 +67,13 @@ function deploy() {
   const assetsSrc = path.join(ROOT, 'assets');
   if (fs.existsSync(assetsSrc) && fs.statSync(assetsSrc).isDirectory()) {
     copyDirRecursive(assetsSrc, path.join(DEST, 'assets'), new Set(['_src']));
+    copied++;
+  }
+
+  // T-306: ship /.well-known/ (Digital Asset Links for the future Google Play TWA)
+  const wellKnownSrc = path.join(ROOT, '.well-known');
+  if (fs.existsSync(wellKnownSrc) && fs.statSync(wellKnownSrc).isDirectory()) {
+    copyDirRecursive(wellKnownSrc, path.join(DEST, '.well-known'));
     copied++;
   }
 

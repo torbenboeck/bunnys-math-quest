@@ -1570,6 +1570,55 @@ function bfsPath(L){
   await ctx.close();
 }
 
+/* ---------- 50. T-306 (iter 21): parental gate + legal links + standalone legal pages ---------- */
+{
+  console.log('\n[50] T-306: parental gate guards privacy/terms links; gate blocks a wrong answer; legal pages load + switch language');
+  // window.open is stubbed so the "leave the app" links don't spawn real popups during the test.
+  const { ctx, p, errs } = await fresh(()=>{ window.open = () => null; localStorage.setItem('bunnys-math-quest-name','Bo'); localStorage.setItem('bunnys-math-quest-tutorial-seen','1'); localStorage.setItem('bunnys-math-quest-last-tutorial-version','3.1.0'); });
+  await p.evaluate(()=>cqTest.openRules());
+  const labels = await p.evaluate(()=>({ priv:document.getElementById('legalPrivacy').textContent, terms:document.getElementById('legalTerms').textContent }));
+  ok(labels.priv.length>0 && labels.terms.length>0, `legal links are labelled ("${labels.priv}" / "${labels.terms}")`);
+
+  // click privacy → the parental gate appears, no external opened yet
+  await p.evaluate(()=>cqTest.clickLegal('privacy'));
+  ok(await p.evaluate(()=>cqTest.gateVisible())===true, 'parental gate appears before the privacy link opens');
+  ok(await p.evaluate(()=>cqTest.lastExternal())===null, 'nothing has left the app yet');
+  // focus is trapped inside the gate — Tab can't reach the rules-overlay buttons underneath
+  await p.evaluate(()=>document.getElementById('gateInput').focus());
+  await p.keyboard.press('Tab'); await p.keyboard.press('Tab'); await p.keyboard.press('Tab');
+  ok(await p.evaluate(()=>document.getElementById('gateBack').querySelector('.modal').contains(document.activeElement)), 'focus stays trapped inside the parental gate on Tab');
+  // a wrong answer keeps the child in the app
+  const stillOpen = await p.evaluate(()=>cqTest.gateSubmit('1900'));
+  ok(stillOpen===true, 'a wrong year keeps the gate open');
+  ok(await p.evaluate(()=>cqTest.lastExternal())===null, 'wrong answer does NOT open the link');
+  // the correct current year passes → privacy opens
+  const closed = await p.evaluate(()=>cqTest.gateSubmit(cqTest.gateAnswer()));
+  ok(closed===false, 'the current year passes the gate (gate closes)');
+  ok(await p.evaluate(()=>cqTest.lastExternal())==='privacy.html', 'passing the gate opens privacy.html');
+
+  // terms goes through the same gate
+  await p.evaluate(()=>cqTest.clickLegal('terms'));
+  ok(await p.evaluate(()=>cqTest.gateVisible())===true, 'parental gate also guards the terms link');
+  await p.evaluate(()=>cqTest.gateSubmit(cqTest.gateAnswer()));
+  ok(await p.evaluate(()=>cqTest.lastExternal())==='terms.html', 'passing the gate opens terms.html');
+  ok(errs.length===0, `no page errors: ${errs.join('; ')}`);
+  await ctx.close();
+
+  // standalone legal pages load and switch language
+  for(const page of ['privacy.html','terms.html']){
+    const pageURL = URL.replace('index.html', page);
+    const ctx2 = await b.newContext(); const p2 = await ctx2.newPage();
+    const e2=[]; p2.on('pageerror',e=>e2.push(String(e)));
+    await p2.goto(pageURL);
+    const en = await p2.evaluate(()=>{ document.querySelector('#langbar button[data-loc="en-US"]').click(); return { title:document.getElementById('pageTitle').textContent, body:document.getElementById('body').textContent }; });
+    ok(en.title.length>0 && /Bluestar|44435179/.test(en.body), `${page} renders (en) with the entity/CVR`);
+    const de = await p2.evaluate(()=>{ document.querySelector('#langbar button[data-loc="de-DE"]').click(); return document.getElementById('pageTitle').textContent; });
+    ok(de.length>0 && de!==en.title, `${page} language switch works (en "${en.title}" → de "${de}")`);
+    ok(e2.length===0, `${page}: no page errors: ${e2.join('; ')}`);
+    await ctx2.close();
+  }
+}
+
 await b.close();
 console.log(`\nFEATURE PROBLEMS: ${problems}`);
 process.exit(problems>0?1:0);
