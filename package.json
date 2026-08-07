@@ -1,6 +1,6 @@
 {
   "name": "bunnys-math-quest",
-  "version": "3.8.13",
+  "version": "3.8.14",
   "description": "Bunny's Math Quest — a calm grid-number puzzle. Single self-contained HTML file, built + obfuscated for static hosting.",
   "private": true,
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "node build.mjs",
     "test": "cd tests && node --test && node engine-playthrough.mjs",
     "test:playthrough": "cd tests && node engine-playthrough.mjs",
-    "test:e2e": "cd tests && node e2e-play.mjs && node e2e-mobile.mjs && node e2e-features.mjs && node e2e-serve.mjs",
+    "test:e2e": "cd tests && node e2e-play.mjs && node e2e-mobile.mjs && node e2e-features.mjs && node e2e-landscape.mjs && node e2e-serve.mjs",
     "prebuild": "npm test"
   },
   "devDependencies": {

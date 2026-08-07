@@ -60,6 +60,11 @@ jobs:
         working-directory: tests
         run: node e2e-mobile.mjs
 
+      # T-311: landscape / free-form + edge-to-edge hardening (Play Console recommendations)
+      - name: E2E — landscape
+        working-directory: tests
+        run: node e2e-landscape.mjs
+
       - name: E2E — serve
         working-directory: tests
         run: node e2e-serve.mjs

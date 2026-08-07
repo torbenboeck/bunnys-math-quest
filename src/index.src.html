@@ -2,7 +2,10 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<!-- T-311: viewport-fit=cover — the Android TWA wrapper draws edge-to-edge (and Android 16+
+     ignores its portrait lock on large screens), so the page must own the full window and
+     inset its own chrome via env(safe-area-inset-*) below. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Bunny's Math Quest</title>
 <!-- iter-18 (T-304): PWA — manifest + iOS meta. Harmless on file://; sw.js registration is guarded in the script. -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -27,8 +30,14 @@
     color:var(--text);
     font-family:'Segoe UI', Tahoma, sans-serif;
     min-height:100vh;
+    min-height:100dvh;   /* T-311: dynamic viewport unit where supported (100vh fallback first) */
     display:flex; flex-direction:column; align-items:center;
+    /* T-311: with viewport-fit=cover the window extends under cutouts/system bars — in LANDSCAPE
+       the cutout lands on the left or right edge, so all four insets matter, not just the top.
+       The plain declaration stays FIRST as the cascade fallback: a browser without env() support
+       drops the calc() line as invalid and keeps the original padding rather than losing it. */
     padding:14px 12px 28px;
+    padding:calc(14px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px));
     -webkit-font-smoothing:antialiased;
     -webkit-tap-highlight-color:transparent;
     touch-action:manipulation;
@@ -101,8 +110,11 @@
   /* iter-17: discreet studio mark in the menu footer (light-ink variant — the menu is dark) */
   #menuStudioMark{ width:140px; max-width:40vw; height:auto; opacity:.8; margin-top:8px; user-select:none; }
   /* iter-17: launch splash — cold load only, above everything (modals top out at z-30) */
+  /* T-311: fixed to the raw window (inset:0 spans under cutouts) — pad by the safe-area so the
+     logo stays clear of them, on any orientation. The background still bleeds edge-to-edge. */
   #splash{ position:fixed; inset:0; z-index:60; background:var(--bg);
-    display:flex; align-items:center; justify-content:center; cursor:pointer; }
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+    padding:env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
   #splash img{ width:min(420px, 70vw); height:auto; }
   /* 3.8.9 splash fix: the OVERLAY stays opaque from first paint and only fades OUT at the end —
      fading the whole overlay in (old 0%→18% opacity ramp) flashed the menu/board behind it for
@@ -144,6 +156,11 @@
      needs no extra top margin. --cell is mirrored onto #boardWrap in buildBoard. */
   #boardWrap{ position:relative; margin-top:4px; }
   #board{
+    /* T-311: shrink-to-fit. #board is block-level inside #boardWrap, so when the grid ends up
+       NARROWER than the icon bar above it (small cells in a short landscape window) it used to
+       stretch to the bar's width and paint an empty slab of board colour to the right of the
+       last column. max-content pins the box to the columns+gaps it actually has. */
+    width:max-content;
     position:relative; display:grid;
     grid-template-columns:repeat(var(--n), var(--cell));
     gap:var(--gap); padding:var(--gap);
@@ -387,14 +404,23 @@
   .hudIcon:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
 
   /* ---------- modals (picker + name) ---------- */
+  /* T-311: the scrim is fixed to the raw window; its padding carries the safe-area insets so the
+     modal itself never lands under a cutout / system bar in landscape or free-form windows. */
   .modalBack{
     position:fixed; inset:0; background:rgba(6,6,12,.82);
-    display:none; align-items:center; justify-content:center; z-index:20; padding:14px;
+    display:none; align-items:center; justify-content:center; z-index:20;
+    padding:14px;   /* cascade fallback when env() is unsupported — see body */
+    padding:calc(14px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
   }
   .modalBack.show{ display:flex; }
   .modal{
     background:#171723; border:1px solid #2e2e44; border-radius:16px;
-    padding:22px; width:min(560px, 96vw); max-height:90vh; overflow:auto; position:relative;
+    padding:22px; width:min(560px, 96vw);
+    /* T-311: 100% = the scrim's PADDED box, so a short landscape window clamps the modal to the
+       safe area and it scrolls internally instead of being clipped by the centering flexbox.
+       Plain 90vh stays first as the cascade fallback (same pattern as body's padding). */
+    max-height:90vh;
+    max-height:min(90vh, 100%); overflow:auto; position:relative;
   }
   .modal h2{ font-size:17px; font-weight:700; letter-spacing:3px; margin:0 0 16px; text-align:center; }
   .modalClose{
@@ -1809,6 +1835,7 @@ const elHudScore = document.getElementById("hudScore");       // A2: points-scor
 const elBunnyScore = document.getElementById("bunnyScore");   // G2: floating running-total badge
 const elHudMoves = document.getElementById("hudMoves");
 const elStuckBtn = document.getElementById("stuckBtn");        // W2 → iter-19 §2: lightbulb icon in #iconBar
+const elIconBar = document.getElementById("iconBar");   // T-311: chrome ruler for the board height budget
 const elToast = document.getElementById("toast");   // 12.1 #4: special-activation reward toast
 const elBackIcon = document.getElementById("backIcon");
 const elRestartIcon = document.getElementById("restartIcon");
@@ -2015,10 +2042,31 @@ function nextRef(ref){
 }
 
 /* ---- responsive sizing ---- */
+/* T-311: how much vertical room is left for the grid, in CSS px, measured live.
+   #iconBar is the last chrome above the board and its own position does NOT depend on --cell,
+   so it is a stable ruler; its DOCUMENT-relative bottom (rect.top + scrollY + height) is the
+   height of everything above the grid. The budget below it must cover the bar's own
+   `margin-bottom: calc(--cell * 0.5)` reserve plus the grid, hence the (n + 0.5) divisor in
+   computeCell. body's resolved padding-bottom already includes env(safe-area-inset-bottom).
+   Returns 0 when the game screen isn't laid out yet (menu / first build) → width-only fit. */
+function boardHeightBudget(){
+  if(!elIconBar) return 0;
+  const r = elIconBar.getBoundingClientRect();
+  if(r.height === 0) return 0;                       // hidden (display:none) — nothing to measure
+  const chrome = r.top + window.scrollY + r.height;  // document-relative bottom of the icon bar
+  const padB = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+  return window.innerHeight - chrome - padB;
+}
 function computeCell(n){
   const avail = Math.min(window.innerWidth - 28, 560);
   const gap = n <= 8 ? 6 : 3;
   let cell = Math.floor((avail - (n + 1) * gap) / n);
+  // T-311 landscape/free-form hardening: a width-only fit pushed the grid far below the fold on a
+  // wide-but-short window. Take the smaller of the width fit and the height fit so the whole board
+  // stays on screen; the 22px floor still wins on windows too short for even that (rare, and the
+  // page simply scrolls then — we harden, we do not design a separate landscape layout).
+  const availH = boardHeightBudget();
+  if(availH > 0) cell = Math.min(cell, Math.floor((availH - (n + 1) * gap) / (n + 0.5)));
   cell = Math.max(22, Math.min(86, cell));
   return { cell, gap };
 }
@@ -2378,7 +2426,12 @@ function renderOverlay(){
     elOverlayMenuBtn.hidden = false;
     setMenuBtnPrimary(false);                         // MENU stays secondary next to retry
     elOverlay.className = "lose show";
-  } else elOverlay.className = "";
+  } else { elOverlay.className = ""; return; }
+  // T-311: the overlay is absolutely positioned over #boardWrap, so on a window too short for the
+  // whole board (extreme free-form sizes, where computeCell already bottoms out at the 22px floor)
+  // its panel can land below the fold. "nearest" is a no-op whenever it is already visible — every
+  // normal viewport, including the 900x600 / 1280x800 landscape targets — so nothing else moves.
+  try{ elOverlayPanel.scrollIntoView({ block: "nearest", inline: "nearest" }); }catch(e){}
 }
 // MENU is secondary when it sits next to a primary (NÆSTE / PRØV IGEN), primary when it's alone.
 function setMenuBtnPrimary(primary){
@@ -2473,6 +2526,11 @@ function loadLevelRef(ref, fresh){
     saveProgress();
   }
   showGame();
+  // T-311: fill the HUD BEFORE sizing the board. computeCell() now measures the chrome above the
+  // grid, and on a cold load the HUD rows are still empty at this point — measuring then handed
+  // the board ~48px it did not have, and it overflowed the fold in landscape. render() below
+  // re-runs renderHud() (pure text, idempotent), so this is a layout-order fix only.
+  renderHud();
   buildBoard();
   applyFacing("R", true);
   render();

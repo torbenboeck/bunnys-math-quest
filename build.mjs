@@ -119,7 +119,11 @@ function minifyCss(css) {
   return css
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\s+/g, ' ')
-    .replace(/\s*([{}:;,>~+])\s*/g, '$1')
+    // NB: '+' is deliberately NOT in this set (T-311). CSS calc() requires whitespace around its
+    // '+' and '-' operators, so stripping it silently broke `calc(14px + env(safe-area-inset-*))`
+    // in the built file while the readable source looked fine. Selector combinators keep their
+    // single space instead ('.a + .b' is valid, just 2 bytes larger) — a safe trade.
+    .replace(/\s*([{}:;,>~])\s*/g, '$1')
     .replace(/;}/g, '}')
     .trim();
 }
