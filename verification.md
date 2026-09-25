@@ -319,4 +319,6 @@ findings fixed (docs/reviews/feat-iter18-pwa.md). Visual sign-off: Torben approv
 Deploy: 3.8.7 -> 3.8.8 (deploy/3.8.8/)
 PR: feat/iter18-pwa -> main (#37, squash-merged after visual sign-off); release deploy/3.8.8 -> main
 
-DONE
+_(DONE withdrawn 2026-08-06: T-311 — landscape/free-form + edge-to-edge hardening for the Play
+release — reopens the queue. Re-add DONE as the last non-empty line only when T-311 lands and
+the criteria are green.)_
