@@ -31,7 +31,7 @@ via `package.json` → injected as `window.BMQ_VERSION`; each step deploys to `d
 | `dict-da-dk.md` | Source of truth: Danish dictionary (Meta + UI strings). |
 | `dict-en-us.md` | Source of truth: English dictionary. |
 | `dict-de-de.md` | Source of truth: German dictionary. |
-| `tests/` | Node unit tests (`engine.test.mjs`) + Playwright e2e (`e2e-play`, `e2e-mobile`, `e2e-features`, `e2e-serve`). |
+| `tests/` | Node unit tests (`engine.test.mjs`, `patch-sdk36.test.mjs`, `no-personal-paths.test.mjs`, `codex-review.test.mjs`) + Playwright e2e (`e2e-play`, `e2e-mobile`, `e2e-features`, `e2e-serve`). |
 | `eslint.config.mjs`, `scripts/lint.mjs` | Lint gate (`npm run lint`): determinism ban on the engine region + hygiene on Node modules (T-309, series §7). |
 | `assets/` | Static assets shipped with each deploy (e.g. `bunny-spritesheet.png`, 1536×1024, 7 frames). |
 | `scripts/bump-version.mjs` | Patch-bump `package.json` version. |
@@ -47,6 +47,10 @@ via `package.json` → injected as `window.BMQ_VERSION`; each step deploys to `d
 | `docs/escalations.md`, `docs/decisions.md`, `docs/backlog.md` | Loop state: human gates, judgment calls, deferred findings. |
 | `docs/ralph-loop.md` | Ralph mechanics. **Read before running the loop.** |
 | `docs/architecture/decision-log.md` | ADR log. Append per real decision. |
+| `android/` | **Google Play TWA wrapper** (Bubblewrap project, package `dk.tbjensen.bunny.mathquest`): `twa-manifest.json` + generated Gradle project, `bubblewrap-init.mjs` (scripted init), `build.mjs` (signed `.aab`), `patch-sdk36.mjs` (target SDK ≥ 36). Signing via gitignored `keystore.properties`. Runbook: `docs/twa-release.md`. |
+| `docs/twa-release.md` | TWA runbook: recreate / build / verify / upload the wrapper; Digital Asset Links (`.well-known/assetlinks.json`). |
+| `scripts/codex-review.sh`, `docs/codex-review-setup.md` | Local adversarial review (`--base main`, `REVIEW_CMD='codex exec --sandbox read-only -'`) → `docs/reviews/<timestamp>.md` + `VERDICT:`. |
+| `scripts/personal-paths.mjs` | The one "personal path" definition: redacts review logs (used by `codex-review.sh`) and backs `tests/no-personal-paths.test.mjs`. Shared with bunnys-word-quest. |
 
 ## Build pipeline — the core workflow
 

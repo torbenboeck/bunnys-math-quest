@@ -7,6 +7,9 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { REPO } from './helpers.mjs';
+import { findPersonalPath, PROFILE_ROOT, PLACEHOLDER } from '../scripts/personal-paths.mjs';
+
+const REDACTED = new RegExp(`${PROFILE_ROOT}[\\\\/]+${PLACEHOLDER}`, 'gi');
 
 // Assembled from fragments so this file does not itself contain the markers it bans
 // (keeps `git grep` / `git log -p` scans for them clean).
@@ -22,10 +25,16 @@ test('no tracked file under android/ or docs/ contains a personal path', () => {
   const hits = [];
   for (const rel of files) {
     const lines = readFileSync(path.join(REPO, rel), 'utf8').split(/\r?\n/);
-    lines.forEach((line, i) => {
+    lines.forEach((raw, i) => {
+      // An already-redacted path (<root>\<profile-dir>, as personal-paths.mjs writes it into
+      // review logs) is not a leak: drop it before the literal-marker check.
+      const line = raw.replace(REDACTED, '');
       for (const needle of FORBIDDEN) {
         if (line.includes(needle)) hits.push(`${rel}:${i + 1} contains ${JSON.stringify(needle)}`);
       }
+      // The same path-shape definition codex-review.sh redacts review logs with (catches
+      // forward-slash and MSYS forms the literal markers miss, e.g. C:/<root>/<name>, /c/<root>/<name>).
+      if (findPersonalPath(line)) hits.push(`${rel}:${i + 1} contains a user-profile path`);
     });
   }
   assert.deepEqual(hits, [], `personal paths in tracked files:\n${hits.join('\n')}`);
