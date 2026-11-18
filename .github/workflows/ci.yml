@@ -9,7 +9,7 @@ on:
 jobs:
   build-and-test:
     name: Lint, build, unit tests, e2e
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # pinned: ubuntu-latest moved to 26.04, which playwright-core 1.60 cannot install Chromium on
     timeout-minutes: 15
 
     steps:
