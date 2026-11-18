@@ -5,6 +5,18 @@ the choice, the rationale, how to reverse. Tag provisional calls `[PROVISIONAL]`
 (Architecture decisions live in `docs/architecture/decision-log.md` — this file is for
 loop-level judgment calls, per the low-interruption policy in scripts/run-supervised.sh.)
 
+- 2026-11-18 · **assetlinks** · **#51 recorded the wrong fingerprint.** `.well-known/assetlinks.json`
+  carried `2A:D4:…:CE:40`, but the Play App Signing certificate (Play Console → App integrity →
+  `deployment_cert.der`, `keytool -printcert -file`, issued 2026-07-31) is
+  `00:2F:53:…:A1:CE:DD`; `2A:D4` matches none of the upload certs either, so its origin is unknown.
+  Replaced with the verified value, single entry. **Impact:** asset-link verification has never
+  passed for a store install. The file shipped a `REPLACE_WITH_*` placeholder from #45
+  (2026-06-18) and the wrong value from #51 (2026-08-07, live the same day via Cloudflare Pages),
+  so every Play-installed copy since the first release on the 2026-07-31 signing cert has shown
+  browser UI (Chrome Custom Tab bar) instead of running chrome-less, until this fix deploys. No
+  wrapper rebuild needed: Android re-checks the statement on its own. Lesson: verify a fingerprint
+  with `keytool` against the downloaded cert, never transcribe it from the Console page. Reverse:
+  none (the old value was simply wrong).
 - 2026-08-07 · **T-311** · `computeCell()` now fits the board to the SHORT axis too, which drives a
   12x12 grid down to ~25px cells in a 900x600 landscape window — below the 44px touch-target
   guideline. Chose whole-board-visible over big-cells-below-the-fold: the grid has to be readable

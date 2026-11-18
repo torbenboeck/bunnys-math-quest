@@ -2,9 +2,11 @@
   {
     "_comment": [
       "Digital Asset Links for the Google Play TWA (dk.tbjensen.bunny.mathquest).",
-      "Fingerprint = the *Play App Signing* certificate SHA-256 (Play Console → App-signering),",
-      "set 2026-08-07. Optionally append the upload-key SHA-256 as a second entry so",
-      "sideloaded test builds also run chrome-less. Served from the repo root on main",
+      "Fingerprint = the *Play App Signing* certificate SHA-256 (Play Console → App integrity →",
+      "App signing key certificate; keytool -printcert -file deployment_cert.der).",
+      "Corrected 2026-11-18: #51 (2026-08-07) had recorded a wrong value. Optionally append",
+      "the upload-key SHA-256 as a second entry so sideloaded test builds also run chrome-less.",
+      "Served from the repo root on main",
       "(Cloudflare Pages) — a change here must be committed+merged to go live."
     ],
     "relation": ["delegate_permission/common.handle_all_urls"],
@@ -12,7 +14,7 @@
       "namespace": "android_app",
       "package_name": "dk.tbjensen.bunny.mathquest",
       "sha256_cert_fingerprints": [
-        "2A:D4:E4:49:ED:2B:5E:1A:BB:33:67:3D:2C:32:A9:FB:38:3B:02:E1:6E:5C:32:12:96:F7:60:1B:9D:C6:CE:40"
+        "00:2F:53:C4:9C:31:EC:90:DE:93:E9:12:ED:F2:C0:52:DB:50:33:16:E7:FF:6C:4F:17:7C:D8:A5:72:A1:CE:DD"
       ]
     }
   }
