@@ -322,3 +322,7 @@ PR: feat/iter18-pwa -> main (#37, squash-merged after visual sign-off); release 
 _(DONE withdrawn 2026-08-06: T-311 — landscape/free-form + edge-to-edge hardening for the Play
 release — reopens the queue. Re-add DONE as the last non-empty line only when T-311 lands and
 the criteria are green.)_
+
+_(2026-11-18: T-311 landed in #48 and every executable row is green in CI (lint, build with unit suite, five e2e suites). T-305 (music) remains an open feature task and does not gate shippability. The `DONE` signal is restored as the withdrawal note above required.)_
+
+DONE
