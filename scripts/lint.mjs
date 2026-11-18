@@ -48,6 +48,7 @@ const targets = [
   'build.mjs',
   'scripts/**/*.mjs',
   'tests/**/*.mjs',
+  'android/*.mjs', // TWA wrapper scripts (init driver, build, patch-sdk36); not the generated Gradle project
   'eslint-tmp/engine.generated.mjs'
 ];
 

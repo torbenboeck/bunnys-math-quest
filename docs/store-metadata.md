@@ -14,8 +14,10 @@ store consoles (App Store Connect / Play Console) and the native wrappers refere
 - **Store listing title** — set per-locale in App Store Connect (Localizations) and Play Console (Store
   listings → add language). Each locale gets its own title from the table above.
 - **Native app label** (the name under the home-screen icon):
-  - **Android (TWA):** `app/src/main/res/values/strings.xml` = en default; `values-da/strings.xml` =
-    "Bunnys Matematik Eventyr"; `values-de/strings.xml` = "Bunnys Mathe-Abenteuer".
+  - **Android (TWA):** **one name everywhere** — `name` and `launcherName` are both
+    "Bunny's Math Quest" in every locale, no localised `strings.xml` (decided 2026-11-18, matches the
+    live Play listing; see `docs/decisions.md` and `docs/twa-release.md`). *(Superseded plan: per-locale
+    `values-da/` / `values-de/` labels.)*
   - **iOS (Capacitor):** `CFBundleDisplayName` per `.lproj` (`en.lproj`, `da.lproj`, `de.lproj`)
     InfoPlist.strings.
 - **PWA manifest** (`manifest.webmanifest`): **one** value only — keep `name` = "Bunny's Math Quest",
@@ -51,7 +53,12 @@ store consoles (App Store Connect / Play Console) and the native wrappers refere
 - [ ] **Designed for Families / target-age questionnaire** — children's app; confirm the target age band(s) with Torben (e.g. 5–8).
 - [ ] **Localized store titles** — from the table above (da/en/de).
 
-## TWA / `.aab` — deferred (do in a dedicated session)
+## TWA / `.aab` — historical notes (pre-launch)
+> **Current runbook: `docs/twa-release.md`** (wrapper lives in `android/`). The notes below predate
+> the launch. The assetlinks placeholder was replaced in #51, but with a **wrong** fingerprint
+> (`2A:D4:…:CE:40`); the verified Play App Signing SHA-256 (`00:2F:53:…:A1:CE:DD`) landed on
+> 2026-11-18 (see `docs/decisions.md`).
+
 The Android `.aab` is **not needed** until the Play Organization account + D-U-N-S exist. When building:
 - Use **Google Play App Signing**: Google holds the app-signing key; we keep only a **recoverable upload key**.
   This removes the "lose the key → can never update" risk.
