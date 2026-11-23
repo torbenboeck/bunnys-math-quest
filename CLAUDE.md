@@ -47,7 +47,7 @@ via `package.json` → injected as `window.BMQ_VERSION`; each step deploys to `d
 | `docs/escalations.md`, `docs/decisions.md`, `docs/backlog.md` | Loop state: human gates, judgment calls, deferred findings. |
 | `docs/ralph-loop.md` | Ralph mechanics. **Read before running the loop.** |
 | `docs/architecture/decision-log.md` | ADR log. Append per real decision. |
-| `android/` | **Google Play TWA wrapper** (Bubblewrap project, package `dk.tbjensen.bunny.mathquest`): `twa-manifest.json` + generated Gradle project, `bubblewrap-init.mjs` (scripted init), `build.mjs` (signed `.aab`), `patch-sdk36.mjs` (target SDK ≥ 36). Signing via gitignored `keystore.properties`. Runbook: `docs/twa-release.md`. |
+| `android/` | **Google Play TWA wrapper** (Bubblewrap project, package `dk.tbjensen.bunny.mathquest`): `twa-manifest.json` + generated Gradle project, `bubblewrap-init.mjs` (scripted init), `patch-sdk36.mjs` (target SDK ≥ 36). Signed `.aab` via `scripts/android-build.mjs` (signing from gitignored `keystore.properties`). Runbook: `docs/twa-release.md`. |
 | `docs/twa-release.md` | TWA runbook: recreate / build / verify / upload the wrapper; Digital Asset Links (`.well-known/assetlinks.json`). |
 | `scripts/codex-review.sh`, `docs/codex-review-setup.md` | Local adversarial review (`--base main`, `REVIEW_CMD='codex exec --sandbox read-only -'`) → `docs/reviews/<timestamp>.md` + `VERDICT:`. |
 | `.codex/hooks.json`, `.codex/hooks/` | Codex-side PreToolUse safety hooks (mirrored from time-tiles; repo-relative commands). Writes allowed only inside the repo root. Smoke: `scripts/smoke-codex-hooks.sh` (run by `tests/codex-hooks.test.mjs`). |

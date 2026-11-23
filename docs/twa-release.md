@@ -14,24 +14,34 @@ regenerating, building and releasing it, plus the game-repo side (Digital Asset 
 | `manifest-checksum.txt` | yes | Bubblewrap's "twa-manifest.json changed since last update" marker. |
 | `bubblewrap-init.mjs` | yes | **Scripted driver** for `bubblewrap init` — answers the questionnaire, post-edits, runs `update` + `patch-sdk36`. |
 | `patch-sdk36.mjs` | yes | Guarantees `targetSdkVersion`/`compileSdkVersion` ≥ 36 in `app/build.gradle`. |
-| `build.mjs` | yes | Wraps `npx @bubblewrap/cli build` with signing from `keystore.properties`. |
 | `keystore.mjs` | yes | Shared: reads `keystore.properties`; pins the Bubblewrap CLI version. |
 | `keystore.properties.example` | yes | Template for the real file. |
 | `keystore.properties` | **no** (gitignored) | `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. |
 | `app-release-bundle.aab`, `app-release-signed.apk`, `app/build/`, `.gradle/` | **no** (gitignored) | Build outputs. |
+
+The build entry point lives outside `android/`, at **`scripts/android-build.mjs`** (same name and
+place as the sibling repos): it wraps `npx @bubblewrap/cli build` with signing from
+`keystore.properties` and is fully non-interactive (see *Build a release*).
 
 **Signing material never enters the repo.** The upload keystore
 (`bunnys-math-quest-upload.jks`, alias `upload`) lives outside the repo, e.g. a synced folder.
 Its location and passwords are recorded **only** in the gitignored `android/keystore.properties`
 (template: `keystore.properties.example`). `.gitignore` blocks `*.jks`, `*.keystore`,
 `keystore.properties`. `twa-manifest.json`'s `signingKey.path` is committed **empty** on purpose.
-Always build through `node android/build.mjs`, which injects the real path with `--signingKeyPath`.
+Always build through `node scripts/android-build.mjs`, which injects the real path with `--signingKeyPath`.
 A bare `bubblewrap build` fails at the signing step. `tests/no-personal-paths.test.mjs` fails
 `npm test` if any tracked file under `android/` or `docs/` contains a Windows user-profile path
 or a synced-folder name (the exact markers are listed in the test).
 
-**JDK / Android SDK** are Bubblewrap's own installs in its default location (`~/.bubblewrap/jdk`,
-`~/.bubblewrap/android_sdk`, recorded in `~/.bubblewrap/config.json`) — never in the repo.
+**JDK / Android SDK** live outside the repo, recorded in `~/.bubblewrap/config.json`
+(`jdkPath`, `androidSdkPath`) — never in the repo. The Android SDK can be Bubblewrap's own install
+(`~/.bubblewrap/android_sdk`).
+
+**The JDK must be 64-bit.** Bubblewrap's auto-installed JDK (`~/.bubblewrap/jdk`) is a 32-bit
+build on Windows, and Gradle crashes with a metaspace `OutOfMemoryError` on it. The fix is
+machine-local, not a repo change: install a 64-bit JDK 17 and point `jdkPath` in
+`~/.bubblewrap/config.json` at it (e.g. `"jdkPath": "C:\\Program Files\\Eclipse Adoptium\\jdk-17…"`).
+Check: `<jdkPath>/release` must say `OS_ARCH="x86_64"` (or `amd64`/`aarch64`), not `x86`/`i586`.
 
 ## Fixed values (do not change without a decision entry)
 
@@ -40,7 +50,7 @@ or a synced-folder name (the exact markers are listed in the test).
 | `packageId` | `dk.tbjensen.bunny.mathquest` | Existing Play listing; can never change. |
 | `name` / `launcherName` | `Bunny's Math Quest` (both) | One name everywhere, every locale; no localised `strings.xml`. Matches the store listing. |
 | `appVersionName` | `package.json` version at wrapper build time | Traceability web ↔ wrapper. |
-| `appVersionCode` | strictly increasing; **6** for the first in-repo build | Play's highest was 5 (production) / 2 (internal). |
+| `appVersionCode` | strictly increasing, **+1 every release**; currently **7** | 6 was the first in-repo build (Play's highest before was 5 production / 2 internal); 7 came from the `bubblewrap update` that turned notifications off and emptied the signing path, and is in Play review (2026-11-23). |
 | colours | `themeColor`(+`Dark`) = `theme_color`; `backgroundColor`, `navigationColor`(+`Dark`), `navigationDividerColor`(+`Dark`) = `background_color`; all `#0F0F1A` | From `manifest.webmanifest`, not Bubblewrap's `#000000` defaults. |
 | `minSdkVersion` | **24** (Android 7.0) | Bubblewrap 1.27.0 defaults to 21, but its own `androidbrowserhelper` 2.7.4 declares minSdk 24, so the build fails with a manifest-merge error at 21. |
 | `enableNotifications` | `false` | The game sends none; a Families listing must not request `POST_NOTIFICATIONS`. |
@@ -69,7 +79,7 @@ post-edits `twa-manifest.json` (`launcherName`, `appVersion`/`appVersionName`, e
 `signingKey.path`, `enableNotifications: false`, all system-bar colours from the manifest),
 runs `bubblewrap update --skipVersionUpgrade`, then `patch-sdk36.mjs`. It aborts if Bubblewrap
 ever offers to create a signing key. Re-running over an existing `android/` keeps the current
-`appVersionCode` from `twa-manifest.json` (only a from-nothing init starts at 6); bump it for a
+`appVersionCode` from `twa-manifest.json` (only a from-nothing init starts at 8, above Play's 7); bump it for a
 release as in *Build a release* below.
 
 How the driver works: it watches Bubblewrap's (inquirer) output for known prompt texts and
@@ -83,21 +93,25 @@ Bubblewrap's template has emitted `targetSdkVersion 35` in some releases; Play r
 updates from 2026-08-31. The script rewrites any `compileSdkVersion`/`targetSdkVersion` below 36
 to 36 in `android/app/build.gradle`, is idempotent, and exits non-zero if either line is missing
 (template changed → fix the script, don't ship blind). **Run it after every `bubblewrap init` or
-`bubblewrap update`** (both regenerate `build.gradle`); `bubblewrap-init.mjs` and `build.mjs` both
-call it. With the pinned CLI 1.27.0 the template already emits 36, so today it is a verified
-no-op guard — it exists so an older/newer template can't silently regress the target.
+`bubblewrap update`** (both regenerate `build.gradle`); `bubblewrap-init.mjs` and
+`scripts/android-build.mjs` both call it. With the pinned CLI 1.27.0 the template already emits
+36, so today it is a verified no-op guard — it exists so an older/newer template can't silently regress the target.
 
 ## Build a release
 
 1. Bump in `android/twa-manifest.json`: `appVersionCode` **+1, always**, and **both**
    `appVersion` and `appVersionName` = current `package.json` version (`@bubblewrap/core` reads
    the legacy `appVersion` key as versionName; `appVersionName` alone is ignored on load).
-2. `npx @bubblewrap/cli@1.27.0 update --skipVersionUpgrade --manifest=android/twa-manifest.json --directory=android`
-3. `node android/build.mjs` → `android/app-release-bundle.aab` (and `app-release-signed.apk`).
+2. `node scripts/android-build.mjs` → `android/app-release-bundle.aab` (and `app-release-signed.apk`).
+   It is non-interactive, with stdin closed for every child. If `android/manifest-checksum.txt`
+   is missing or no longer matches `twa-manifest.json` (SHA-1, as Bubblewrap computes it), it
+   first runs `bubblewrap update --skipVersionUpgrade`, which regenerates the Gradle project and
+   the checksum. Otherwise `bubblewrap build` would stop at its "apply changes?" prompt, and with a
+   closed stdin that aborts the build. Then `patch-sdk36.mjs`, then `bubblewrap build`.
    It puts `android/` on the child's `PATH`, because Bubblewrap runs a bare `gradlew.bat`, and that
    fails with "'gradlew.bat' is not recognized" when `NoDefaultCurrentDirectoryInExePath` is set
    (e.g. under Claude Code).
-4. Verify before uploading. Use Bubblewrap's JDK (`~/.bubblewrap/jdk/<jdk>/bin`); download
+3. Verify before uploading. Use the JDK from `jdkPath` (`<jdkPath>/bin`); download
    `bundletool-all-<ver>.jar` from github.com/google/bundletool/releases to a temp dir (not the repo):
    ```bash
    java -jar bundletool.jar dump manifest --bundle android/app-release-bundle.aab
@@ -110,8 +124,8 @@ no-op guard — it exists so an older/newer template can't silently regress the 
    `"Bunny's Math Quest"`, and the signer SHA-256 equal to the upload keystore's `upload` alias
    (`A2:FE:64:…:4C:FF`: the current upload key, generated 2026-11-18. That is the certificate's
    own "valid from" date and only means the key exists; it says nothing about Play accepting it).
-5. Commit `android/` changes (explicit paths) through the normal PR gate.
-6. Upload the `.aab` in Play Console — internal testing first, then promote. **Upload only once
+4. Commit `android/` changes (explicit paths) through the normal PR gate.
+5. Upload the `.aab` in Play Console — internal testing first, then promote. **Upload only once
    Play accepts the upload key.** Play Console accepts the current key only from
    **2026-11-20 15:46 CET**; before that, an AAB signed with it will not be accepted, even though
    it is correctly signed. Building and verifying earlier is fine.

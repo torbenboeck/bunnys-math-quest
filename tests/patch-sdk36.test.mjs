@@ -11,7 +11,7 @@ const gradle = (compile, target) => `android {
     defaultConfig {
         minSdkVersion 24
         targetSdkVersion ${target}
-        versionCode 6
+        versionCode 7
     }
 }
 `;
@@ -48,4 +48,11 @@ test('committed android/app/build.gradle already satisfies the guard', () => {
   assert.equal(src, real);
   assert.match(real, /\btargetSdkVersion\s+36\b/);
   assert.match(real, /\bminSdkVersion\s+24\b/);
+});
+
+test('committed build.gradle carries twa-manifest.json versionCode (7: in Play review)', () => {
+  const real = readFileSync(path.join(REPO, 'android', 'app', 'build.gradle'), 'utf8');
+  const twa = JSON.parse(readFileSync(path.join(REPO, 'android', 'twa-manifest.json'), 'utf8'));
+  assert.equal(twa.appVersionCode, 7);
+  assert.equal(/\bversionCode\s+(\d+)\b/.exec(real)?.[1], String(twa.appVersionCode));
 });

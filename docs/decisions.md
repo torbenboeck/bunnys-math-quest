@@ -18,7 +18,7 @@ loop-level judgment calls, per the low-interruption policy in scripts/run-superv
   `twa-manifest.json` afterwards and regenerates with `update`; launchers may ellipsize the label.
   Signing: `twa-manifest.json` carries an empty `signingKey.path` (the keystore location lives only
   in the gitignored `keystore.properties`; `tests/no-personal-paths.test.mjs` bans personal paths
-  in tracked `android/` and `docs/` files); `android/build.mjs` passes the
+  in tracked `android/` and `docs/` files); `android/build.mjs` (since 2026-11-23 `scripts/android-build.mjs`, matching the sibling repos) passes the
   real path/alias/passwords from the gitignored `android/keystore.properties`, so neither the
   keystore nor its location/passwords are committed. `android/patch-sdk36.mjs` enforces target/
   compile SDK ≥ 36 after every init/update. **[PROVISIONAL] it is a no-op on 1.27.0**, whose
