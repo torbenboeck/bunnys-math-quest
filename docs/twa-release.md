@@ -137,14 +137,18 @@ site, with no Play release. Only wrapper changes (SDK bumps, icon/name/colour, v
 
 `/.well-known/assetlinks.json` proves to Android that the Play app and this origin belong
 together — without a matching fingerprint the TWA shows browser UI. It is copied into every
-deploy by `scripts/deploy.mjs`. It carries **one** fingerprint: the **Play App Signing**
-certificate SHA-256 (`00:2F:53:…:A1:CE:DD`) — the cert Play re-signs every store install with.
-(#51 had recorded a wrong value, `2A:D4:…:CE:40`, corrected 2026-11-18 after a `keytool` check;
-see `docs/decisions.md`. Always verify with `keytool`, never transcribe from the Console page.)
-The upload-key fingerprint is deliberately absent: only a locally sideloaded
-`app-release-signed.apk` would need it (it then shows browser UI; store installs are unaffected).
+deploy by `scripts/deploy.mjs`. It carries **two** fingerprints:
 
-To re-verify the fingerprint: Play Console → *Test and release → App integrity → App signing key
+1. the **Play App Signing** certificate SHA-256 (`00:2F:53:…:A1:CE:DD`) — the cert Play re-signs
+   every store install with. (#51 had recorded a wrong value, `2A:D4:…:CE:40`, corrected
+   2026-11-18 after a `keytool` check; see `docs/decisions.md`. Always verify with `keytool`,
+   never transcribe from the Console page.)
+2. the **upload key** SHA-256 (`A2:FE:64:…:4C:FF`, alias `upload`, added 2026-11-23), so a
+   locally sideloaded `app-release-signed.apk` also runs without browser UI. Store installs only
+   need the first.
+
+`tests/assetlinks.test.mjs` pins both values. To re-verify the upload key:
+`keytool -list -v -keystore <storeFile> -alias upload`. To re-verify the app-signing fingerprint: Play Console → *Test and release → App integrity → App signing key
 certificate* → download `deployment_cert.der`, then
 `keytool -printcert -file deployment_cert.der` and compare the `SHA256:` line with the file.
 Verify live: `https://bunnys-math-quest.tbjensen.dk/.well-known/assetlinks.json` must return the
