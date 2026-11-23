@@ -21,7 +21,7 @@
     "alias": "upload"
   },
   "appVersionName": "3.8.14",
-  "appVersionCode": 6,
+  "appVersionCode": 7,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://bunnys-math-quest.tbjensen.dk/manifest.webmanifest",
