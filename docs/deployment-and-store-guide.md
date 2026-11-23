@@ -57,6 +57,10 @@ step — it serves the repo root as-is.)
 
 ## Part 2 — Google Play (TWA via Bubblewrap)
 
+> **Superseded by `docs/twa-release.md`.** The wrapper now lives in-repo under `android/` (scripted
+> `init`, `keystore.properties` signing, target SDK 36 guard). The steps below are the original
+> first-launch sketch, kept for history — do not follow them (they would create a new signing key).
+
 1. **Play Console account** — register ($25 one-time) at play.google.com/console.
 2. **Generate the Android project** from the live manifest:
    ```bash

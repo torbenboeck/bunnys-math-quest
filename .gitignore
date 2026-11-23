@@ -58,3 +58,15 @@ tmp/
 *-tmp/
 eslint-tmp/
 tests/*.tmp.mjs
+
+# Android TWA wrapper (android/) — signing material never enters the repo
+*.jks
+*.keystore
+keystore.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/*.aab
+android/*.apk
+android/*.idsig
