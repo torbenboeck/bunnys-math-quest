@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<!-- Static, self-contained privacy policy served at the deploy root
+     (https://bunnys-math-quest.tbjensen.dk/privacy) — the public privacy-policy URL
+     stores require. da/en/de switcher; defaults to the saved game locale, then the browser.
+     T-306 / iteration 21. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="index,follow">
+<title>Privacy Policy — Bunny's Math Quest</title>
+<style>
+  :root{ --bg:#0f0f1a; --panel:#171723; --text:#eef0f6; --muted:#9aa0b4; --accent:#56935f; --line:#2e2e44; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.6; }
+  .wrap{ max-width:760px; margin:0 auto; padding:28px 18px 64px; }
+  header{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:8px; }
+  h1{ font-size:clamp(22px,5vw,30px); margin:0; letter-spacing:.5px; }
+  h2{ font-size:18px; margin:28px 0 8px; color:#cdd2e4; }
+  p,li{ color:#d7dbe8; }
+  a{ color:#7fd0a3; }
+  .muted{ color:var(--muted); font-size:14px; }
+  .langbar{ margin-left:auto; display:flex; gap:6px; }
+  .langbar button{ background:#262636; color:var(--text); border:1px solid #3a3a52; border-radius:8px;
+    padding:6px 10px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+  .langbar button.active{ background:var(--accent); border-color:#6fb377; }
+  .card{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin-top:18px; }
+  .back{ display:inline-block; margin-top:26px; font-weight:700; }
+  ul{ padding-left:20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="pageTitle"></h1>
+    <nav class="langbar" id="langbar" aria-label="Language">
+      <button data-loc="da-DK" type="button">DA</button>
+      <button data-loc="en-US" type="button">EN</button>
+      <button data-loc="de-DE" type="button">DE</button>
+    </nav>
+  </header>
+  <p class="muted" id="updated"></p>
+  <div class="card"><div id="body"></div></div>
+  <p class="back"><a id="backLink" href="index.html"></a> &nbsp;·&nbsp; <a id="crossLink" href="https://bunnys-math-quest.tbjensen.dk/terms"></a></p>
+</div>
+<script>
+"use strict";
+// Effective date is fixed at authoring time (no wall-clock) so the page is deterministic.
+var EFFECTIVE = "2026-06-17";
+var DOC = {
+  "da-DK": {
+    title: "Privatlivspolitik",
+    updated: "Gælder fra " + EFFECTIVE,
+    back: "← Tilbage til spillet",
+    cross: "Vilkår for brug →",
+    html:
+      "<p><strong>Bunny's Math Quest</strong> er et matematikspil for børn. Vi tager privatliv alvorligt — især for børn — og holder det enkelt: <strong>spillet indsamler ingen personlige oplysninger.</strong></p>" +
+      "<h2>Hvem er dataansvarlig?</h2>" +
+      "<p>Bluestar I/S (CVR 44435179), Danmark. Kontakt: <a href=\"mailto:support@tbjensen.dk\">support@tbjensen.dk</a>.</p>" +
+      "<h2>Hvilke data indsamler vi?</h2>" +
+      "<p><strong>Ingen.</strong> Spillet har ingen konti, ingen reklamer, ingen køb i appen og ingen tredjeparts-sporing eller analyse. Vi sender ingen data nogen steder hen.</p>" +
+      "<h2>Hvad gemmes på enheden?</h2>" +
+      "<p>Spillet gemmer nogle få ting <em>lokalt på din enhed</em> (i browserens localStorage), så spillet husker dig mellem gangene: dit valgte navn, dine fremskridt og dine indstillinger (sprog m.m.). Disse data forlader <strong>aldrig</strong> enheden og deles ikke med os eller andre.</p>" +
+      "<h2>Børns privatliv (COPPA / GDPR-K)</h2>" +
+      "<p>Da spillet ikke indsamler eller sender personlige oplysninger, er det egnet til børn. Der er intet at give samtykke til, fordi der ikke sker nogen dataindsamling ud over den lokale lagring på enheden.</p>" +
+      "<h2>Sådan sletter du dine data</h2>" +
+      "<ul><li>Nulstil fremskridt i spillets indstillinger, eller</li><li>afinstaller appen / ryd browserdata for siden — så fjernes al lokal lagring.</li></ul>" +
+      "<h2>Ændringer</h2>" +
+      "<p>Opdateres denne politik, ændrer vi datoen ovenfor.</p>"
+  },
+  "en-US": {
+    title: "Privacy Policy",
+    updated: "Effective " + EFFECTIVE,
+    back: "← Back to the game",
+    cross: "Terms of Use →",
+    html:
+      "<p><strong>Bunny's Math Quest</strong> is a math game for children. We take privacy seriously — especially for children — and keep it simple: <strong>the game collects no personal data.</strong></p>" +
+      "<h2>Who is the data controller?</h2>" +
+      "<p>Bluestar I/S (CVR 44435179), Denmark. Contact: <a href=\"mailto:support@tbjensen.dk\">support@tbjensen.dk</a>.</p>" +
+      "<h2>What data do we collect?</h2>" +
+      "<p><strong>None.</strong> The game has no accounts, no ads, no in-app purchases, and no third-party tracking or analytics. We do not transmit any data anywhere.</p>" +
+      "<h2>What is stored on the device?</h2>" +
+      "<p>The game saves a few things <em>locally on your device</em> (in the browser's localStorage) so it can remember you between sessions: your chosen name, your progress, and your settings (such as language). This data <strong>never</strong> leaves the device and is not shared with us or anyone else.</p>" +
+      "<h2>Children's privacy (COPPA / GDPR-K)</h2>" +
+      "<p>Because the game collects and transmits no personal data, it is suitable for children. There is nothing to consent to, because no data collection happens beyond the local on-device storage.</p>" +
+      "<h2>How to delete your data</h2>" +
+      "<ul><li>Reset progress in the game's settings, or</li><li>uninstall the app / clear site data — this removes all local storage.</li></ul>" +
+      "<h2>Changes</h2>" +
+      "<p>If we update this policy, we will change the date above.</p>"
+  },
+  "de-DE": {
+    title: "Datenschutzerklärung",
+    updated: "Gültig ab " + EFFECTIVE,
+    back: "← Zurück zum Spiel",
+    cross: "Nutzungsbedingungen →",
+    html:
+      "<p><strong>Bunny's Math Quest</strong> ist ein Mathe-Spiel für Kinder. Wir nehmen Datenschutz ernst — besonders bei Kindern — und halten es einfach: <strong>Das Spiel erhebt keine personenbezogenen Daten.</strong></p>" +
+      "<h2>Wer ist verantwortlich?</h2>" +
+      "<p>Bluestar I/S (CVR 44435179), Dänemark. Kontakt: <a href=\"mailto:support@tbjensen.dk\">support@tbjensen.dk</a>.</p>" +
+      "<h2>Welche Daten erheben wir?</h2>" +
+      "<p><strong>Keine.</strong> Das Spiel hat keine Konten, keine Werbung, keine In-App-Käufe und kein Tracking bzw. keine Analyse durch Dritte. Wir übertragen keine Daten.</p>" +
+      "<h2>Was wird auf dem Gerät gespeichert?</h2>" +
+      "<p>Das Spiel speichert einige Dinge <em>lokal auf deinem Gerät</em> (im localStorage des Browsers), damit es dich zwischen den Sitzungen wiedererkennt: deinen gewählten Namen, deinen Fortschritt und deine Einstellungen (z. B. Sprache). Diese Daten verlassen das Gerät <strong>nie</strong> und werden nicht mit uns oder anderen geteilt.</p>" +
+      "<h2>Datenschutz für Kinder (COPPA / GDPR-K)</h2>" +
+      "<p>Da das Spiel keine personenbezogenen Daten erhebt oder überträgt, ist es für Kinder geeignet. Es gibt nichts einzuwilligen, da außer der lokalen Speicherung auf dem Gerät keine Datenerhebung stattfindet.</p>" +
+      "<h2>So löschst du deine Daten</h2>" +
+      "<ul><li>Setze den Fortschritt in den Einstellungen des Spiels zurück, oder</li><li>deinstalliere die App / lösche die Website-Daten — damit wird der gesamte lokale Speicher entfernt.</li></ul>" +
+      "<h2>Änderungen</h2>" +
+      "<p>Wenn wir diese Richtlinie aktualisieren, ändern wir das obige Datum.</p>"
+  }
+};
+function pickLocale(){
+  try{ var s = localStorage.getItem("bunnys-math-quest-lang"); if(s && DOC[s]) return s; }catch(e){}
+  var n = (navigator.language || "en").toLowerCase();
+  if(n.indexOf("da") === 0) return "da-DK";
+  if(n.indexOf("de") === 0) return "de-DE";
+  return "en-US";
+}
+function render(loc){
+  var d = DOC[loc] || DOC["en-US"];
+  document.documentElement.lang = loc.slice(0,2);
+  document.getElementById("pageTitle").textContent = d.title;
+  document.title = d.title + " — Bunny's Math Quest";
+  document.getElementById("updated").textContent = d.updated;
+  document.getElementById("body").innerHTML = d.html;
+  document.getElementById("backLink").textContent = d.back;
+  document.getElementById("crossLink").textContent = d.cross;
+  var btns = document.querySelectorAll("#langbar button");
+  for(var i=0;i<btns.length;i++){ btns[i].classList.toggle("active", btns[i].getAttribute("data-loc") === loc); }
+}
+document.querySelectorAll("#langbar button").forEach(function(b){
+  b.addEventListener("click", function(){
+    var loc = b.getAttribute("data-loc");
+    try{ localStorage.setItem("bunnys-math-quest-lang", loc); }catch(e){}
+    render(loc);
+  });
+});
+render(pickLocale());
+</script>
+</body>
+</html>
