@@ -46,3 +46,24 @@ Run in order after word-quest (`20261125-114130`, FAIL) and time-tiles (`2026112
 
 Codex also noted that the node tests could not run inside its sandbox (its node shim reports a
 missing installation); the suite passes locally (129 unit tests, playthrough, lint).
+
+Round 3's finding 1 is fixed in word-quest `2e1358c` (links and junctions resolved, relative paths
+against the root) and `65e3e0f` (protected names on the resolved target, hard links), and copied
+here from `a50928c` with the rest of word-quest's Bash-hook rounds. The Bash hook is a tripwire,
+not a sandbox (`docs/decisions.md`, 2026-11-25); the stop rule is in `docs/backlog.md`.
+
+## Round 4 — `20261125-201408.md` (`claude -p`, `--base main`): VERDICT: PASS
+
+The reviewer was the default `claude -p`, because Codex was unavailable (usage limit until
+22:18). It ran after word-quest (last verdict `20261125-181657`, FAIL, fixed in `a50928c`) and
+time-tiles (PASS). The reviewer could not run commands, so it judged from the code; the suite
+passes locally (smoke 206/206, 135 unit tests plus playthrough, lint).
+
+Five non-blocking observations, recorded here and not acted on yet (waiting for Torben):
+1. The 3.8.15 deploy came before a passing review.
+2. `scripts/smoke-perms.sh` is out of date about repo-local hooks and doesn't run the hook smoke.
+3. The headers in `scripts/codex-review.sh:23` and `tests/codex-review.test.mjs` name the wrong
+   repo.
+4. A test in `tests/codex-review.test.mjs` fails if `tmp/review/summarised` exists, so it collides
+   with a review that is running.
+5. `scripts/lint.mjs` doesn't lint the hooks' `payload.mjs`.
