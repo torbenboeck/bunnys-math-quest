@@ -35,7 +35,7 @@ via `package.json` → injected as `window.BMQ_VERSION`; each step deploys to `d
 | `eslint.config.mjs`, `scripts/lint.mjs` | Lint gate (`npm run lint`): determinism ban on the engine region + hygiene on Node modules (T-309, series §7). |
 | `assets/` | Static assets shipped with each deploy (e.g. `bunny-spritesheet.png`, 1536×1024, 7 frames). |
 | `scripts/bump-version.mjs` | Patch-bump `package.json` version. |
-| `scripts/deploy.mjs` | Copy build + assets into `deploy/<version>/`; point `deploy/latest/` at it. |
+| `scripts/deploy.mjs` | Copy build + assets into `deploy/<version>/`, then copy that into `deploy/latest/` (a plain directory, never a junction/symlink; `tests/deploy-latest.test.mjs`). |
 | `deploy/<version>/` | Per-version deploy artifacts (committed history of each shipped step). |
 | `docs/future-features.md` | Backlog of documented-but-unimplemented features (e.g. Ekspert-mode). |
 | `verification.md` | Acceptance criteria, table schema. Must end with `DONE` when complete. |
@@ -67,7 +67,7 @@ After each task that changes runtime code or assets, once tests pass:
 ```bash
 node scripts/bump-version.mjs  # patch-bump package.json FIRST — build stamps this version
 npm run build                  # prebuild runs the unit suite; aborts on failure
-node scripts/deploy.mjs        # copy build + assets to deploy/<version>/, update deploy/latest/
+node scripts/deploy.mjs        # copy build + assets to deploy/<version>/, then a plain copy to deploy/latest/
 ```
 
 > **Order matters: bump BEFORE build.** `build.mjs` stamps `package.json`'s version into
