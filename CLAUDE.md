@@ -85,8 +85,9 @@ Pages, which serves the repo root; no `netlify.toml` / `.nojekyll` — T-309.)
 
 All code work flows through **pull requests on `main`** — no direct commits, no force-push (branch
 protection enforces this server-side). Branch from up-to-date `main`, make one scoped change, build
-+ run the full e2e suite, self-review the diff (`/review`), then open a PR and squash-merge after
-green CI **and** user approval. The full procedure (including the GitHub auth-failure protocol) is
++ run the full e2e suite, self-review the diff (`/review`), commit locally, then the **human pushes
+the branch** (the agent never pushes; see *Non-negotiable invariants*), a PR is opened, and it is
+squash-merged after green CI **and** user approval. The full procedure (including the GitHub auth-failure protocol) is
 in `CONTRIBUTING.md` / `AGENTS.md`. **`origin/master` is stale — never base or merge PRs on it.**
 
 #### Codex review cycle cap — up to 5 autonomous cycles before blocking

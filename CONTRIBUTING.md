@@ -31,10 +31,12 @@ All code work flows through **pull requests on `main`** — no direct commits to
    single engine anchors, dict `.md` ↔ `INLINE_DICTS` parity, `window.*` names present in
    `build.mjs` `RESERVED`, the localStorage migration chain, and `verification.md` ending in
    `DONE`. Address every blocking issue; re-review after edits.
-5. **Commit + push** (conventional, imperative, ≤72-char subject):
+5. **Commit + push** (conventional, imperative, ≤72-char subject). The agent commits locally;
+   **the branch push is done by the human, never the agent** (see `CLAUDE.md` → *Non-negotiable
+   invariants*):
    ```bash
    git add -A && git commit -m "fix(sprite): contain-fit crop so the bunny isn't clipped"
-   git push -u origin feature/<short-kebab-name>
+   git push -u origin feature/<short-kebab-name>   # human only
    ```
 6. **Open a PR** with `gh pr create --fill --base main` and fill in
    [`.github/pull_request_template.md`](.github/pull_request_template.md) (summary, changes,
