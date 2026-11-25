@@ -4,6 +4,8 @@
 # math-quest harness is .sh on a Git Bash runtime, and `core.autocrlf=true` is the common
 # Windows default, so without this a fresh clone can check the drivers out with CRLF.)
 *.sh   text eol=lf
+# Git hooks have no extension; CRLF would break the pre-push guard's bash parse.
+scripts/githooks/*  text eol=lf
 *.ps1  text eol=crlf
 *      text=auto
 # Android TWA wrapper (android/): the Gradle wrapper script must stay LF for Linux/CI,

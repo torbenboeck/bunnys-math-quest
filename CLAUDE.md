@@ -186,7 +186,9 @@ These mirror the user-level auto-mode rules for this repo, so the repo's own rul
 as strict as `~/.claude/settings.json` (which keeps its entries).
 
 - **Pushing is HUMAN-ONLY.** The autonomous loop commits locally and **never pushes**; `git push`
-  to origin is a human action. (This repo has no pre-push guard script; the rule is the gate.)
+  to origin is a human action, gated by the `scripts/githooks/pre-push` guard (blocks unless
+  `ALLOW_PUSH=1` is set for that one invocation; activate per clone with
+  `git config core.hooksPath scripts/githooks`; tested by `tests/pre-push.test.mjs`).
 - **No force-push, no history rewrite of `main`.** Never `git push --force` / `--force-with-lease`
   / a `+refspec`, and never rewrite history that `main` contains (branch protection guards the
   remote too). This holds for the human-gated push as well.
