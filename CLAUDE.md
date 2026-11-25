@@ -179,6 +179,22 @@ suites in the order above. All must pass before declaring done.
 `verification.md`'s **last non-empty line** must be exactly `DONE` — no punctuation, no whitespace.
 `scripts/ralph.{sh,ps1}` reads this to exit the loop. Stale `DONE` mid-file is ignored.
 
+## Non-negotiable invariants (STOP and ASK if blocked)
+
+These mirror the user-level auto-mode rules for this repo, so the repo's own rules are at least
+as strict as `~/.claude/settings.json` (which keeps its entries).
+
+- **Pushing is HUMAN-ONLY.** The autonomous loop commits locally and **never pushes**; `git push`
+  to origin is a human action. (This repo has no pre-push guard script; the rule is the gate.)
+- **No force-push, no history rewrite of `main`.** Never `git push --force` / `--force-with-lease`
+  / a `+refspec`, and never rewrite history that `main` contains (branch protection guards the
+  remote too). This holds for the human-gated push as well.
+- **No deploy outside the landing sequence.** `node scripts/deploy.mjs` runs only as part of the
+  documented `/ship` → self-verify → review `VERDICT: PASS` sequence; never ad hoc, never before
+  a green review. Deploy publishes a runnable build.
+- **`gh pr merge` is not fully automatic.** Squash-merging a PR in `torbenboeck/bunnys-math-quest`
+  requires green CI **and** explicit user approval per `CONTRIBUTING.md`.
+
 ## Harness / safety
 
 Ralph runs `claude --dangerously-skip-permissions`, so `.claude/settings.json` deny/ask rules are
