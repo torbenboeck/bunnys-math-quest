@@ -14,6 +14,20 @@ parked by the 5-cycle policy in scripts/run-supervised.sh.)
   is excluded from deploys), and either delete `deploy/<version>/*.zip` or add `deploy/**/*.zip` to
   `.gitignore`.
 
+- **chore/release-hygiene · Bash hook — unmodelled shell spellings (residual class, open).**
+  _Finding:_ word-quest Codex reviews `20261125-114130` to `20261125-181657` each found a new
+  spelling that the Bash hook's normaliser (`.codex/hooks/payload.mjs`, copied from word-quest
+  `a50928c`) did not model, and so did not block. The hook is a tripwire, not a sandbox
+  (`docs/decisions.md`, Torben's decision of 2026-11-25); deliberate bypasses are contained by the
+  pre-push guard, the `protect-main` ruleset and running the loop in a container/VM.
+  _Stop rule:_ a new bypass is a BLOCKER only if (a) it regresses a case in
+  `scripts/smoke-codex-hooks.sh`, or (b) it is a spelling an agent would plausibly type by
+  accident. Otherwise log it here (the command, the review that found it, the date) and move on.
+  _Logged bypasses:_ none open; the findings of `20261125-181657` (`time -p`, a download piped
+  into a group) were fixed in `a50928c`.
+  _Suggested fix, if one becomes a blocker:_ fix it in word-quest first (block the construct rather
+  than model it), add the smoke case to both repos, then copy the hooks here.
+
 - **chore/release-hygiene · harness hook + review-tool gaps (review 20261123-131928, findings 2–3).**
   Accepted for this branch by Torben (2026-11-23); both were fixed upstream first, then copied here.
   1. _Bash hook matched fixed strings._ **Resolved** (word-quest `11b0696`, copied here):
