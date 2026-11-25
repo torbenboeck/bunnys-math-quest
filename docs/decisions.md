@@ -5,6 +5,13 @@ the choice, the rationale, how to reverse. Tag provisional calls `[PROVISIONAL]`
 (Architecture decisions live in `docs/architecture/decision-log.md` — this file is for
 loop-level judgment calls, per the low-interruption policy in scripts/run-supervised.sh.)
 
+- 2026-11-25 · **chore/smoke-wiring** · **Deploy only after a passing review.** v3.8.15 was
+  deployed on `chore/release-hygiene` while every recorded review of that branch was still FAIL
+  (`20261123-131928`, `20261123-151724`, `20261125-115349`); the PASS came later
+  (`20261125-201408`, which flagged the order). No rebuild: `deploy.mjs` is idempotent and a
+  re-run after the PASS would produce the same files. From now on the order is review PASS, then
+  bump, build, deploy; CLAUDE.md *Per-task deploy* now says so, matching the invariant. Reverse by
+  dropping the review condition from *Per-task deploy* (the invariant would then need changing too).
 - 2026-11-25 · **chore/release-hygiene** · **The Bash hook is a tripwire, not a sandbox.** Human
   decision by Torben, 25 Nov 2026, after Codex rounds in word-quest (the hooks reference) each
   found new ways past the Bash hook's normaliser. The Codex Bash hook (`.codex/hooks/pre_tool_bash.sh`

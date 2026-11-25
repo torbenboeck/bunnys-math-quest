@@ -62,7 +62,8 @@ via `package.json` → injected as `window.BMQ_VERSION`; each step deploys to `d
 
 ### Per-task deploy
 
-After each task that changes runtime code or assets, once tests pass:
+After each task that changes runtime code or assets, once tests pass **and the review is
+`VERDICT: PASS`** (never before a green review; see *Non-negotiable invariants*):
 
 ```bash
 node scripts/bump-version.mjs  # patch-bump package.json FIRST — build stamps this version
