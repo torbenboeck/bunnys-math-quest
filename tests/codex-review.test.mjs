@@ -15,7 +15,8 @@ import { PROFILE_ROOT, PLACEHOLDER } from '../scripts/personal-paths.mjs';
 const GIT_BASH = 'C:\\Program Files\\Git\\bin\\bash.exe';
 const BASH = process.platform === 'win32' && existsSync(GIT_BASH) ? GIT_BASH : 'bash';
 
-// time-tiles only (diverges from the bunnys-word-quest reference): the `node@16.20.2`
+// From time-tiles c91dc7b (diverges from the bunnys-word-quest reference). Needed there, harmless
+// here (math-quest has no node shim in node_modules): time-tiles' `node@16.20.2`
 // devDependency puts a Git Bash shim at node_modules/.bin/node that execs a placeholder file on
 // Windows, and `npm test` puts node_modules dirs first on PATH, so `node` in the scripts and
 // hooks (redaction, fake reviewer, payload parsing) would fail. Claude Code and a hand run use

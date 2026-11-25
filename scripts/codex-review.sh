@@ -20,8 +20,9 @@
 #                                    summarised instead of sent (default 100000)
 #          REVIEW_LOG_DIR=<dir>      overrides docs/reviews (tests/codex-review.test.mjs)
 # Scratch: tmp/review/ (gitignored, inside the repo), removed on exit.
-# Reference copy: this repo is the reference for the review tooling shared with Bunny's
-# Math Quest (scripts/codex-review.sh, scripts/personal-paths.mjs, tests/codex-review.test.mjs).
+# Copy: bunnys-word-quest is the reference for the review tooling shared with this repo
+# (scripts/codex-review.sh, scripts/personal-paths.mjs, tests/codex-review.test.mjs); change it
+# there first. This header is the only local difference in this file.
 # See docs/codex-review-setup.md.
 
 set -uo pipefail
