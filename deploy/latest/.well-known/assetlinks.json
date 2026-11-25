@@ -1,19 +1,24 @@
 [
   {
     "_comment": [
-      "PLACEHOLDER — Digital Asset Links for the future Google Play TWA (T-306 / iteration 21).",
-      "The path must exist and deploy now; the real value is finalized when the TWA is built.",
-      "Package id follows the Bunny series namespace: dk.tbjensen.bunny.mathquest (series-conventions §1).",
-      "Plan: use Google Play App Signing — Google holds the app signing key; we keep a recoverable",
-      "upload key off-repo. Put the SHA-256 of the *Play app-signing* certificate (from Play Console →",
-      "Setup → App signing) into sha256_cert_fingerprints below, then re-deploy. See",
-      "docs/deployment-and-store-guide.md Part 2 and docs/store-metadata.md."
+      "Digital Asset Links for the Google Play TWA (dk.tbjensen.bunny.mathquest).",
+      "Two fingerprints. 1) 00:2F:53:...:CE:DD = the *Play App Signing* certificate SHA-256",
+      "(Play Console -> App integrity -> App signing key certificate;",
+      "keytool -printcert -file deployment_cert.der): every store install is signed with it.",
+      "Corrected 2026-11-18: #51 (2026-08-07) had recorded a wrong value.",
+      "2) A2:FE:64:...:4C:FF = the *upload* key SHA-256 (keystore alias `upload`, generated",
+      "2026-11-18), so a sideloaded app-release-signed.apk also runs without browser UI.",
+      "Served from the repo root on main",
+      "(Cloudflare Pages) — a change here must be committed+merged to go live."
     ],
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
       "package_name": "dk.tbjensen.bunny.mathquest",
-      "sha256_cert_fingerprints": ["REPLACE_WITH_PLAY_APP_SIGNING_SHA256"]
+      "sha256_cert_fingerprints": [
+        "00:2F:53:C4:9C:31:EC:90:DE:93:E9:12:ED:F2:C0:52:DB:50:33:16:E7:FF:6C:4F:17:7C:D8:A5:72:A1:CE:DD",
+        "A2:FE:64:17:9A:51:F0:DD:26:E2:42:6A:4F:D4:19:4F:04:E1:79:31:68:D9:E4:65:2D:F4:48:6C:4D:A3:4C:FF"
+      ]
     }
   }
 ]

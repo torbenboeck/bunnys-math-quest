@@ -78,8 +78,9 @@ An Organization account requires a **D-U-N-S number** (free, but issuance can ta
 - Rebuild: follow **`docs/twa-release.md`** → *Build a release*. In `android/twa-manifest.json`
   bump `appVersionCode` (+1, always) **and** set both `appVersion` and `appVersionName` to the
   current `package.json` version (Bubblewrap reads the legacy `appVersion` key as versionName;
-  `appVersionName` alone is ignored) → `bubblewrap update --skipVersionUpgrade` →
-  `node android/patch-sdk36.mjs` → `node android/build.mjs` → verify → upload the new `.aab`,
+  `appVersionName` alone is ignored) →
+  `node scripts/android-build.mjs` (runs `bubblewrap update --skipVersionUpgrade` when the
+  manifest changed, then `patch-sdk36`, then the signed build) → verify → upload the new `.aab`,
   roll out. Same upload key every time.
 
 ---

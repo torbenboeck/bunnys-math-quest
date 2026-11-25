@@ -29,13 +29,14 @@ const ORIGIN = 'https://bunnys-math-quest.tbjensen.dk';
 const APP_NAME = "Bunny's Math Quest";
 const PACKAGE_ID = 'dk.tbjensen.bunny.mathquest';
 // Re-running over an existing project keeps its versionCode (a fresh init would reset it and
-// Play rejects a code it has already seen); 6 is the first in-repo build (Play's highest was 5).
+// Play rejects a code it has already seen). A from-nothing init starts above Play's highest
+// known code: 7 (built by `bubblewrap update`, in review 2026-11-23), so 8.
 const existingTwa = join(ANDROID, 'twa-manifest.json');
 const VERSION_CODE = existsSync(existingTwa)
   ? String(JSON.parse(readFileSync(existingTwa, 'utf8')).appVersionCode)
-  : '6';
+  : '8';
 // twa-manifest.json's signingKey.path is committed EMPTY: the keystore location exists only in the
-// gitignored keystore.properties, and android/build.mjs injects it via --signingKeyPath. Bubblewrap
+// gitignored keystore.properties, and scripts/android-build.mjs injects it via --signingKeyPath. Bubblewrap
 // tolerates "" (build never checks the path); a bare `bubblewrap build` fails at signing instead.
 const KEYSTORE_PATH_PLACEHOLDER = '';
 

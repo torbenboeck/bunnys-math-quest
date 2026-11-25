@@ -47,9 +47,10 @@ via `package.json` → injected as `window.BMQ_VERSION`; each step deploys to `d
 | `docs/escalations.md`, `docs/decisions.md`, `docs/backlog.md` | Loop state: human gates, judgment calls, deferred findings. |
 | `docs/ralph-loop.md` | Ralph mechanics. **Read before running the loop.** |
 | `docs/architecture/decision-log.md` | ADR log. Append per real decision. |
-| `android/` | **Google Play TWA wrapper** (Bubblewrap project, package `dk.tbjensen.bunny.mathquest`): `twa-manifest.json` + generated Gradle project, `bubblewrap-init.mjs` (scripted init), `build.mjs` (signed `.aab`), `patch-sdk36.mjs` (target SDK ≥ 36). Signing via gitignored `keystore.properties`. Runbook: `docs/twa-release.md`. |
+| `android/` | **Google Play TWA wrapper** (Bubblewrap project, package `dk.tbjensen.bunny.mathquest`): `twa-manifest.json` + generated Gradle project, `bubblewrap-init.mjs` (scripted init), `patch-sdk36.mjs` (target SDK ≥ 36). Signed `.aab` via `scripts/android-build.mjs` (signing from gitignored `keystore.properties`). Runbook: `docs/twa-release.md`. |
 | `docs/twa-release.md` | TWA runbook: recreate / build / verify / upload the wrapper; Digital Asset Links (`.well-known/assetlinks.json`). |
 | `scripts/codex-review.sh`, `docs/codex-review-setup.md` | Local adversarial review (`--base main`, `REVIEW_CMD='codex exec --sandbox read-only -'`) → `docs/reviews/<timestamp>.md` + `VERDICT:`. |
+| `.codex/hooks.json`, `.codex/hooks/`, `.claude/hooks/` (`pre_tool_write.sh`, `payload.mjs`, `_lib.sh`) | Safety hooks copied verbatim from bunnys-word-quest (the reference); shared files are identical in both dirs. They parse the payload with node (`payload.mjs`; no node = blocked): writes only inside the repo root, checked on the resolved target (links, junctions, hard links); the Codex bash hook normalises the decoded command before its deny rules and is a **tripwire, not a sandbox** (`docs/decisions.md` 2026-11-25; stop rule in `docs/backlog.md`). Codex side uses repo-relative commands; Claude side is wired in `.claude/settings.json` (write hook only). Smoke: `scripts/smoke-codex-hooks.sh` (run by `tests/codex-hooks.test.mjs`). |
 | `scripts/personal-paths.mjs` | The one "personal path" definition: redacts review logs (used by `codex-review.sh`) and backs `tests/no-personal-paths.test.mjs`. Shared with bunnys-word-quest. |
 
 ## Build pipeline — the core workflow
@@ -84,8 +85,9 @@ Pages, which serves the repo root; no `netlify.toml` / `.nojekyll` — T-309.)
 
 All code work flows through **pull requests on `main`** — no direct commits, no force-push (branch
 protection enforces this server-side). Branch from up-to-date `main`, make one scoped change, build
-+ run the full e2e suite, self-review the diff (`/review`), then open a PR and squash-merge after
-green CI **and** user approval. The full procedure (including the GitHub auth-failure protocol) is
++ run the full e2e suite, self-review the diff (`/review`), commit locally, then the **human pushes
+the branch** (the agent never pushes; see *Non-negotiable invariants*), a PR is opened, and it is
+squash-merged after green CI **and** user approval. The full procedure (including the GitHub auth-failure protocol) is
 in `CONTRIBUTING.md` / `AGENTS.md`. **`origin/master` is stale — never base or merge PRs on it.**
 
 #### Codex review cycle cap — up to 5 autonomous cycles before blocking
@@ -177,6 +179,24 @@ suites in the order above. All must pass before declaring done.
 
 `verification.md`'s **last non-empty line** must be exactly `DONE` — no punctuation, no whitespace.
 `scripts/ralph.{sh,ps1}` reads this to exit the loop. Stale `DONE` mid-file is ignored.
+
+## Non-negotiable invariants (STOP and ASK if blocked)
+
+These mirror the user-level auto-mode rules for this repo, so the repo's own rules are at least
+as strict as `~/.claude/settings.json` (which keeps its entries).
+
+- **Pushing is HUMAN-ONLY.** The autonomous loop commits locally and **never pushes**; `git push`
+  to origin is a human action, gated by the `scripts/githooks/pre-push` guard (blocks unless
+  `ALLOW_PUSH=1` is set for that one invocation; activate per clone with
+  `git config core.hooksPath scripts/githooks`; tested by `tests/pre-push.test.mjs`).
+- **No force-push, no history rewrite of `main`.** Never `git push --force` / `--force-with-lease`
+  / a `+refspec`, and never rewrite history that `main` contains (branch protection guards the
+  remote too). This holds for the human-gated push as well.
+- **No deploy outside the landing sequence.** `node scripts/deploy.mjs` runs only as part of the
+  documented `/ship` → self-verify → review `VERDICT: PASS` sequence; never ad hoc, never before
+  a green review. Deploy publishes a runnable build.
+- **`gh pr merge` is not fully automatic.** Squash-merging a PR in `torbenboeck/bunnys-math-quest`
+  requires green CI **and** explicit user approval per `CONTRIBUTING.md`.
 
 ## Harness / safety
 
