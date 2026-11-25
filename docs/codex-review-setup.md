@@ -8,7 +8,10 @@ squash-merge; it does not replace them.
 
 **bunnys-word-quest is the reference** for the shared review tooling: `scripts/codex-review.sh`,
 `scripts/personal-paths.mjs`, `tests/codex-review.test.mjs` and `tests/fixtures/fake-reviewer.mjs`.
-Change them there first, then copy them here. The current copies come from word-quest `9700e0d`.
+Change them there first, then copy them here. The script comes from word-quest `a50928c`
+(containment of `REVIEW_LOG_DIR` and `tmp/review` is checked through links and junctions). The
+test comes from time-tiles `c91dc7b`, which is the `a50928c` test with the "summarised: none"
+check moved into a small fixture repo (so a large pending diff in the real tree cannot fail it).
 The only local deviation: the `run-supervised.sh` test does not assert a `codex-review.sh` call,
 because this repo's loop reviews through the PR flow.
 

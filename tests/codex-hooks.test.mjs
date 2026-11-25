@@ -1,4 +1,4 @@
-// The write-safety hooks (.codex/ and .claude/, copied from bunnys-word-quest 11b0696) must stay
+// The write-safety hooks (.codex/ and .claude/, copied from bunnys-word-quest a50928c) must stay
 // wired and fail-closed: runs scripts/smoke-codex-hooks.sh, which exercises every block/allow case.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,6 +30,7 @@ test('shared hook files are identical and the write hook has no mount-path allow
   assert.match(read('.codex', 'payload.mjs'), /JSON\.parse\(/, 'the payload must be parsed as JSON, not pattern-matched');
   assert.match(read('.codex', '_lib.sh'), /\|\| block "node not found/, 'a missing node must block the call');
   assert.match(read('.codex', 'pre_tool_bash.sh'), /parse_payload/, 'the bash hook must parse the payload too');
+  assert.match(read('.codex', 'pre_tool_write.sh'), /^parse_payload contain "\$root"$/m, 'containment is checked on the filesystem (links, junctions)');
 });
 
 test('hook smoke: every .claude/ and .codex/ case passes', () => {
@@ -44,17 +45,52 @@ test('hook smoke: every .claude/ and .codex/ case passes', () => {
     'write /outside/sessions/ path', 'write /mnt/ path', 'payload without file_path',
     'unparseable payload', 'escape, root from cwd', 'write .git./config (trailing-dot alias)',
     'write .git /config (trailing-space alias)', 'write .GIT./hooks (uppercase dot alias)',
-    'write .env with trailing space'];
+    'write .env with trailing space',
+    // Links and junctions resolved on the filesystem (math-quest review 20261125-115349, round 3).
+    'write through a link/junction (absolute)', 'relative path through a link/junction',
+    'new dirs under a link/junction', 'link/junction under the repo root',
+    // Protected names on the resolved target (word-quest Codex review 20261125-171754 #2).
+    'write through a junction to .git', 'new file through a junction to .git', 'write a hard link to .env'];
+  const allowed = ['relative path resolves against the root', 'new dirs under a real dir in the root',
+    'write an existing single-link file'];
   for (const prefix of ['', 'codex: ']) {
     for (const name of blocked) {
       assert.ok(r.stdout.includes(`PASS  (blocked) ${prefix}${name}`), `missing smoke case: ${prefix}${name}`);
+    }
+    for (const name of allowed) {
+      assert.ok(r.stdout.includes(`PASS  (allowed) ${prefix}${name}`), `missing smoke case: ${prefix}${name}`);
     }
   }
   // Bash hook (Codex side only; the .claude bash hook is not wired here): escaped whitespace and
   // flag spellings reach the same block rules (word-quest review 20261125-114130).
   for (const name of ['bash: git<tab>push (escaped tab)', 'bash: git push with unicode-escaped space',
     'bash: rm<tab>-rf / (escaped tab)', 'bash: rm -r -f .git', 'bash: rm -fr .git',
-    'bash: bash -c with git<tab>push', 'bash: malformed JSON', 'bash: node missing (HOOK_NODE not found)']) {
+    'bash: bash -c with git<tab>push', 'bash: malformed JSON', 'bash: node missing (HOOK_NODE not found)',
+    // word-quest a50928c: unmodelled constructs block (tripwire, docs/decisions.md), and the
+    // spellings from Codex reviews 20261125-171754, -173850 and -181657 reach the rules.
+    'g-backslash-it push', 'gi-empty-quotes-t push', 'double-quoted git push', 'x=git; $x push',
+    'dollar-paren echo git push', 'backtick echo git push', 'g-dollar-paren-it push (glued)',
+    'eval git push', 'command git push', 'rm -rf /{,} (brace expansion)', '{git,push} origin main',
+    'echo {a..c} (sequence expansion)', 'mkdir -p src/{a,b} (the cost)', 'rm -rf ANSI-C quoted /',
+    'locale-quoted git push',
+    'env -u NAME git -C . push', 'env -iu NAME git push (combined)', 'env -S split string',
+    'nice -n 5 git push', 'timeout -s KILL 10 git push', 'exec -a name git push',
+    'leading redirection then git push', 'glued redirection git>file push', '2>&1 then git push',
+    '&> redirection then rm -rf /',
+    'quoted paren ends substitution early', 'case inside a quoted substitution',
+    'env -uu git push (attached value)', 'env --un X git push (long prefix)', 'env --split (long prefix of -S)',
+    'curl | /bin/dash', 'curl | zsh', 'curl | ksh', 'curl | python3', 'wget | tee f | sh (later in pipe)', 'irm | iex',
+    'time -p git -C . push', 'time -f FMT git push', 'curl | ( sh ) (subshell group)',
+    'curl | (cd; sh) (group, later)', 'curl | { cd; sh; } (brace group)',
+  ].map((n) => (n.startsWith('bash: ') ? n : `bash: ${n}`))) {
     assert.ok(r.stdout.includes(`PASS  (blocked) codex: ${name}`), `missing smoke case: codex: ${name}`);
+  }
+  for (const name of ['echo two dollar-paren substitutions', 'echo backtick date', 'x=dollar-paren date && git status',
+    'single-quoted braces', 'find -exec with {}', 'braces inside a quoted node -e',
+    'ls ${HOME}/x (parameter braces)', 'npm test 2>&1 | tail -5', 'git status > tmp/s.txt',
+    'env -u FOO npm test', 'timeout 60 npm test', 'quoted paren in a quoted substitution',
+    'env -uFOO npm test (attached value)', 'curl | jq', 'time -p npm test',
+    '(cd src && ls) (plain subshell)', 'npm test | (head -5)']) {
+    assert.ok(r.stdout.includes(`PASS  (allowed) codex: bash: ${name}`), `missing smoke case: codex: bash: ${name}`);
   }
 });

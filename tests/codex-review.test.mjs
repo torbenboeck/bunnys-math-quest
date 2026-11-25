@@ -6,7 +6,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { REPO } from './helpers.mjs';
 import { PROFILE_ROOT, PLACEHOLDER } from '../scripts/personal-paths.mjs';
@@ -14,6 +14,17 @@ import { PROFILE_ROOT, PLACEHOLDER } from '../scripts/personal-paths.mjs';
 // On Windows, a bare `bash` can resolve to WSL's System32\bash.exe; use Git Bash when present.
 const GIT_BASH = 'C:\\Program Files\\Git\\bin\\bash.exe';
 const BASH = process.platform === 'win32' && existsSync(GIT_BASH) ? GIT_BASH : 'bash';
+
+// time-tiles only (diverges from the bunnys-word-quest reference): the `node@16.20.2`
+// devDependency puts a Git Bash shim at node_modules/.bin/node that execs a placeholder file on
+// Windows, and `npm test` puts node_modules dirs first on PATH, so `node` in the scripts and
+// hooks (redaction, fake reviewer, payload parsing) would fail. Claude Code and a hand run use
+// the normal PATH; drop those entries so the spawned shells see the system Node too.
+const PATH_KEY = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+const SYSTEM_PATH = (process.env[PATH_KEY] ?? '')
+  .split(path.delimiter)
+  .filter((d) => !/[\\/]node_modules([\\/]|$)/.test(d))
+  .join(path.delimiter);
 
 const TMP_ROOT = path.join(REPO, 'tmp', 'review');
 const scratch = (prefix) => {
@@ -40,6 +51,7 @@ function review({ args = ['--base', 'HEAD'], env = {}, repo = REPO } = {}) {
       encoding: 'utf8',
       env: {
         ...process.env,
+        [PATH_KEY]: SYSTEM_PATH,
         REVIEW_CMD: 'node tests/fixtures/fake-reviewer.mjs',
         REVIEW_LOG_DIR: fwd(logDir),
         ...env,
@@ -229,9 +241,8 @@ function withCodexShim(fn) {
     '',
   ].join('\n'));
   chmodSync(shim, 0o755);
-  const key = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
   try {
-    return fn({ REVIEW_CMD: 'codex exec --sandbox read-only -', [key]: `${bin}${path.delimiter}${process.env[key] ?? ''}` });
+    return fn({ REVIEW_CMD: 'codex exec --sandbox read-only -', [PATH_KEY]: `${bin}${path.delimiter}${SYSTEM_PATH}` });
   } finally {
     rmSync(bin, { recursive: true, force: true });
   }
@@ -261,13 +272,16 @@ test('only oversized file diffs become one-line summaries; small deletions stay 
     '-c', 'core.autocrlf=false', ...a], { cwd: repo, encoding: 'utf8' });
   const work = scratch('summary-');
   const promptFile = path.join(work, 'prompt.txt');
+  const small = scratch('repo-small-');
+  const smallGit = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid',
+    '-c', 'core.autocrlf=false', ...a], { cwd: small, encoding: 'utf8' });
   try {
     for (const f of ['scripts/codex-review.sh', 'scripts/personal-paths.mjs', 'tests/fixtures/fake-reviewer.mjs']) {
       mkdirSync(path.join(repo, path.dirname(f)), { recursive: true });
       writeFileSync(path.join(repo, f), readFileSync(path.join(REPO, f)));
     }
     writeFileSync(path.join(repo, '.gitignore'), 'tmp/\n');
-    const lines = (n, tag) => Array.from({ length: n }, (_, i) => `${tag} line ${i}`).join('\n') + '\n';
+    const lines =(n, tag) => Array.from({ length: n }, (_, i) => `${tag} line ${i}`).join('\n') + '\n';
     writeFileSync(path.join(repo, 'old-transcript.md'), lines(300, 'OLD-SECRET'));
     writeFileSync(path.join(repo, 'big.txt'), 'start\n');
     writeFileSync(path.join(repo, 'keep.txt'), 'a\n');
@@ -312,13 +326,28 @@ test('only oversized file diffs become one-line summaries; small deletions stay 
     assert.match(r.log,
       /^- summarised \(diff not sent\): big\.txt \(\+500\/-1, diff \d+ chars > 5000\); old-transcript\.md \(\+0\/-300, diff \d+ chars > 5000\)$/m);
 
-    const none = review({ env: { FAKE_REVIEW: MSG } });
+    // "none" is checked in a fixture repo holding only a small change, never the real working
+    // tree: a pending large diff there would fail this assertion although summarising is right
+    // (Codex reviews 20261125-115139 and 20261125-184154).
+    for (const f of ['scripts/codex-review.sh', 'scripts/personal-paths.mjs', 'tests/fixtures/fake-reviewer.mjs']) {
+      mkdirSync(path.join(small, path.dirname(f)), { recursive: true });
+      writeFileSync(path.join(small, f), readFileSync(path.join(REPO, f)));
+    }
+    writeFileSync(path.join(small, '.gitignore'), 'tmp/\n');
+    writeFileSync(path.join(small, 'a.txt'), 'a\n');
+    smallGit('init', '-q');
+    smallGit('add', '-A');
+    smallGit('commit', '-q', '-m', 'base');
+    writeFileSync(path.join(small, 'a.txt'), 'b\n');
+    const none = review({ repo: small, env: { FAKE_REVIEW: MSG } });
+    assert.equal(none.code, 0, none.stderr);
     assert.match(none.log, /^- summarised \(diff not sent\): none$/m);
     const bad = review({ env: { FAKE_REVIEW: MSG, REVIEW_MAX_FILE_DIFF: 'lots' } });
     assert.equal(bad.code, 1);
     assert.match(bad.stdout, /REVIEW_MAX_FILE_DIFF must be a whole number/);
   } finally {
     rmSync(repo, { recursive: true, force: true });
+    rmSync(small, { recursive: true, force: true });
     rmSync(work, { recursive: true, force: true });
   }
 });
@@ -346,6 +375,65 @@ test('REVIEW_LOG_DIR outside the repository is refused before anything is writte
   }
 });
 
+// --- Containment follows links and junctions (Codex review 20261125-171754 #3) ------------------
+// node makes a junction on Windows (no admin needed) and a symlink elsewhere. The link itself is
+// removed before anything recursive runs, so nothing behind it is touched.
+const unlinkDir = (l) => {
+  try { lstatSync(l); } catch { return; }
+  try { unlinkSync(l); } catch { rmdirSync(l); }
+};
+
+test('REVIEW_LOG_DIR through an in-repo junction to outside the repo is refused', () => {
+  const tag = `${process.pid}-${Date.now()}`;
+  const work = scratch('loglink-');
+  const link = path.join(work, 'out');
+  const escaped = path.join(path.dirname(REPO), `bwq-escape-link-${tag}`);
+  const marker = path.join(work, 'ran');
+  symlinkSync(path.dirname(REPO), link, 'junction'); // the repo's parent: outside, already exists
+  try {
+    const r = review({ env: { FAKE_REVIEW: MSG, FAKE_MARKER: fwd(marker), REVIEW_LOG_DIR: fwd(path.join(link, `bwq-escape-link-${tag}`)) } });
+    assert.equal(r.code, 1);
+    assert.match(r.stdout, /VERDICT: FAIL .*REVIEW_LOG_DIR must be a directory inside the repository/);
+    assert.equal(existsSync(escaped), false, 'nothing may be created outside the repo');
+    assert.equal(existsSync(marker), false, 'the reviewer must not run');
+  } finally {
+    unlinkDir(link);
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('a tmp/review that is a junction out of the repo is refused before scratch is written', () => {
+  // A throwaway repo whose tmp/review links to a directory OUTSIDE that repo (a sibling scratch
+  // dir, so the test itself never writes outside this repo).
+  const repo = scratch('repo-');
+  const target = scratch('tmptarget-');
+  const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid',
+    '-c', 'core.autocrlf=false', ...a], { cwd: repo, encoding: 'utf8' });
+  const link = path.join(repo, 'tmp', 'review');
+  try {
+    for (const f of ['scripts/codex-review.sh', 'scripts/personal-paths.mjs', 'tests/fixtures/fake-reviewer.mjs']) {
+      mkdirSync(path.join(repo, path.dirname(f)), { recursive: true });
+      writeFileSync(path.join(repo, f), readFileSync(path.join(REPO, f)));
+    }
+    writeFileSync(path.join(repo, '.gitignore'), 'tmp/\n');
+    writeFileSync(path.join(repo, 'a.txt'), 'a\n');
+    git('init', '-q');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'base');
+    writeFileSync(path.join(repo, 'a.txt'), 'b\n');
+    mkdirSync(path.join(repo, 'tmp'), { recursive: true });
+    symlinkSync(target, link, 'junction');
+    const r = review({ repo, env: { FAKE_REVIEW: MSG } });
+    assert.equal(r.code, 1);
+    assert.match(r.stdout, /VERDICT: FAIL .*tmp\/review must resolve inside the repository/);
+    assert.deepEqual(readdirSync(target), [], 'no scratch output may land behind the junction');
+  } finally {
+    unlinkDir(link);
+    rmSync(repo, { recursive: true, force: true });
+    rmSync(target, { recursive: true, force: true });
+  }
+});
+
 // --- Redact in tmp/review/ before publishing: failure injection ----------------------------------
 // A `node` shim on PATH fails `node scripts/personal-paths.mjs <file>` when the file name
 // contains $FAIL_REDACT_ON, and runs the real node for everything else (the fake reviewer, the
@@ -363,9 +451,8 @@ function withFailingRedactor(failOn, fn) {
     '',
   ].join('\n'));
   chmodSync(shim, 0o755);
-  const key = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
   try {
-    return fn({ FAIL_REDACT_ON: failOn, [key]: `${bin}${path.delimiter}${process.env[key] ?? ''}` });
+    return fn({ FAIL_REDACT_ON: failOn, [PATH_KEY]: `${bin}${path.delimiter}${SYSTEM_PATH}` });
   } finally {
     rmSync(bin, { recursive: true, force: true });
   }
