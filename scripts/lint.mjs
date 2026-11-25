@@ -8,7 +8,7 @@
 //      place) into eslint-tmp/engine.generated.mjs, where eslint.config.mjs applies the
 //      determinism ban (no wall-clock / Math.random in the engine) to it.
 //   2. Run ESLint (flat config) over the engine slice + every hand-written Node module
-//      (build.mjs, scripts/**, tests/**) and this config itself.
+//      (build.mjs, scripts/**, tests/**, android/*.mjs, the hooks' payload.mjs) and this config itself.
 //
 // ESLint 8's stable `ESLint` class still defaults to the legacy eslintrc resolver, so we use the
 // flat-config engine (`FlatESLint`) directly with an explicit overrideConfigFile. Shell-independent
@@ -49,6 +49,8 @@ const targets = [
   'scripts/**/*.mjs',
   'tests/**/*.mjs',
   'android/*.mjs', // TWA wrapper scripts (init driver, build, patch-sdk36); not the generated Gradle project
+  '.claude/hooks/*.mjs', // the hooks' payload parser (payload.mjs, copied from bunnys-word-quest)
+  '.codex/hooks/*.mjs',
   'eslint-tmp/engine.generated.mjs'
 ];
 
