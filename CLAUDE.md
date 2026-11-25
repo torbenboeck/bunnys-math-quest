@@ -42,7 +42,7 @@ via `package.json` → injected as `window.BMQ_VERSION`; each step deploys to `d
 | `tasks.md` | Work queue with idempotency rule (T-1xx = iteration 2, T-2xx = iteration 3). |
 | `scripts/ralph.{sh,ps1}`, `loop.sh` | Ralph loop drivers (one task → one PR → stop for the human merge). |
 | `scripts/run-supervised.sh` | Supervised autonomous run: preflight → worker rounds → supervisor triage. |
-| `scripts/smoke-perms.sh` | Preflight for unattended runs (claude/gh/Node/lint/clean tree). |
+| `scripts/smoke-perms.sh` | Preflight for unattended runs (claude/gh/Node/lint/clean tree/hook smoke). |
 | `scripts/watch-progress.sh` | Read-only progress dashboard (`--once` for a single frame). |
 | `docs/escalations.md`, `docs/decisions.md`, `docs/backlog.md` | Loop state: human gates, judgment calls, deferred findings. |
 | `docs/ralph-loop.md` | Ralph mechanics. **Read before running the loop.** |

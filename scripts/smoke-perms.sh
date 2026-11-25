@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # smoke-perms.sh — preflight for unattended runs of Bunny's Math Quest (T-310 item 4).
 #
-# math-quest has NO repo-local .claude/hooks (unlike word/history-quest, whose smoke test
-# exercises the hook safety net) — its guardrails are the PR governance: branch protection
-# on main, human squash-merge, and the worker never pushing main. So this preflight checks
-# the TOOLING the PR flow depends on instead:
+# The repo-local safety hooks (.claude/hooks write hook, .codex/hooks bash + write hooks, copied
+# from bunnys-word-quest) are exercised by scripts/smoke-codex-hooks.sh, which this preflight runs
+# (check 6). The other guardrails are the PR governance: branch protection on main, human
+# squash-merge, the pre-push guard, and the worker never pushing. This preflight checks:
 #   1. claude CLI on PATH
 #   2. gh CLI on PATH and authenticated (the worker opens PRs with it)
 #   3. Node major version matches .nvmrc        (override: SMOKE_SKIP_NODE=1)
@@ -14,6 +14,9 @@
 #   5. near-clean working tree — queue-state files (tasks.md, verification.md, docs/,
 #      logs/) may be dirty between merges; anything else fails
 #                                                  (override: SMOKE_ALLOW_DIRTY=1)
+#   6. the hook smoke passes: every .claude/ and .codex/ hook is wired and fail-closed
+#      (scripts/smoke-codex-hooks.sh; no override: an unattended run never starts with a
+#      broken safety net)
 set -uo pipefail
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 fail=0
@@ -74,6 +77,17 @@ elif [ "${SMOKE_ALLOW_DIRTY:-0}" = "1" ]; then
 else
   echo "FAIL  working tree has non-queue changes (commit/stash them, or SMOKE_ALLOW_DIRTY=1):"
   printf '%s\n' "$dirty" | sed 's/^/      /'
+  fail=1
+fi
+
+# 6. hook smoke (the safety net the unattended run relies on)
+if hook_out="$(bash scripts/smoke-codex-hooks.sh 2>&1)"; then
+  echo "PASS  hook smoke: $(printf '%s
+' "$hook_out" | grep -c '^PASS') checks, hooks wired and fail-closed"
+else
+  echo "FAIL  hook smoke (scripts/smoke-codex-hooks.sh) failed:"
+  printf '%s
+' "$hook_out" | grep -E '^FAIL' | head -n 20 | sed 's/^/      /'
   fail=1
 fi
 

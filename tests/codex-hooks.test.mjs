@@ -94,3 +94,9 @@ test('hook smoke: every .claude/ and .codex/ case passes', () => {
     assert.ok(r.stdout.includes(`PASS  (allowed) codex: bash: ${name}`), `missing smoke case: codex: bash: ${name}`);
   }
 });
+
+test('the unattended-run preflight runs the hook smoke (review 20261125-201408 #2)', () => {
+  const pre = readFileSync(path.join(REPO, 'scripts', 'smoke-perms.sh'), 'utf8');
+  assert.match(pre, /^if hook_out="\$\(bash scripts\/smoke-codex-hooks\.sh 2>&1\)"; then$/m, 'smoke-perms.sh must run the hook smoke');
+  assert.doesNotMatch(pre, /NO repo-local \.claude\/hooks/, 'the stale "no repo-local hooks" claim is gone');
+});
