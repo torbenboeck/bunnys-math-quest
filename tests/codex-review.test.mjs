@@ -15,7 +15,8 @@ import { PROFILE_ROOT, PLACEHOLDER } from '../scripts/personal-paths.mjs';
 const GIT_BASH = 'C:\\Program Files\\Git\\bin\\bash.exe';
 const BASH = process.platform === 'win32' && existsSync(GIT_BASH) ? GIT_BASH : 'bash';
 
-// time-tiles only (diverges from the bunnys-word-quest reference): the `node@16.20.2`
+// From time-tiles c91dc7b (diverges from the bunnys-word-quest reference). Needed there, harmless
+// here (math-quest has no node shim in node_modules): time-tiles' `node@16.20.2`
 // devDependency puts a Git Bash shim at node_modules/.bin/node that execs a placeholder file on
 // Windows, and `npm test` puts node_modules dirs first on PATH, so `node` in the scripts and
 // hooks (redaction, fake reviewer, payload parsing) would fail. Claude Code and a hand run use
@@ -504,22 +505,37 @@ for (const exit of ['0', '1']) {
 
 // --- Summarised patches: tmp/review/summarised/ is a fixed path, so it doubles as a lock --------
 
+// Runs in a fixture repo, never the real tree: the real tmp/review/summarised/ is a live run's
+// lock, so asserting on it (or creating it) here would fail npm test, or break that run, while a
+// real review is in progress (review 20261125-201408 #4).
 test('an existing tmp/review/summarised/ stops the run before the reviewer runs, and is left alone', () => {
-  const dir = path.join(REPO, 'tmp', 'review', 'summarised');
-  assert.ok(!existsSync(dir), 'tmp/review/summarised must not exist before this test');
-  mkdirSync(dir, { recursive: true });
-  const sentinel = path.join(dir, 'other-run.patch');
-  writeFileSync(sentinel, 'another run');
+  const repo = scratch('repo-lock-');
+  const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid',
+    '-c', 'core.autocrlf=false', ...a], { cwd: repo, encoding: 'utf8' });
   const marker = path.join(scratch('marker-'), 'ran');
   try {
-    const r = review({ env: { FAKE_REVIEW: MSG, FAKE_MARKER: fwd(marker) } });
+    for (const f of ['scripts/codex-review.sh', 'scripts/personal-paths.mjs', 'tests/fixtures/fake-reviewer.mjs']) {
+      mkdirSync(path.join(repo, path.dirname(f)), { recursive: true });
+      writeFileSync(path.join(repo, f), readFileSync(path.join(REPO, f)));
+    }
+    writeFileSync(path.join(repo, '.gitignore'), 'tmp/\n');
+    writeFileSync(path.join(repo, 'a.txt'), 'a\n');
+    git('init', '-q');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'base');
+    writeFileSync(path.join(repo, 'a.txt'), 'b\n');
+    const dir = path.join(repo, 'tmp', 'review', 'summarised');
+    mkdirSync(dir, { recursive: true });
+    const sentinel = path.join(dir, 'other-run.patch');
+    writeFileSync(sentinel, 'another run');
+    const r = review({ repo, env: { FAKE_REVIEW: MSG, FAKE_MARKER: fwd(marker) } });
     assert.equal(r.code, 1);
     assert.match(r.stdout + r.stderr, /summarised already exists/);
     assert.equal(existsSync(marker), false, 'reviewer must not run');
     assert.deepEqual(r.logs, []);
     assert.equal(readFileSync(sentinel, 'utf8'), 'another run', "another run's patches are never deleted");
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(repo, { recursive: true, force: true });
     rmSync(path.dirname(marker), { recursive: true, force: true });
   }
 });

@@ -50,7 +50,7 @@ The default `LOOP_PROMPT` encodes that:
 
 | Script | Role |
 |---|---|
-| `scripts/smoke-perms.sh` | **Preflight** — run before any unattended session: `claude` on PATH, `gh` authenticated *with access to this repo*, Node major matches `.nvmrc`, `npm run lint` green, working tree near-clean. Overrides: `SMOKE_SKIP_NODE=1`, `SMOKE_SKIP_LINT=1`, `SMOKE_ALLOW_DIRTY=1`. |
+| `scripts/smoke-perms.sh` | **Preflight** — run before any unattended session: `claude` on PATH, `gh` authenticated *with access to this repo*, Node major matches `.nvmrc`, `npm run lint` green, working tree near-clean, hook smoke (`scripts/smoke-codex-hooks.sh`) green. Overrides: `SMOKE_SKIP_NODE=1`, `SMOKE_SKIP_LINT=1`, `SMOKE_ALLOW_DIRTY=1`. |
 | `scripts/run-supervised.sh` | **Worker + supervisor.** Runs the preflight, then `ralph.sh` in rounds. On exit 5 it reports the open PR and stops. On an escalation it invokes a supervisor pass that resolves / defers (`docs/backlog.md`) / escalates (`## NEEDS-HUMAN` in `docs/escalations.md`), logging every call in `docs/decisions.md`. Tees to `logs/supervised-<ts>.log`. |
 | `scripts/watch-progress.sh` | **Read-only dashboard** for a second terminal: task counts (incl. `awaiting-merge`), the DONE signal, open PR-waits, `## NEEDS-HUMAN` escalations, recent commits, and the tail of the newest log. `--once` renders a single frame. |
 

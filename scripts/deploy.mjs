@@ -1,9 +1,8 @@
 /* Per-version deploy: copy the built artifact + static assets into deploy/<version>/
-   and point deploy/latest/ at it. Idempotent — re-running for the same version
+   and copy it to deploy/latest/ (a plain directory, never a link). Idempotent — re-running for the same version
    overwrites cleanly. Run after a passing `npm run build` (+ optional bump-version). */
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -49,11 +48,23 @@ function assertFreshBuild() {
   }
 }
 
+// Remove deploy/latest. A junction or symlink (left by an older deploy) is unlinked itself, so
+// nothing behind it is deleted; a real directory is removed recursively.
+function removeLatest() {
+  const st = fs.lstatSync(LATEST, { throwIfNoEntry: false });
+  if (!st) return;
+  if (st.isSymbolicLink()) {
+    try { fs.unlinkSync(LATEST); } catch { fs.rmdirSync(LATEST); }
+  } else {
+    fs.rmSync(LATEST, { recursive: true, force: true });
+  }
+}
+
 function deploy() {
   assertFreshBuild();
   // Hardening (audit #10): truly idempotent — wipe the version folder first so a re-run cannot leave
   // stale files (e.g. an asset removed since the last deploy of this version). DEST is a plain
-  // directory (deploy/latest is the only link, handled separately below), so this is safe.
+  // directory, and so is deploy/latest (a plain copy, below), so this is safe.
   fs.rmSync(DEST, { recursive: true, force: true });
   fs.mkdirSync(DEST, { recursive: true });
 
@@ -80,28 +91,19 @@ function deploy() {
 
   fs.writeFileSync(path.join(DEST, 'version.txt'), VERSION + '\n', 'utf8');
 
-  // Point deploy/latest at this version. Junction on Windows; symlink on POSIX;
-  // plain copy as a last resort. Idempotent: remove any prior latest first.
-  try {
-    if (fs.existsSync(LATEST) || fs.lstatSync(LATEST, { throwIfNoEntry: false })) {
-      try { fs.rmSync(LATEST, { recursive: true, force: true }); } catch (e) {}
-    }
-  } catch (e) {}
-  let linkMode = 'copy';
-  try {
-    if (process.platform === 'win32') {
-      execSync(`mklink /J "${LATEST}" "${DEST}"`, { stdio: 'ignore', shell: 'cmd.exe' });
-      linkMode = 'junction';
-    } else {
-      fs.symlinkSync(DEST, LATEST, 'dir');
-      linkMode = 'symlink';
-    }
-  } catch (e) {
-    copyDirRecursive(DEST, LATEST);
-    linkMode = 'copy';
+  // deploy/latest is a PLAIN COPY of this version, never a junction or symlink. A link over
+  // tracked files breaks every branch switch across a version bump: checking out a branch that
+  // lacks the link's target makes git delete the target and leaves the link dangling (the
+  // 2026-11-25 incident on `git checkout main`). Idempotent: an old link is removed as a link
+  // (its target is never touched), an old directory is removed, then DEST is copied in.
+  removeLatest();
+  copyDirRecursive(DEST, LATEST);
+  if (fs.lstatSync(LATEST).isSymbolicLink()) {
+    console.error('deploy: ABORT — deploy/latest is still a link after the copy.');
+    process.exit(1);
   }
 
-  console.log(`deploy: v${VERSION} -> deploy/${VERSION}/ (${copied} items), latest=${linkMode}`);
+  console.log(`deploy: v${VERSION} -> deploy/${VERSION}/ (${copied} items), latest=copy`);
 }
 
 deploy();

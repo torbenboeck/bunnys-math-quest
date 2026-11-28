@@ -12,7 +12,8 @@ Change them there first, then copy them here. The script comes from word-quest `
 (containment of `REVIEW_LOG_DIR` and `tmp/review` is checked through links and junctions). The
 test comes from time-tiles `c91dc7b`, which is the `a50928c` test with the "summarised: none"
 check moved into a small fixture repo (so a large pending diff in the real tree cannot fail it).
-The only local deviation: the `run-supervised.sh` test does not assert a `codex-review.sh` call,
+Local deviations: the script's header says this repo is a copy (word-quest's header says it
+is the reference), and the `run-supervised.sh` test does not assert a `codex-review.sh` call,
 because this repo's loop reviews through the PR flow.
 
 ## Running it
