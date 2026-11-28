@@ -19,10 +19,8 @@
 set -uo pipefail
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# Private Claude profile: keep Ralph/vibe sessions off the work gateway (work config
-# lives in ~/.claude; private auth+settings in .claude-private). Respects an explicit
-# pre-set CLAUDE_CONFIG_DIR. USERPROFILE wins on Git Bash so claude.exe gets a Windows path.
-export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-${USERPROFILE:-$HOME}/.claude-private}"
+# The loop runs under the default Claude profile (~/.claude); set CLAUDE_CONFIG_DIR
+# yourself before calling the script to use another.
 
 command -v claude >/dev/null 2>&1 || { echo "ERROR: 'claude' CLI not on PATH."; exit 1; }
 

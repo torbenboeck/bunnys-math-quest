@@ -14,10 +14,8 @@
 
 set -uo pipefail   # NB: not -e — a single failing iteration must not kill the loop.
 
-# Private Claude profile: keep Ralph/vibe sessions off the work gateway (work config
-# lives in ~/.claude; private auth+settings in .claude-private). Respects an explicit
-# pre-set CLAUDE_CONFIG_DIR. USERPROFILE wins on Git Bash so claude.exe gets a Windows path.
-export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-${USERPROFILE:-$HOME}/.claude-private}"
+# The loop runs under the default Claude profile (~/.claude); set CLAUDE_CONFIG_DIR
+# yourself before calling the script to use another.
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$PROJECT_DIR"

@@ -111,7 +111,7 @@ A good criterion:
 | `MAX_CONSEC_FAILS` | 5 | Lower it if a broken `claude` install should abort sooner |
 | `MAX_SUPERVISOR_ROUNDS` | 12 | Caps worker↔supervisor ping-pong in `run-supervised.sh` |
 | `LOOP_PROMPT` | see above | Override to add domain-specific guidance |
-| `CLAUDE_CONFIG_DIR` | `$USERPROFILE/.claude-private` | Both drivers default to the private profile so loop runs stay off the work gateway; pre-set it to override |
+| `CLAUDE_CONFIG_DIR` | unset (default profile `~/.claude`) | Set it yourself before calling the script to run the loop under another profile |
 | `sleep 2` | 2s between iterations | Increase if you're rate-limited |
 
 ## Running it
